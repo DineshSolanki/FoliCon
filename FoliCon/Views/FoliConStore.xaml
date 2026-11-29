@@ -120,6 +120,9 @@
                             </Setter.Value>
                         </Setter>
                         <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsInstalled}" Value="False">
+                                <Setter Property="ToolTip" Value="Install this theme to preview it" />
+                            </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
                                 <Setter Property="Effect">
@@ -238,7 +241,7 @@
                             <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="Bold"
                                        Foreground="{DynamicResource PrimaryTextBrush}"
                                        TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding Author, StringFormat='by {0}'}" FontSize="11" Margin="0,1,0,0"
+                            <TextBlock Text="{Binding AuthorWithSize, Mode=OneWay}" FontSize="11" Margin="0,1,0,0"
                                        Foreground="{DynamicResource SecondaryTextBrush}"
                                        TextTrimming="CharacterEllipsis" />
                         </StackPanel>
@@ -281,6 +284,7 @@
 
                         <!-- Preview Button -->
                         <Button Grid.Column="0" Margin="0,0,4,0" Height="28" FontSize="11"
+                                Visibility="{Binding CanPreview, Converter={StaticResource BoolToVis}}"
                                 Command="{Binding DataContext.PreviewThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 CommandParameter="{Binding}">
                             <Button.Style>
@@ -298,20 +302,29 @@
                         </Button>
 
                         <!-- Apply / Install Button -->
-                        <Button Grid.Column="1" Margin="4,0,0,0" Height="28" FontSize="11"
+                        <Button Height="28" FontSize="11"
                                 Command="{Binding DataContext.ApplyThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 CommandParameter="{Binding}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource ButtonPrimary}">
+                                    <Setter Property="Grid.Column" Value="1" />
+                                    <Setter Property="Grid.ColumnSpan" Value="1" />
+                                    <Setter Property="Margin" Value="4,0,0,0" />
                                     <Setter Property="Content" Value="Apply" />
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding IsInstalled}" Value="False">
+                                            <Setter Property="Grid.Column" Value="0" />
+                                            <Setter Property="Grid.ColumnSpan" Value="2" />
+                                            <Setter Property="Margin" Value="0" />
                                             <Setter Property="Content" Value="Install" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsUpdateAvailable}" Value="True">
                                             <Setter Property="Content" Value="Update" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                            <Setter Property="Grid.Column" Value="0" />
+                                            <Setter Property="Grid.ColumnSpan" Value="2" />
+                                            <Setter Property="Margin" Value="0" />
                                             <Setter Property="Content" Value="Applied" />
                                             <Setter Property="IsEnabled" Value="False" />
                                         </DataTrigger>
@@ -321,7 +334,8 @@
                         </Button>
 
                         <!-- More Options (Export / Delete) -->
-                        <Menu Grid.Column="2" Margin="6,0,0,0" Background="Transparent" VerticalAlignment="Center">
+                        <Menu Grid.Column="2" Margin="6,0,0,0" Background="Transparent" VerticalAlignment="Center"
+                              Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}">
                             <MenuItem Header="···" FontWeight="Bold" FontSize="14" Padding="6,2"
                                       Foreground="{DynamicResource PrimaryTextBrush}">
                                 <MenuItem Header="Export as .folicontheme"
@@ -331,7 +345,7 @@
                                 <MenuItem Header="Uninstall"
                                           Command="{Binding DataContext.UninstallThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                           CommandParameter="{Binding}"
-                                          Visibility="{Binding IsBuiltIn, Converter={StaticResource InvertedBoolToVis}}" />
+                                          Visibility="{Binding CanUninstall, Converter={StaticResource BoolToVis}}" />
                             </MenuItem>
                         </Menu>
                     </Grid>

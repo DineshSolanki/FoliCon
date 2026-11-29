@@ -57,7 +57,9 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         ApplyThemeCommand = new DelegateCommand<ThemeCardViewModel>(async t => await ExecuteApplyThemeAsync(t));
         InstallThemeCommand = new DelegateCommand<ThemeCardViewModel>(async t => await ExecuteInstallThemeAsync(t));
         UpdateThemeCommand = new DelegateCommand<ThemeCardViewModel>(async t => await ExecuteUpdateThemeAsync(t));
-        UninstallThemeCommand = new DelegateCommand<ThemeCardViewModel>(ExecuteUninstallTheme);
+        UninstallThemeCommand = new DelegateCommand<ThemeCardViewModel>(
+            ExecuteUninstallTheme,
+            card => card?.CanUninstall == true);
         ExportThemeCommand = new DelegateCommand<ThemeCardViewModel>(async t => await ExecuteExportThemeAsync(t));
         OpenThemesFolderCommand = new DelegateCommand(ExecuteOpenThemesFolder);
 
@@ -148,8 +150,25 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         {
             if (SetProperty(ref _selectedTheme, value) && value != null)
             {
-                // Live preview as user navigates through themes (IntelliJ style)
-                ExecutePreviewTheme(value);
+                if (!value.IsInstalled)
+                {
+                    ClearPreviewHintMessages(value);
+                    value.OperationMessage = "Install theme to preview";
+                }
+                else if (value.IsActive)
+                {
+                    ClearPreviewHintMessages();
+                    if (IsPreviewing)
+                    {
+                        ExecuteRevertPreview();
+                    }
+                }
+                else
+                {
+                    ClearPreviewHintMessages();
+                    // Live preview as user navigates through installed non-active themes (IntelliJ style)
+                    ExecutePreviewTheme(value);
+                }
             }
         }
     }
@@ -325,6 +344,8 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
             if (existingMap.TryGetValue(entry.Id, out var existingCard))
             {
+                existingCard.CatalogEntry = entry;
+                existingCard.SizeBytes = entry.SizeBytes;
                 existingCard.IsInstalled = isInstalled;
                 existingCard.IsUpdateAvailable = isUpdate;
                 existingCard.AvailableVersion = isUpdate ? _themeRepositoryService.GetAvailableVersion(entry.Id) : null;
@@ -349,44 +370,60 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
     private void ExecutePreviewTheme(ThemeCardViewModel? card)
     {
         if (card == null) return;
+        if (!card.IsInstalled)
+        {
+            ClearPreviewHintMessages(card);
+            card.OperationMessage = "Install theme to preview";
+            return;
+        }
+        if (card.IsActive)
+        {
+            ClearPreviewHintMessages();
+            if (IsPreviewing)
+            {
+                ExecuteRevertPreview();
+            }
+            return;
+        }
+
+        ClearPreviewHintMessages();
+        ThemeManifest? manifest = card.InstalledManifest ?? _themeStorageService.GetThemeById(card.Id);
+        if (manifest == null) return;
 
         // Capture snapshot if this is the start of a preview session
         _previewSnapshot ??= MainWindowViewModel.CaptureThemeSnapshot();
 
-        ThemeManifest? manifest = card.InstalledManifest ?? _themeStorageService.GetThemeById(card.Id);
-        if (manifest == null && card.CatalogEntry?.Palette != null)
+        MainWindowViewModel.ApplyThemeManifest(manifest, _themeParser);
+        IsPreviewing = true;
+        PreviewingThemeName = card.Name;
+
+        card.IsPreviewing = true;
+        foreach (var t in Themes)
         {
-            manifest = new ThemeManifest
+            if (!ReferenceEquals(t, card))
             {
-                Id = card.Id,
-                Name = card.Name,
-                BaseTheme = card.BaseTheme,
-                Colors = card.CatalogEntry.Palette
-            };
+                t.IsPreviewing = false;
+            }
         }
 
-        if (manifest != null)
+        if (!ReferenceEquals(_selectedTheme, card))
         {
-            MainWindowViewModel.ApplyThemeManifest(manifest, _themeParser);
-            IsPreviewing = true;
-            PreviewingThemeName = card.Name;
+            _selectedTheme = card;
+            RaisePropertyChanged(nameof(SelectedTheme));
+        }
 
-            card.IsPreviewing = true;
-            foreach (var t in Themes)
+        Logger.Info("Live previewing theme '{Id}'", card.Id);
+    }
+
+    private void ClearPreviewHintMessages(ThemeCardViewModel? except = null)
+    {
+        const string previewHint = "Install theme to preview";
+        foreach (var t in Themes)
+        {
+            if (!ReferenceEquals(t, except) && string.Equals(t.OperationMessage, previewHint, StringComparison.Ordinal))
             {
-                if (!ReferenceEquals(t, card))
-                {
-                    t.IsPreviewing = false;
-                }
+                t.OperationMessage = string.Empty;
             }
-
-            if (!ReferenceEquals(_selectedTheme, card))
-            {
-                _selectedTheme = card;
-                RaisePropertyChanged(nameof(SelectedTheme));
-            }
-
-            Logger.Info("Live previewing theme '{Id}'", card.Id);
         }
     }
 
@@ -441,6 +478,9 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
                 t.IsPreviewing = false;
                 t.IsActive = string.Equals(t.Id, card.Id, StringComparison.OrdinalIgnoreCase);
             }
+
+            PreviewThemeCommand.RaiseCanExecuteChanged();
+            UninstallThemeCommand.RaiseCanExecuteChanged();
         }
     }
 
@@ -460,10 +500,13 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         try
         {
             var manifest = await _themeRepositoryService.InstallThemeAsync(card.CatalogEntry, progress);
+            card.InstalledManifest = manifest;
             card.IsInstalled = true;
             card.IsUpdateAvailable = false;
             card.InstalledVersion = manifest.Version;
             card.OperationMessage = "Installed";
+            PreviewThemeCommand.RaiseCanExecuteChanged();
+            UninstallThemeCommand.RaiseCanExecuteChanged();
         }
         catch (Exception ex)
         {
@@ -509,19 +552,46 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
     private void ExecuteUninstallTheme(ThemeCardViewModel? card)
     {
-        if (card == null || card.IsBuiltIn) return;
+        if (card == null || !card.CanUninstall) return;
+
+        var wasActive = card.IsActive ||
+                        string.Equals(MainWindowViewModel.ActiveThemeId, card.Id, StringComparison.OrdinalIgnoreCase);
+        var wasPreviewing = card.IsPreviewing;
 
         if (_themeStorageService.DeleteTheme(card.Id))
         {
+            card.InstalledManifest = null;
             card.IsInstalled = false;
             card.IsActive = false;
+            card.IsPreviewing = false;
+            card.IsUpdateAvailable = false;
             card.OperationMessage = "Uninstalled";
+
+            if (wasPreviewing)
+            {
+                ExecuteRevertPreview();
+            }
+
+            if (wasActive)
+            {
+                _previewSnapshot = null;
+                IsPreviewing = false;
+                PreviewingThemeName = null;
+                MainWindowViewModel.ApplyAppTheme(FoliconThemes.TheButterfly);
+                foreach (var t in Themes)
+                {
+                    t.IsPreviewing = false;
+                    t.IsActive = string.Equals(t.Id, MainWindowViewModel.ActiveThemeId, StringComparison.OrdinalIgnoreCase);
+                }
+            }
 
             if (card.CatalogEntry == null)
             {
                 Themes.Remove(card);
             }
             VisibleThemes.Refresh();
+            PreviewThemeCommand.RaiseCanExecuteChanged();
+            UninstallThemeCommand.RaiseCanExecuteChanged();
             RaisePropertyChanged(nameof(StatusMessage));
         }
     }

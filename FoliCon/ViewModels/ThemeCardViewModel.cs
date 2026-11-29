@@ -13,8 +13,8 @@ public class ThemeCardViewModel : BindableBase
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-    public ThemeCatalogEntry? CatalogEntry { get; }
-    public ThemeManifest? InstalledManifest { get; }
+    public ThemeCatalogEntry? CatalogEntry { get; set; }
+    public ThemeManifest? InstalledManifest { get; set; }
 
     public string Id { get; }
     public string Name { get; }
@@ -80,6 +80,7 @@ public class ThemeCardViewModel : BindableBase
         IsUpdateAvailable = isUpdateAvailable;
         InstalledVersion = installedVersion;
         AvailableVersion = entry.Version;
+        SizeBytes = entry.SizeBytes;
 
         var isDark = !string.Equals(entry.BaseTheme, "Light", StringComparison.OrdinalIgnoreCase);
         var (bg, card, primary, accent, text) = ExtractSwatches(entry.Palette, isDark);
@@ -94,16 +95,56 @@ public class ThemeCardViewModel : BindableBase
 
     #region State Properties
 
+    public bool CanUninstall => IsInstalled && !IsBuiltIn;
+    public bool CanPreview => IsInstalled && !IsActive;
+
+    public long SizeBytes
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(FormattedSize));
+                RaisePropertyChanged(nameof(AuthorWithSize));
+            }
+        }
+    }
+
+    public string FormattedSize => FormatSize(SizeBytes);
+    public string AuthorWithSize => string.IsNullOrEmpty(FormattedSize) ? $"by {Author}" : $"by {Author} · {FormattedSize}";
+
+    private static string FormatSize(long bytes)
+    {
+        if (bytes <= 0) return string.Empty;
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F0} KB";
+        return $"{bytes / (1024.0 * 1024.0):F1} MB";
+    }
+
     public bool IsInstalled
     {
         get;
-        set => SetProperty(ref field, value);
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(CanUninstall));
+                RaisePropertyChanged(nameof(CanPreview));
+            }
+        }
     }
 
     public bool IsActive
     {
         get;
-        set => SetProperty(ref field, value);
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(CanPreview));
+            }
+        }
     }
 
     public bool IsPreviewing

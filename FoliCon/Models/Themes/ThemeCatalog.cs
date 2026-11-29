@@ -56,6 +56,9 @@ public sealed class ThemeCatalogEntry
     [JsonPropertyName("downloadUrl")]
     public string DownloadUrl { get; set; } = string.Empty;
 
+    [JsonPropertyName("sizeBytes")]
+    public long SizeBytes { get; set; }
+
     [JsonPropertyName("sha256")]
     public string Sha256 { get; set; } = string.Empty;
 
