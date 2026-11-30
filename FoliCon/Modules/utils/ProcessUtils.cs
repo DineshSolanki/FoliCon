@@ -50,7 +50,7 @@ public static class ProcessUtils
                 return;
             }
 
-            const string webView2DownloadUrl = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"; // NOSONAR — intentional Microsoft download link
+            const string webView2DownloadUrl = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"; // NOSONAR ï¿½ intentional Microsoft download link
             StartProcess(webView2DownloadUrl);
         }
     }
@@ -128,7 +128,8 @@ public static class ProcessUtils
         var arguments = new Dictionary<string, string>();
         var args = Environment.GetCommandLineArgs();
 
-        for (var index = 1; index < args.Length; index++)
+        var index = 1;
+        while (index < args.Length)
         {
             var current = args[index];
             if (current.StartsWith("--"))
@@ -137,17 +138,18 @@ public static class ProcessUtils
                 if (index + 1 < args.Length && !args[index + 1].StartsWith("--"))
                 {
                     arguments[key] = args[index + 1];
-                    index++;
+                    index += 2;
+                    continue;
                 }
-                else
-                {
-                    arguments[key] = "true";
-                }
+
+                arguments[key] = "true";
             }
             else if (current.StartsWith("folicon://", StringComparison.OrdinalIgnoreCase))
             {
                 arguments["deeplink"] = current;
             }
+
+            index++;
         }
         Logger.Info("Command Line Arguments: {@Arguments}", arguments);
         return arguments;

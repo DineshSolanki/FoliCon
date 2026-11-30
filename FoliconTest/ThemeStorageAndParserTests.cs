@@ -235,7 +235,10 @@ public class ThemeStorageAndParserTests
             }
             finally
             {
-                if (File.Exists(tempXaml)) File.Delete(tempXaml);
+                if (File.Exists(tempXaml))
+                {
+                    File.Delete(tempXaml);
+                }
             }
         });
     }
@@ -262,7 +265,10 @@ public class ThemeStorageAndParserTests
             }
             finally
             {
-                if (File.Exists(tempXaml)) File.Delete(tempXaml);
+                if (File.Exists(tempXaml))
+                {
+                    File.Delete(tempXaml);
+                }
             }
         });
     }
@@ -288,7 +294,10 @@ public class ThemeStorageAndParserTests
             }
             finally
             {
-                if (File.Exists(tempXaml)) File.Delete(tempXaml);
+                if (File.Exists(tempXaml))
+                {
+                    File.Delete(tempXaml);
+                }
             }
         });
     }
@@ -318,7 +327,10 @@ public class ThemeStorageAndParserTests
         }
         finally
         {
-            if (Directory.Exists(tempFolder)) Directory.Delete(tempFolder, true);
+            if (Directory.Exists(tempFolder))
+            {
+                Directory.Delete(tempFolder, true);
+            }
         }
     }
 
@@ -341,7 +353,7 @@ public class ThemeStorageAndParserTests
             var retrieved = storage.GetThemeById("cyberpunk-2077");
             Assert.NotNull(retrieved);
             Assert.Equal("Cyberpunk 2077", retrieved.Name);
-            Assert.Equal(ThemeConstants.previewImageFileName, retrieved.PreviewImageFile);
+            Assert.Equal(ThemeConstants.PreviewImageFileName, retrieved.PreviewImageFile);
 
             // User themes count
             var userThemes = storage.GetUserThemes();
@@ -355,7 +367,10 @@ public class ThemeStorageAndParserTests
         }
         finally
         {
-            if (Directory.Exists(tempFolder)) Directory.Delete(tempFolder, true);
+            if (Directory.Exists(tempFolder))
+            {
+                Directory.Delete(tempFolder, true);
+            }
         }
     }
 
@@ -373,7 +388,10 @@ public class ThemeStorageAndParserTests
         }
         finally
         {
-            if (Directory.Exists(tempFolder)) Directory.Delete(tempFolder, true);
+            if (Directory.Exists(tempFolder))
+            {
+                Directory.Delete(tempFolder, true);
+            }
         }
     }
 
@@ -390,7 +408,10 @@ public class ThemeStorageAndParserTests
         }
         finally
         {
-            if (Directory.Exists(tempFolder)) Directory.Delete(tempFolder, true);
+            if (Directory.Exists(tempFolder))
+            {
+                Directory.Delete(tempFolder, true);
+            }
         }
     }
 
@@ -424,8 +445,14 @@ public class ThemeStorageAndParserTests
         }
         finally
         {
-            if (Directory.Exists(tempFolder)) Directory.Delete(tempFolder, true);
-            if (File.Exists(zipExportPath)) File.Delete(zipExportPath);
+            if (Directory.Exists(tempFolder))
+            {
+                Directory.Delete(tempFolder, true);
+            }
+            if (File.Exists(zipExportPath))
+            {
+                File.Delete(zipExportPath);
+            }
         }
     }
 
@@ -455,8 +482,14 @@ public class ThemeStorageAndParserTests
         }
         finally
         {
-            if (Directory.Exists(tempFolder)) Directory.Delete(tempFolder, true);
-            if (File.Exists(maliciousZip)) File.Delete(maliciousZip);
+            if (Directory.Exists(tempFolder))
+            {
+                Directory.Delete(tempFolder, true);
+            }
+            if (File.Exists(maliciousZip))
+            {
+                File.Delete(maliciousZip);
+            }
         }
     }
 
@@ -549,7 +582,10 @@ public class ThemeStorageAndParserTests
         }
         finally
         {
-            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, true);
+            }
         }
     }
 
@@ -603,7 +639,10 @@ public class ThemeStorageAndParserTests
         }
         finally
         {
-            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, true);
+            }
         }
     }
 

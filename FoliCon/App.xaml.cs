@@ -1,3 +1,4 @@
+#nullable enable
 using FoliCon.Modules.IPC;
 using FoliCon.Modules.Protocol;
 using FoliCon.Modules.Themes;
@@ -15,7 +16,7 @@ namespace FoliCon;
 public partial class App
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-    private ISingleInstanceIpcService? _ipcService;
+    private SingleInstanceIpcService? _ipcService;
 
     protected override Window CreateShell()
     {
@@ -80,15 +81,12 @@ public partial class App
                 var args = JsonSerializer.Deserialize<string[]>(jsonArgs);
                 if (args != null)
                 {
-                    foreach (var arg in args)
+                    foreach (var arg in args.Where(a => a.StartsWith("folicon://", StringComparison.OrdinalIgnoreCase)))
                     {
-                        if (arg.StartsWith("folicon://", StringComparison.OrdinalIgnoreCase))
-                        {
-                            var dispatcher = Container.Resolve<IDeepLinkDispatcher>();
-                            var dialogService = Container.Resolve<IDialogService>();
-                            var request = dispatcher.Parse(arg);
-                            _ = dispatcher.DispatchAsync(request, dialogService);
-                        }
+                        var dispatcher = Container.Resolve<IDeepLinkDispatcher>();
+                        var dialogService = Container.Resolve<IDialogService>();
+                        var request = dispatcher.Parse(arg);
+                        _ = dispatcher.DispatchAsync(request, dialogService);
                     }
                 }
             }

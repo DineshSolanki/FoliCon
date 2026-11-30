@@ -10,8 +10,8 @@ public class ProtocolRegistrationService : IProtocolRegistrationService
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-    public const string ProtocolScheme = "folicon";
-    public const string ProtocolClassesSubKey = @"Software\Classes\folicon";
+    public static string ProtocolScheme => "folicon";
+    public static string ProtocolClassesSubKey => @"Software\Classes\folicon";
 
     private readonly RegistryKey? _rootKeyOverride;
 
@@ -28,16 +28,28 @@ public class ProtocolRegistrationService : IProtocolRegistrationService
         {
             var appPath = customAppPath ?? GetCurrentAppPath();
             using var baseKey = GetRootKey().OpenSubKey(ProtocolClassesSubKey);
-            if (baseKey == null) return false;
+            if (baseKey == null)
+            {
+                return false;
+            }
 
             var urlProtocol = baseKey.GetValue("URL Protocol");
-            if (urlProtocol == null) return false;
+            if (urlProtocol == null)
+            {
+                return false;
+            }
 
             using var commandKey = baseKey.OpenSubKey(@"shell\open\command");
-            if (commandKey == null) return false;
+            if (commandKey == null)
+            {
+                return false;
+            }
 
             var commandValue = commandKey.GetValue(string.Empty) as string;
-            if (string.IsNullOrEmpty(commandValue)) return false;
+            if (string.IsNullOrEmpty(commandValue))
+            {
+                return false;
+            }
 
             return commandValue.Contains(appPath, StringComparison.OrdinalIgnoreCase);
         }
@@ -61,7 +73,10 @@ public class ProtocolRegistrationService : IProtocolRegistrationService
 
             using var root = GetRootKey();
             using var foliconKey = root.CreateSubKey(ProtocolClassesSubKey);
-            if (foliconKey == null) return false;
+            if (foliconKey == null)
+            {
+                return false;
+            }
 
             foliconKey.SetValue(string.Empty, "URL:FoliCon Protocol");
             foliconKey.SetValue("URL Protocol", string.Empty);

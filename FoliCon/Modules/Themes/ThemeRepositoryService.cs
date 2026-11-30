@@ -32,7 +32,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
     {
         _storageService = storageService ?? throw new ArgumentNullException(nameof(storageService));
         _httpClient = httpClient ?? Services.HttpC;
-        BaseUrl = (baseUrl ?? ThemeConstants.defaultRepoThemesUrl).TrimEnd('/');
+        BaseUrl = (baseUrl ?? ThemeConstants.DefaultRepoThemesUrl).TrimEnd('/');
 
         _cacheDirectory = cacheDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -59,7 +59,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
             return _cachedCatalog;
         }
 
-        var catalogFile = Path.Combine(_cacheDirectory, ThemeConstants.catalogFileName);
+        var catalogFile = Path.Combine(_cacheDirectory, ThemeConstants.CatalogFileName);
 
         // 2. Disk cache if fresh
         if (File.Exists(catalogFile))
@@ -160,7 +160,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
 
         var manifestUrl = !string.IsNullOrEmpty(entry?.ManifestUrl)
             ? ResolveUrl(entry.ManifestUrl)
-            : $"{BaseUrl}/{themeId}/{ThemeConstants.themeJsonFileName}";
+            : $"{BaseUrl}/{themeId}/{ThemeConstants.ThemeJsonFileName}";
 
         Logger.Info("Fetching theme manifest for '{Id}' from {Url}", themeId, manifestUrl);
         var json = await _httpClient.GetStringAsync(manifestUrl, ct);
@@ -188,7 +188,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
         if (!string.IsNullOrEmpty(entry.DownloadUrl))
         {
             var downloadUrl = ResolveUrl(entry.DownloadUrl);
-            var packageBytes = await DownloadBytesSafelyAsync(downloadUrl, ThemeConstants.maxThemePackageSizeBytes, ct);
+            var packageBytes = await DownloadBytesSafelyAsync(downloadUrl, ThemeConstants.MaxThemePackageSizeBytes, ct);
 
             // Verify SHA256 integrity
             if (!string.IsNullOrEmpty(entry.Sha256))
@@ -210,7 +210,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
         progress?.Report((30, "Fetching theme manifest..."));
         var manifestUrl = !string.IsNullOrEmpty(entry.ManifestUrl)
             ? ResolveUrl(entry.ManifestUrl)
-            : $"{BaseUrl}/{entry.Id}/{ThemeConstants.themeJsonFileName}";
+            : $"{BaseUrl}/{entry.Id}/{ThemeConstants.ThemeJsonFileName}";
 
         var manifestJson = await _httpClient.GetStringAsync(manifestUrl, ct);
 
@@ -263,7 +263,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
         _cacheTimestamp = DateTime.MinValue;
         try
         {
-            var catalogFile = Path.Combine(_cacheDirectory, ThemeConstants.catalogFileName);
+            var catalogFile = Path.Combine(_cacheDirectory, ThemeConstants.CatalogFileName);
             if (File.Exists(catalogFile))
             {
                 File.Delete(catalogFile);

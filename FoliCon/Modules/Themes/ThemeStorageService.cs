@@ -14,10 +14,12 @@ public class ThemeStorageService : IThemeStorageService
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
+    private static readonly JsonSerializerOptions WriteIndentedJsonOptions = new() { WriteIndented = true };
+
     private readonly string _themesDirectory;
     private readonly string _customizationsFilePath;
     private readonly IThemeParser _themeParser;
-    private readonly object _lock = new();
+    private readonly System.Threading.Lock _lock = new();
 
     private List<ThemeManifest> _userThemes = [];
     private IReadOnlyList<ThemeManifest>? _allThemesCache;
@@ -30,7 +32,7 @@ public class ThemeStorageService : IThemeStorageService
         _themesDirectory = themesDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "FoliCon",
-            ThemeConstants.themesFolder);
+            ThemeConstants.ThemesFolder);
 
         _customizationsFilePath = Path.Combine(_themesDirectory, "user_customizations.json");
 
@@ -62,13 +64,16 @@ public class ThemeStorageService : IThemeStorageService
             }
 
             // 2. Pre-installed themes in app directory (<BaseDirectory>/Themes)
-            var appThemesDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ThemeConstants.themesFolder);
+            var appThemesDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ThemeConstants.ThemesFolder);
             if (Directory.Exists(appThemesDir))
             {
                 foreach (var dir in Directory.GetDirectories(appThemesDir))
                 {
-                    var manifestFile = Path.Combine(dir, ThemeConstants.themeJsonFileName);
-                    if (!File.Exists(manifestFile)) continue;
+                    var manifestFile = Path.Combine(dir, ThemeConstants.ThemeJsonFileName);
+                    if (!File.Exists(manifestFile))
+                    {
+                        continue;
+                    }
                     try
                     {
                         var json = File.ReadAllText(manifestFile);
@@ -77,9 +82,9 @@ public class ThemeStorageService : IThemeStorageService
                         manifest.IsBuiltIn = false;
                         dict[manifest.Id] = manifest;
                     }
-                    catch
+                    catch (Exception ex)
                     {
-                        // ignored
+                        Logger.Trace(ex, "Skipping unparseable theme manifest in '{Dir}'", dir);
                     }
                 }
             }
@@ -121,39 +126,48 @@ public class ThemeStorageService : IThemeStorageService
             }
 
             if (_themeByIdCache.TryGetValue(themeId, out var found))
+            {
                 return found;
+            }
 
-            var appThemesDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ThemeConstants.themesFolder, themeId.ToLowerInvariant());
-            var manifestFile = Path.Combine(appThemesDir, ThemeConstants.themeJsonFileName);
+            var appThemesDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ThemeConstants.ThemesFolder, themeId.ToLowerInvariant());
+            var manifestFile = Path.Combine(appThemesDir, ThemeConstants.ThemeJsonFileName);
             if (!File.Exists(manifestFile))
             {
                 return null;
             }
-            {
-                try
-                {
-                    var json = File.ReadAllText(manifestFile);
-                    var manifest = _themeParser.Parse(json);
-                    manifest.PackageDirectory = appThemesDir;
-                    manifest.IsBuiltIn = false;
-                    var previewCandidate = manifest.PreviewImageFile ?? manifest.Preview;
-                    if (string.IsNullOrEmpty(previewCandidate))
-                    {
-                        previewCandidate = HybridThemeParser.ResolveStandardAssetFile(appThemesDir, "preview", "backdrop");
-                    }
-                    if (!string.IsNullOrEmpty(previewCandidate))
-                    {
-                        manifest.PreviewImageFile = previewCandidate;
-                    }
-                    _themeByIdCache[manifest.Id] = manifest;
-                    return manifest;
-                }
-                catch
-                {
-                    // ignored
-                }
-            }
 
+            var loaded = TryLoadAppThemeManifest(appThemesDir, manifestFile);
+            if (loaded != null)
+            {
+                _themeByIdCache[loaded.Id] = loaded;
+            }
+            return loaded;
+        }
+    }
+
+    private ThemeManifest? TryLoadAppThemeManifest(string appThemesDir, string manifestFile)
+    {
+        try
+        {
+            var json = File.ReadAllText(manifestFile);
+            var manifest = _themeParser.Parse(json);
+            manifest.PackageDirectory = appThemesDir;
+            manifest.IsBuiltIn = false;
+            var previewCandidate = manifest.PreviewImageFile ?? manifest.Preview;
+            if (string.IsNullOrEmpty(previewCandidate))
+            {
+                previewCandidate = HybridThemeParser.ResolveStandardAssetFile(appThemesDir, "preview", "backdrop");
+            }
+            if (!string.IsNullOrEmpty(previewCandidate))
+            {
+                manifest.PreviewImageFile = previewCandidate;
+            }
+            return manifest;
+        }
+        catch (Exception ex)
+        {
+            Logger.Trace(ex, "Failed to load app theme manifest from '{ManifestFile}'", manifestFile);
             return null;
         }
     }
@@ -180,14 +194,14 @@ public class ThemeStorageService : IThemeStorageService
 
         EnsureDirectoryExists(targetFolder);
 
-        var manifestPath = Path.Combine(targetFolder, ThemeConstants.themeJsonFileName);
+        var manifestPath = Path.Combine(targetFolder, ThemeConstants.ThemeJsonFileName);
         await File.WriteAllTextAsync(manifestPath, json, ct);
 
         if (previewImageBytes is { Length: > 0 })
         {
-            var previewPath = Path.Combine(targetFolder, ThemeConstants.previewImageFileName);
+            var previewPath = Path.Combine(targetFolder, ThemeConstants.PreviewImageFileName);
             await File.WriteAllBytesAsync(previewPath, previewImageBytes, ct);
-            manifest.PreviewImageFile = ThemeConstants.previewImageFileName;
+            manifest.PreviewImageFile = ThemeConstants.PreviewImageFileName;
         }
 
         manifest.PackageDirectory = targetFolder;
@@ -207,36 +221,9 @@ public class ThemeStorageService : IThemeStorageService
 
         try
         {
-            await using (var archive = new ZipArchive(packageStream, ZipArchiveMode.Read, leaveOpen: true))
-            {
-                var fullDestDir = Path.GetFullPath(tempDir);
+            await ExtractZipSafelyAsync(packageStream, tempDir, ct);
 
-                foreach (var entry in archive.Entries)
-                {
-                    if (string.IsNullOrEmpty(entry.Name) && (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\')))
-                    {
-                        continue;
-                    }
-
-                    var destinationPath = Path.GetFullPath(Path.Combine(tempDir, entry.FullName));
-                    if (!destinationPath.StartsWith(fullDestDir, StringComparison.OrdinalIgnoreCase))
-                    {
-                        throw new SecurityException($"Zip Slip vulnerability detected in theme package entry: {entry.FullName}");
-                    }
-
-                    var entryDir = Path.GetDirectoryName(destinationPath);
-                    if (!string.IsNullOrEmpty(entryDir))
-                    {
-                        EnsureDirectoryExists(entryDir);
-                    }
-
-                    await using var entryStream = entry.Open();
-                    await using var outputStream = File.Create(destinationPath);
-                    await entryStream.CopyToAsync(outputStream, ct);
-                }
-            }
-
-            var manifestPath = Path.Combine(tempDir, ThemeConstants.themeJsonFileName);
+            var manifestPath = Path.Combine(tempDir, ThemeConstants.ThemeJsonFileName);
             if (!File.Exists(manifestPath))
             {
                 throw new InvalidDataException("Theme package does not contain a 'theme.json' manifest file.");
@@ -262,19 +249,7 @@ public class ThemeStorageService : IThemeStorageService
             }
 
             var targetFolder = GetThemeFolderPath(manifest.Id);
-            if (Directory.Exists(targetFolder))
-            {
-                Directory.Delete(targetFolder, recursive: true);
-            }
-            EnsureDirectoryExists(targetFolder);
-
-            foreach (var file in Directory.GetFiles(tempDir, "*", SearchOption.AllDirectories))
-            {
-                var relative = Path.GetRelativePath(tempDir, file);
-                var destFile = Path.Combine(targetFolder, relative);
-                EnsureDirectoryExists(Path.GetDirectoryName(destFile)!);
-                File.Copy(file, destFile, overwrite: true);
-            }
+            CopyExtractedThemeFiles(tempDir, targetFolder);
 
             manifest.PackageDirectory = targetFolder;
             manifest.IsBuiltIn = false;
@@ -285,17 +260,69 @@ public class ThemeStorageService : IThemeStorageService
         }
         finally
         {
-            try
+            TryDeleteDirectory(tempDir);
+        }
+    }
+
+    private static async Task ExtractZipSafelyAsync(Stream packageStream, string tempDir, CancellationToken ct)
+    {
+        await using var archive = new ZipArchive(packageStream, ZipArchiveMode.Read, leaveOpen: true);
+        var fullDestDir = Path.GetFullPath(tempDir);
+
+        foreach (var entry in archive.Entries)
+        {
+            if (string.IsNullOrEmpty(entry.Name) && (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\')))
             {
-                if (Directory.Exists(tempDir))
-                {
-                    Directory.Delete(tempDir, recursive: true);
-                }
+                continue;
             }
-            catch (Exception ex)
+
+            var destinationPath = Path.GetFullPath(Path.Combine(tempDir, entry.FullName));
+            if (!destinationPath.StartsWith(fullDestDir, StringComparison.OrdinalIgnoreCase))
             {
-                Logger.Warn(ex, "Failed to clean up temporary install directory {TempDir}", tempDir);
+                throw new SecurityException($"Zip Slip vulnerability detected in theme package entry: {entry.FullName}");
             }
+
+            var entryDir = Path.GetDirectoryName(destinationPath);
+            if (!string.IsNullOrEmpty(entryDir))
+            {
+                EnsureDirectoryExists(entryDir);
+            }
+
+            await using var entryStream = await entry.OpenAsync(ct);
+            await using var outputStream = File.Create(destinationPath);
+            await entryStream.CopyToAsync(outputStream, ct);
+        }
+    }
+
+    private static void CopyExtractedThemeFiles(string tempDir, string targetFolder)
+    {
+        if (Directory.Exists(targetFolder))
+        {
+            Directory.Delete(targetFolder, recursive: true);
+        }
+        EnsureDirectoryExists(targetFolder);
+
+        foreach (var file in Directory.GetFiles(tempDir, "*", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(tempDir, file);
+            var destFile = Path.Combine(targetFolder, relative);
+            EnsureDirectoryExists(Path.GetDirectoryName(destFile)!);
+            File.Copy(file, destFile, overwrite: true);
+        }
+    }
+
+    private static void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Trace(ex, "Failed to delete temporary directory '{Path}'", path);
         }
     }
 
@@ -309,8 +336,8 @@ public class ThemeStorageService : IThemeStorageService
         {
             sourceDir = Path.Combine(Path.GetTempPath(), "FoliCon_Export_" + themeId);
             EnsureDirectoryExists(sourceDir);
-            var json = JsonSerializer.Serialize(manifest, new JsonSerializerOptions { WriteIndented = true });
-            await File.WriteAllTextAsync(Path.Combine(sourceDir, ThemeConstants.themeJsonFileName), json, ct);
+            var json = JsonSerializer.Serialize(manifest, WriteIndentedJsonOptions);
+            await File.WriteAllTextAsync(Path.Combine(sourceDir, ThemeConstants.ThemeJsonFileName), json, ct);
         }
 
         var destDir = Path.GetDirectoryName(destinationZipPath);
@@ -324,7 +351,7 @@ public class ThemeStorageService : IThemeStorageService
             File.Delete(destinationZipPath);
         }
 
-        ZipFile.CreateFromDirectory(sourceDir, destinationZipPath, CompressionLevel.Optimal, includeBaseDirectory: false);
+        await ZipFile.CreateFromDirectoryAsync(sourceDir, destinationZipPath, CompressionLevel.Optimal, includeBaseDirectory: false, ct);
         Logger.Info("Exported theme '{Id}' to package at {Path}", themeId, destinationZipPath);
         return destinationZipPath;
     }
@@ -406,8 +433,8 @@ public class ThemeStorageService : IThemeStorageService
                 variantManifest.Assets.Wallpaper = baseManifest.Assets.Wallpaper;
             }
 
-            var manifestJson = JsonSerializer.Serialize(variantManifest, new JsonSerializerOptions { WriteIndented = true });
-            await File.WriteAllTextAsync(Path.Combine(tempDir, ThemeConstants.themeJsonFileName), manifestJson, ct);
+            var manifestJson = JsonSerializer.Serialize(variantManifest, WriteIndentedJsonOptions);
+            await File.WriteAllTextAsync(Path.Combine(tempDir, ThemeConstants.ThemeJsonFileName), manifestJson, ct);
 
             var destDir = Path.GetDirectoryName(destinationZipPath);
             if (!string.IsNullOrEmpty(destDir))
@@ -420,23 +447,22 @@ public class ThemeStorageService : IThemeStorageService
                 File.Delete(destinationZipPath);
             }
 
-            ZipFile.CreateFromDirectory(tempDir, destinationZipPath, CompressionLevel.Optimal, includeBaseDirectory: false);
+            await ZipFile.CreateFromDirectoryAsync(tempDir, destinationZipPath, CompressionLevel.Optimal, includeBaseDirectory: false, ct);
             Logger.Info("Successfully exported custom theme variant '{VariantId}' to {Path}", variantId, destinationZipPath);
             return destinationZipPath;
         }
         finally
         {
-            try
-            {
-                if (Directory.Exists(tempDir)) Directory.Delete(tempDir, recursive: true);
-            }
-            catch { }
+            TryDeleteDirectory(tempDir);
         }
     }
 
     public UserThemeCustomization? GetUserCustomization(string themeId)
     {
-        if (string.IsNullOrWhiteSpace(themeId)) return null;
+        if (string.IsNullOrWhiteSpace(themeId))
+        {
+            return null;
+        }
 
         lock (_lock)
         {
@@ -448,7 +474,10 @@ public class ThemeStorageService : IThemeStorageService
     public void SaveUserCustomization(UserThemeCustomization customization)
     {
         ArgumentNullException.ThrowIfNull(customization);
-        if (string.IsNullOrWhiteSpace(customization.ThemeId)) return;
+        if (string.IsNullOrWhiteSpace(customization.ThemeId))
+        {
+            return;
+        }
 
         lock (_lock)
         {
@@ -459,7 +488,10 @@ public class ThemeStorageService : IThemeStorageService
 
     public void ClearUserCustomization(string themeId)
     {
-        if (string.IsNullOrWhiteSpace(themeId)) return;
+        if (string.IsNullOrWhiteSpace(themeId))
+        {
+            return;
+        }
 
         lock (_lock)
         {
@@ -474,7 +506,10 @@ public class ThemeStorageService : IThemeStorageService
     {
         lock (_lock)
         {
-            if (!File.Exists(_customizationsFilePath)) return;
+            if (!File.Exists(_customizationsFilePath))
+            {
+                return;
+            }
 
             try
             {
@@ -496,7 +531,7 @@ public class ThemeStorageService : IThemeStorageService
     {
         try
         {
-            var json = JsonSerializer.Serialize(_customizations, new JsonSerializerOptions { WriteIndented = true });
+            var json = JsonSerializer.Serialize(_customizations, WriteIndentedJsonOptions);
             File.WriteAllText(_customizationsFilePath, json);
         }
         catch (Exception ex)
@@ -555,8 +590,11 @@ public class ThemeStorageService : IThemeStorageService
         var directories = Directory.GetDirectories(_themesDirectory);
         foreach (var dir in directories)
         {
-            var manifestFile = Path.Combine(dir, ThemeConstants.themeJsonFileName);
-            if (!File.Exists(manifestFile)) continue;
+            var manifestFile = Path.Combine(dir, ThemeConstants.ThemeJsonFileName);
+            if (!File.Exists(manifestFile))
+            {
+                continue;
+            }
 
             try
             {
@@ -592,16 +630,18 @@ public class ThemeStorageService : IThemeStorageService
         {
             EnsureDirectoryExists(_themesDirectory);
 
-            var appThemesDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ThemeConstants.themesFolder);
-            if (!Directory.Exists(appThemesDir)) return;
+            var appThemesDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ThemeConstants.ThemesFolder);
+            if (!Directory.Exists(appThemesDir))
+            {
+                return;
+            }
 
             foreach (var sourceThemeDir in Directory.GetDirectories(appThemesDir))
             {
                 var themeId = Path.GetFileName(sourceThemeDir);
                 var targetThemeDir = GetThemeFolderPath(themeId);
 
-                var sourceManifest = Path.Combine(sourceThemeDir, ThemeConstants.themeJsonFileName);
-                var targetManifest = Path.Combine(targetThemeDir, ThemeConstants.themeJsonFileName);
+                var sourceManifest = Path.Combine(sourceThemeDir, ThemeConstants.ThemeJsonFileName);
 
                 if (!File.Exists(sourceManifest))
                 {

@@ -15,8 +15,10 @@ public class WindowBackdropHelperTests
     [Fact]
     public void SuppressNativeCaptionButtons_NullWindowOrZeroHandle_DoesNotThrow()
     {
-        WindowBackdropHelper.SuppressNativeCaptionButtons((System.Windows.Window)null!);
-        WindowBackdropHelper.SuppressNativeCaptionButtons(IntPtr.Zero);
+        var exWindow = Record.Exception(() => WindowBackdropHelper.SuppressNativeCaptionButtons((System.Windows.Window)null!));
+        var exHandle = Record.Exception(() => WindowBackdropHelper.SuppressNativeCaptionButtons(IntPtr.Zero));
+        Assert.Null(exWindow);
+        Assert.Null(exHandle);
     }
 
     [Fact]
@@ -30,7 +32,7 @@ public class WindowBackdropHelperTests
 
             // Ensure window initially has WS_SYSMENU
             var initialStyle = InteropMethods.GetWindowLong(handle, GWL_STYLE);
-            InteropMethods.SetWindowLong(handle, GWL_STYLE, initialStyle | WS_SYSMENU);
+            _ = InteropMethods.SetWindowLong(handle, GWL_STYLE, initialStyle | WS_SYSMENU);
 
             var styleWithSysMenu = InteropMethods.GetWindowLong(handle, GWL_STYLE);
             Assert.True((styleWithSysMenu & WS_SYSMENU) != 0, "Window should have WS_SYSMENU before suppression");
@@ -140,8 +142,10 @@ public class WindowBackdropHelperTests
     [Fact]
     public void SetImmersiveDarkMode_WithNullOrZeroHandle_DoesNotThrow()
     {
-        WindowBackdropHelper.SetImmersiveDarkMode(IntPtr.Zero, true);
-        WindowBackdropHelper.SetImmersiveDarkMode(IntPtr.Zero, false);
+        var exTrue = Record.Exception(() => WindowBackdropHelper.SetImmersiveDarkMode(IntPtr.Zero, true));
+        var exFalse = Record.Exception(() => WindowBackdropHelper.SetImmersiveDarkMode(IntPtr.Zero, false));
+        Assert.Null(exTrue);
+        Assert.Null(exFalse);
     }
 
     [Fact]
@@ -151,8 +155,12 @@ public class WindowBackdropHelperTests
         WpfTestHost.Invoke(() =>
         {
             var window = new System.Windows.Window();
-            WindowBackdropHelper.UpdateImmersiveDarkMode(window, isDark: true);
-            WindowBackdropHelper.UpdateImmersiveDarkMode(window, isDark: false);
+            var ex = Record.Exception(() =>
+            {
+                WindowBackdropHelper.UpdateImmersiveDarkMode(window, isDark: true);
+                WindowBackdropHelper.UpdateImmersiveDarkMode(window, isDark: false);
+            });
+            Assert.Null(ex);
         });
     }
 }

@@ -32,9 +32,9 @@ public sealed class ThemeQualityReport
 public static class ThemeQualityAuditor
 {
     // WCAG AA minimum contrast ratio for normal text is 4.5:1
-    public const double MinNormalTextContrast = 4.5;
+    public static double MinNormalTextContrast => 4.5;
     // WCAG AA minimum contrast ratio for large text / UI elements is 3.0:1
-    public const double MinLargeTextContrast = 3.0;
+    public static double MinLargeTextContrast => 3.0;
 
     /// <summary>
     /// Audits a theme manifest and returns a comprehensive qualification report.
@@ -49,12 +49,26 @@ public static class ThemeQualityAuditor
             ThemeName = manifest.Name
         };
 
-        // 1. Structural Checks
+        AuditMetadata(manifest, report);
+
+        if (manifest.Colors == null)
+        {
+            report.Errors.Add("Theme color palette is missing.");
+            report.ContrastPassed = false;
+            return report;
+        }
+
+        AuditContrast(manifest.Colors, report);
+        return report;
+    }
+
+    private static void AuditMetadata(ThemeManifest manifest, ThemeQualityReport report)
+    {
         if (string.IsNullOrWhiteSpace(manifest.Id))
         {
             report.Errors.Add("Theme ID is missing.");
         }
-        else if (!ThemeConstants.ThemeIdRegex.IsMatch(manifest.Id))
+        else if (!ThemeConstants.ThemeIdRegex().IsMatch(manifest.Id))
         {
             report.Errors.Add($"Theme ID '{manifest.Id}' does not conform to kebab-case standard (^[a-z0-9]+(?:-[a-z0-9]+)*$).");
         }
@@ -87,25 +101,32 @@ public static class ThemeQualityAuditor
         {
             report.Errors.Add($"Theme ID '{manifest.Id}' collides with an official built-in theme.");
         }
+    }
 
-        if (manifest.Colors == null)
+    private static void AuditContrast(ThemeColorPalette colors, ThemeQualityReport report)
+    {
+        var bgOk = TryParseRgb(colors.Background, out var bgRgb);
+        var cardOk = TryParseRgb(colors.CardSurface, out var cardRgb);
+        var primaryOk = TryParseRgb(colors.Primary, out var primaryRgb);
+        var primaryTextOk = TryParseRgb(colors.PrimaryText, out var primaryTextRgb);
+        var secondaryTextOk = TryParseRgb(colors.SecondaryText ?? colors.PrimaryText, out var secondaryTextRgb);
+
+        if (!bgOk)
         {
-            report.Errors.Add("Theme color palette is missing.");
-            report.ContrastPassed = false;
-            return report;
+            report.Errors.Add("Background color is invalid or missing.");
         }
-
-        // 2. Color Parsing & Contrast Verification
-        var bgOk = TryParseRgb(manifest.Colors.Background, out var bgRgb);
-        var cardOk = TryParseRgb(manifest.Colors.CardSurface, out var cardRgb);
-        var primaryOk = TryParseRgb(manifest.Colors.Primary, out var primaryRgb);
-        var primaryTextOk = TryParseRgb(manifest.Colors.PrimaryText, out var primaryTextRgb);
-        var secondaryTextOk = TryParseRgb(manifest.Colors.SecondaryText ?? manifest.Colors.PrimaryText, out var secondaryTextRgb);
-
-        if (!bgOk) report.Errors.Add("Background color is invalid or missing.");
-        if (!cardOk) report.Errors.Add("CardSurface color is invalid or missing.");
-        if (!primaryOk) report.Errors.Add("Primary accent color is invalid or missing.");
-        if (!primaryTextOk) report.Errors.Add("PrimaryText color is invalid or missing.");
+        if (!cardOk)
+        {
+            report.Errors.Add("CardSurface color is invalid or missing.");
+        }
+        if (!primaryOk)
+        {
+            report.Errors.Add("Primary accent color is invalid or missing.");
+        }
+        if (!primaryTextOk)
+        {
+            report.Errors.Add("PrimaryText color is invalid or missing.");
+        }
 
         if (bgOk && primaryTextOk)
         {
@@ -153,8 +174,6 @@ public static class ThemeQualityAuditor
                 report.Warnings.Add("CardSurface and Background colors are almost identical; cards may lack depth separation.");
             }
         }
-
-        return report;
     }
 
     /// <summary>
@@ -189,7 +208,10 @@ public static class ThemeQualityAuditor
     private static bool TryParseRgb(string? hex, out (byte R, byte G, byte B) rgb)
     {
         rgb = default;
-        if (string.IsNullOrWhiteSpace(hex)) return false;
+        if (string.IsNullOrWhiteSpace(hex))
+        {
+            return false;
+        }
 
         var clean = hex.Trim().TrimStart('#');
         if (clean.Length == 3)

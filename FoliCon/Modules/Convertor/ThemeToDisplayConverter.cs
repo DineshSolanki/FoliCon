@@ -1,3 +1,4 @@
+#nullable enable
 using FoliCon.Models.Themes;
 
 namespace FoliCon.Modules.Convertor;

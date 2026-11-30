@@ -75,7 +75,6 @@ public class CrimsonNoirCommunityThemeTests
     [Fact]
     public void CrimsonNoir_CanBeAppliedToMainWindowViewModel()
     {
-        var appData = System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData);
         var storage = new ThemeStorageService(new HybridThemeParser());
         var parser = new HybridThemeParser();
 

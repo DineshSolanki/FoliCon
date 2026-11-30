@@ -57,98 +57,123 @@ public class HybridThemeParser : IThemeParser
             return result;
         }
 
-        // Validate ID
+        ValidateMetadata(result, manifest);
+        ValidateColors(result, manifest);
+        ValidateMaterials(result, manifest);
+        ValidateEffects(result, manifest);
+        ValidateShapesAndAssets(result, manifest);
+
+        // Validate XamlPackageFile path safety
+        if (!string.IsNullOrWhiteSpace(manifest.XamlPackageFile) &&
+            (manifest.XamlPackageFile.Contains("..") || Path.IsPathRooted(manifest.XamlPackageFile)))
+        {
+            result.Errors.Add("xamlPackageFile must be a relative file name within the package root and cannot contain path traversal sequences ('..').");
+        }
+
+        return result;
+    }
+
+    private static void ValidateMetadata(ThemeValidationResult result, ThemeManifest manifest)
+    {
         if (string.IsNullOrWhiteSpace(manifest.Id))
         {
             result.Errors.Add("Theme manifest must contain an 'id'.");
         }
-        else if (!ThemeConstants.ThemeIdRegex.IsMatch(manifest.Id))
+        else if (!ThemeConstants.ThemeIdRegex().IsMatch(manifest.Id))
         {
             result.Errors.Add($"Theme ID '{manifest.Id}' is invalid. IDs must use lowercase alphanumeric characters and hyphens only (e.g. 'cyberpunk-2077').");
         }
 
-        // Validate Name
         if (string.IsNullOrWhiteSpace(manifest.Name))
         {
             result.Errors.Add("Theme manifest must contain a 'name'.");
         }
 
-        // Validate BaseTheme
         if (!string.Equals(manifest.BaseTheme, "Dark", StringComparison.OrdinalIgnoreCase) &&
             !string.Equals(manifest.BaseTheme, "Light", StringComparison.OrdinalIgnoreCase))
         {
             result.Warnings.Add($"Unrecognized baseTheme '{manifest.BaseTheme}'. Defaulting to 'Dark'.");
         }
+    }
 
-        // Validate Mandatory Colors
+    private static void ValidateColors(ThemeValidationResult result, ThemeManifest manifest)
+    {
         ValidateColorToken(result, "colors.background", manifest.Colors?.Background, isRequired: true);
         ValidateColorToken(result, "colors.cardSurface", manifest.Colors?.CardSurface, isRequired: true);
         ValidateColorToken(result, "colors.primary", manifest.Colors?.Primary, isRequired: true);
         ValidateColorToken(result, "colors.border", manifest.Colors?.Border, isRequired: true);
         ValidateColorToken(result, "colors.primaryText", manifest.Colors?.PrimaryText, isRequired: true);
 
-        // Validate Optional Colors
-        if (manifest.Colors != null)
+        if (manifest.Colors == null)
         {
-            ValidateColorToken(result, "colors.elevatedSurface", manifest.Colors.ElevatedSurface, isRequired: false);
-            ValidateColorToken(result, "colors.primaryHover", manifest.Colors.PrimaryHover, isRequired: false);
-            ValidateColorToken(result, "colors.primaryPressed", manifest.Colors.PrimaryPressed, isRequired: false);
-            ValidateColorToken(result, "colors.accent", manifest.Colors.Accent, isRequired: false);
-            ValidateColorToken(result, "colors.secondaryText", manifest.Colors.SecondaryText, isRequired: false);
-            ValidateColorToken(result, "colors.thirdText", manifest.Colors.ThirdText, isRequired: false);
-            ValidateColorToken(result, "colors.success", manifest.Colors.Success, isRequired: false);
-            ValidateColorToken(result, "colors.warning", manifest.Colors.Warning, isRequired: false);
-            ValidateColorToken(result, "colors.error", manifest.Colors.Error, isRequired: false);
+            return;
         }
 
-        // Validate Materials & Gradients
-        if (manifest.Materials != null)
+        ValidateColorToken(result, "colors.elevatedSurface", manifest.Colors.ElevatedSurface, isRequired: false);
+        ValidateColorToken(result, "colors.primaryHover", manifest.Colors.PrimaryHover, isRequired: false);
+        ValidateColorToken(result, "colors.primaryPressed", manifest.Colors.PrimaryPressed, isRequired: false);
+        ValidateColorToken(result, "colors.accent", manifest.Colors.Accent, isRequired: false);
+        ValidateColorToken(result, "colors.secondaryText", manifest.Colors.SecondaryText, isRequired: false);
+        ValidateColorToken(result, "colors.thirdText", manifest.Colors.ThirdText, isRequired: false);
+        ValidateColorToken(result, "colors.success", manifest.Colors.Success, isRequired: false);
+        ValidateColorToken(result, "colors.warning", manifest.Colors.Warning, isRequired: false);
+        ValidateColorToken(result, "colors.error", manifest.Colors.Error, isRequired: false);
+    }
+
+    private static void ValidateMaterials(ThemeValidationResult result, ThemeManifest manifest)
+    {
+        if (manifest.Materials == null)
         {
-            if (manifest.Materials.BackdropOpacity is < 0.0 or > 1.0)
-            {
-                result.Warnings.Add("materials.backdropOpacity must be between 0.0 and 1.0.");
-            }
-
-            if (!string.IsNullOrEmpty(manifest.Materials.BackdropColor))
-            {
-                ValidateColorToken(result, "materials.backdropColor", manifest.Materials.BackdropColor, isRequired: false);
-            }
-
-            ValidateGradient(result, "materials.heroCardGradient", manifest.Materials.HeroCardGradient);
-            ValidateGradient(result, "materials.heroCardBorder", manifest.Materials.HeroCardBorder);
-            ValidateGradient(result, "materials.primaryActionGradient", manifest.Materials.PrimaryActionGradient);
-            ValidateGradient(result, "materials.headerGradient", manifest.Materials.HeaderGradient);
-            ValidateGradient(result, "materials.cardBorderGradient", manifest.Materials.CardBorderGradient);
-            ValidateGradient(result, "materials.folderBadgeGradient", manifest.Materials.FolderBadgeGradient);
+            return;
         }
 
-        // Validate Effects
-        if (manifest.Effects != null)
+        if (manifest.Materials.BackdropOpacity is < 0.0 or > 1.0)
         {
-            if (manifest.Effects.GlowIntensity is < 0.0 or > 2.0)
-            {
-                result.Warnings.Add("effects.glowIntensity should be between 0.0 and 2.0.");
-            }
-            if (manifest.Effects.PanelOpacity is < 0.0 or > 1.0)
-            {
-                result.Warnings.Add("effects.panelOpacity should be between 0.0 and 1.0.");
-            }
-            if (manifest.Effects.BloomRadius < 0.0)
-            {
-                result.Warnings.Add("effects.bloomRadius should be non-negative.");
-            }
+            result.Warnings.Add("materials.backdropOpacity must be between 0.0 and 1.0.");
         }
 
-        // Validate Shapes
-        if (manifest.Shapes != null)
+        if (!string.IsNullOrEmpty(manifest.Materials.BackdropColor))
         {
-            if (manifest.Shapes.PanelRadius < 0.0 || manifest.Shapes.ButtonRadius < 0.0 || manifest.Shapes.CardRadius < 0.0)
-            {
-                result.Warnings.Add("shapes corner radii should be non-negative.");
-            }
+            ValidateColorToken(result, "materials.backdropColor", manifest.Materials.BackdropColor, isRequired: false);
         }
 
-        // Validate Assets
+        ValidateGradient(result, "materials.heroCardGradient", manifest.Materials.HeroCardGradient);
+        ValidateGradient(result, "materials.heroCardBorder", manifest.Materials.HeroCardBorder);
+        ValidateGradient(result, "materials.primaryActionGradient", manifest.Materials.PrimaryActionGradient);
+        ValidateGradient(result, "materials.headerGradient", manifest.Materials.HeaderGradient);
+        ValidateGradient(result, "materials.cardBorderGradient", manifest.Materials.CardBorderGradient);
+        ValidateGradient(result, "materials.folderBadgeGradient", manifest.Materials.FolderBadgeGradient);
+    }
+
+    private static void ValidateEffects(ThemeValidationResult result, ThemeManifest manifest)
+    {
+        if (manifest.Effects == null)
+        {
+            return;
+        }
+
+        if (manifest.Effects.GlowIntensity is < 0.0 or > 2.0)
+        {
+            result.Warnings.Add("effects.glowIntensity should be between 0.0 and 2.0.");
+        }
+        if (manifest.Effects.PanelOpacity is < 0.0 or > 1.0)
+        {
+            result.Warnings.Add("effects.panelOpacity should be between 0.0 and 1.0.");
+        }
+        if (manifest.Effects.BloomRadius < 0.0)
+        {
+            result.Warnings.Add("effects.bloomRadius should be non-negative.");
+        }
+    }
+
+    private static void ValidateShapesAndAssets(ThemeValidationResult result, ThemeManifest manifest)
+    {
+        if (manifest.Shapes != null &&
+            (manifest.Shapes.PanelRadius < 0.0 || manifest.Shapes.ButtonRadius < 0.0 || manifest.Shapes.CardRadius < 0.0))
+        {
+            result.Warnings.Add("shapes corner radii should be non-negative.");
+        }
+
         if (manifest.Assets != null)
         {
             ValidateAssetPath(result, "assets.wallpaper", manifest.Assets.Wallpaper);
@@ -157,25 +182,18 @@ public class HybridThemeParser : IThemeParser
             ValidateAssetPath(result, "assets.gameCard", manifest.Assets.GameCard);
             ValidateAssetPath(result, "assets.autoCard", manifest.Assets.AutoCard);
         }
-
-        // Validate XamlPackageFile path safety
-        if (string.IsNullOrWhiteSpace(manifest.XamlPackageFile))
-        {
-            return result;
-        }
-
-        if (manifest.XamlPackageFile.Contains("..") || Path.IsPathRooted(manifest.XamlPackageFile))
-        {
-            result.Errors.Add("xamlPackageFile must be a relative file name within the package root and cannot contain path traversal sequences ('..').");
-        }
-
-        return result;
     }
 
     private static void ValidateAssetPath(ThemeValidationResult result, string propertyName, string? path)
     {
-        if (string.IsNullOrWhiteSpace(path)) return;
-        if (path.StartsWith("pack://", StringComparison.OrdinalIgnoreCase)) return;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+        if (path.StartsWith("pack://", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
 
         if (path.Contains(".."))
         {
@@ -198,15 +216,35 @@ public class HybridThemeParser : IThemeParser
     public ResourceDictionary SynthesizeResourceDictionary(ThemeManifest manifest, UserThemeCustomization? customization = null)
     {
         ArgumentNullException.ThrowIfNull(manifest);
+        var dict = new ResourceDictionary();
+
+        var palette = SynthesizeColorsAndBrushes(dict, manifest, customization);
+        SynthesizeGradients(dict, manifest.Materials, palette);
+        SynthesizeEffects(dict, manifest.Effects, customization, palette.Primary, palette.PrimaryLight);
+        SynthesizeShapes(dict, manifest.Shapes);
+        SynthesizeAssetsAndVignette(dict, manifest, customization, palette.Background);
+        SynthesizeGeometryTokens(dict, manifest.Assets);
+
+        return dict;
+    }
+
+    private readonly record struct ResolvedPalette(
+        Color Background,
+        Color Card,
+        Color Primary,
+        Color PrimaryDark,
+        Color PrimaryLight,
+        Color Border);
+
+    private static ResolvedPalette SynthesizeColorsAndBrushes(
+        ResourceDictionary dict,
+        ThemeManifest manifest,
+        UserThemeCustomization? customization)
+    {
         var colors = manifest.Colors ?? new ThemeColorPalette();
         var materials = manifest.Materials;
         var effects = manifest.Effects;
-        var shapes = manifest.Shapes;
-        var assets = manifest.Assets;
 
-        var dict = new ResourceDictionary();
-
-        // 1. Resolve Color Primitives (Layer 2 Theme Pack + Layer 3 User Overrides)
         var bgColor = ParseColor(colors.Background, Color.FromRgb(0x14, 0x14, 0x14));
         var cardColor = ParseColor(colors.CardSurface, Color.FromRgb(0x1E, 0x1E, 0x1E));
         var elevatedColor = ParseColor(colors.ElevatedSurface, AdjustBrightness(cardColor, 1.15f));
@@ -217,21 +255,19 @@ public class HybridThemeParser : IThemeParser
 
         var primaryDark = ParseColor(colors.PrimaryPressed, AdjustBrightness(primaryColor, 0.8f));
         var primaryLight = ParseColor(colors.PrimaryHover, AdjustBrightness(primaryColor, 1.2f));
-
         var accentColor = !string.IsNullOrEmpty(customization?.CustomAccentColor)
             ? primaryColor
             : ParseColor(colors.Accent, primaryLight);
 
         var borderColor = ParseColor(colors.Border, Color.FromRgb(0x38, 0x38, 0x38));
         var primaryTextColor = ParseColor(colors.PrimaryText, Color.FromRgb(0xF8, 0xFA, 0xFC));
-        var secondaryTextColor = ParseColor(colors.SecondaryText, WithAlpha(primaryTextColor, 0xB3)); // ~70%
-        var thirdTextColor = ParseColor(colors.ThirdText, WithAlpha(primaryTextColor, 0x80)); // ~50%
+        var secondaryTextColor = ParseColor(colors.SecondaryText, WithAlpha(primaryTextColor, 0xB3));
+        var thirdTextColor = ParseColor(colors.ThirdText, WithAlpha(primaryTextColor, 0x80));
 
         var successColor = ParseColor(colors.Success, Color.FromRgb(0x10, 0xB9, 0x81));
         var warningColor = ParseColor(colors.Warning, Color.FromRgb(0xF5, 0x9E, 0x0B));
         var dangerColor = ParseColor(colors.Error, Color.FromRgb(0xEF, 0x44, 0x44));
 
-        // 2. Put Colors into ResourceDictionary
         dict["BackgroundColor"] = bgColor;
         dict["PrimaryColor"] = primaryColor;
         dict["DarkPrimaryColor"] = primaryDark;
@@ -247,152 +283,113 @@ public class HybridThemeParser : IThemeParser
         dict["WarningColor"] = warningColor;
         dict["DangerColor"] = dangerColor;
 
-        // HandyControl Regional Color Keys
         dict["RegionColor"] = bgColor;
         dict["SecondaryRegionColor"] = cardColor;
         dict["ThirdRegionColor"] = elevatedColor;
 
-        // 3. Put Frozen SolidColorBrushes
         dict["PrimaryBrush"] = CreateFrozenBrush(primaryColor);
         dict["DarkPrimaryBrush"] = CreateFrozenBrush(primaryDark);
         dict["LightPrimaryBrush"] = CreateFrozenBrush(primaryLight);
         dict["AccentBrush"] = CreateFrozenBrush(accentColor);
-
         dict["RegionBrush"] = CreateFrozenBrush(bgColor);
         dict["SecondaryRegionBrush"] = CreateFrozenBrush(cardColor);
         dict["ThirdRegionBrush"] = CreateFrozenBrush(elevatedColor);
         dict["ThirdlyRegionBrush"] = CreateFrozenBrush(elevatedColor);
-
         dict["BorderBrush"] = CreateFrozenBrush(borderColor);
-
         dict["PrimaryTextBrush"] = CreateFrozenBrush(primaryTextColor);
         dict["SecondaryTextBrush"] = CreateFrozenBrush(secondaryTextColor);
         dict["ThirdTextBrush"] = CreateFrozenBrush(thirdTextColor);
         dict["ThirdlyTextBrush"] = CreateFrozenBrush(thirdTextColor);
-
         dict["SuccessBrush"] = CreateFrozenBrush(successColor);
         dict["WarningBrush"] = CreateFrozenBrush(warningColor);
         dict["DangerBrush"] = CreateFrozenBrush(dangerColor);
-
         dict["DefaultBrush"] = CreateFrozenBrush(cardColor);
         dict["DarkDefaultBrush"] = CreateFrozenBrush(bgColor);
 
-        // 4. Synthesize WindowBackdropBrush (Mica Wallpaper Translucent Tint)
         var backdropTint = !string.IsNullOrEmpty(materials?.BackdropColor)
             ? ParseColor(materials.BackdropColor, bgColor)
             : bgColor;
-
         var opacity = customization?.PanelOpacity
             ?? effects?.PanelOpacity
             ?? materials?.BackdropOpacity
             ?? 0.85;
-
         var backdropAlpha = (byte)Math.Clamp((int)Math.Round(opacity * 255.0), 0, 255);
         dict["WindowBackdropBrush"] = CreateFrozenBrush(WithAlpha(backdropTint, backdropAlpha));
 
-        // 5. Synthesize Gradients
+        return new ResolvedPalette(bgColor, cardColor, primaryColor, primaryDark, primaryLight, borderColor);
+    }
+
+    private static void SynthesizeGradients(
+        ResourceDictionary dict,
+        ThemeMaterialTokens? materials,
+        ResolvedPalette p)
+    {
         dict["HeroCardBackgroundBrush"] = CreateGradientBrush(
-            materials?.HeroCardGradient,
-            start: new Point(0, 0),
-            end: new Point(1, 1),
-            fallbackStops: [
-                new GradientStop(AdjustBrightness(cardColor, 1.1f), 0.0),
-                new GradientStop(cardColor, 1.0)
-            ]);
+            materials?.HeroCardGradient, new Point(0, 0), new Point(1, 1),
+            [new GradientStop(AdjustBrightness(p.Card, 1.1f), 0.0), new GradientStop(p.Card, 1.0)]);
 
         dict["HeroCardBorderBrush"] = CreateGradientBrush(
-            materials?.HeroCardBorder,
-            start: new Point(0, 0),
-            end: new Point(0, 1),
-            fallbackStops: [
-                new GradientStop(AdjustBrightness(borderColor, 1.4f), 0.0),
-                new GradientStop(borderColor, 1.0)
-            ]);
+            materials?.HeroCardBorder, new Point(0, 0), new Point(0, 1),
+            [new GradientStop(AdjustBrightness(p.Border, 1.4f), 0.0), new GradientStop(p.Border, 1.0)]);
 
         dict["PrimaryActionGradientBrush"] = CreateGradientBrush(
-            materials?.PrimaryActionGradient,
-            start: new Point(0, 0),
-            end: new Point(1, 1),
-            fallbackStops: [
-                new GradientStop(primaryColor, 0.0),
-                new GradientStop(primaryDark, 1.0)
-            ]);
+            materials?.PrimaryActionGradient, new Point(0, 0), new Point(1, 1),
+            [new GradientStop(p.Primary, 0.0), new GradientStop(p.PrimaryDark, 1.0)]);
 
         dict["HeaderGradientBrush"] = CreateGradientBrush(
-            materials?.HeaderGradient,
-            start: new Point(0, 0),
-            end: new Point(0, 1),
-            fallbackStops: [
-                new GradientStop(AdjustBrightness(bgColor, 1.2f), 0.0),
-                new GradientStop(bgColor, 1.0)
-            ]);
+            materials?.HeaderGradient, new Point(0, 0), new Point(0, 1),
+            [new GradientStop(AdjustBrightness(p.Background, 1.2f), 0.0), new GradientStop(p.Background, 1.0)]);
 
         dict["CardBorderGradientBrush"] = CreateGradientBrush(
-            materials?.CardBorderGradient,
-            start: new Point(0, 0),
-            end: new Point(0, 1),
-            fallbackStops: [
-                new GradientStop(AdjustBrightness(borderColor, 1.25f), 0.0),
-                new GradientStop(borderColor, 1.0)
-            ]);
+            materials?.CardBorderGradient, new Point(0, 0), new Point(0, 1),
+            [new GradientStop(AdjustBrightness(p.Border, 1.25f), 0.0), new GradientStop(p.Border, 1.0)]);
 
         dict["FolderBadgeGradientBrush"] = CreateGradientBrush(
-            materials?.FolderBadgeGradient,
-            start: new Point(0, 0),
-            end: new Point(1, 1),
-            fallbackStops: [
-                new GradientStop(primaryLight, 0.0),
-                new GradientStop(primaryColor, 1.0)
-            ]);
+            materials?.FolderBadgeGradient, new Point(0, 0), new Point(1, 1),
+            [new GradientStop(p.PrimaryLight, 0.0), new GradientStop(p.Primary, 1.0)]);
+    }
 
-        // 6. Synthesize Effects (Layer 4 & Layer 6)
+    private static void SynthesizeEffects(
+        ResourceDictionary dict,
+        ThemeEffectsTokens? effects,
+        UserThemeCustomization? customization,
+        Color primaryColor,
+        Color primaryLight)
+    {
         var glowScalar = (effects?.GlowIntensity ?? 0.8) * (customization?.GlowMultiplier ?? 1.0);
         var bloomRadius = effects?.BloomRadius ?? 24.0;
         var shadowDepth = effects?.ShadowDepth ?? 0.0;
 
         if (glowScalar > 0.01)
         {
-            var themeGlow = new DropShadowEffect
-            {
-                Color = primaryColor,
-                BlurRadius = Math.Max(0.0, bloomRadius * glowScalar),
-                ShadowDepth = shadowDepth,
-                Opacity = Math.Clamp(glowScalar, 0.0, 1.0)
-            };
-            themeGlow.Freeze();
-            dict["ThemeGlowEffect"] = themeGlow;
-
-            var ctaGlow = new DropShadowEffect
-            {
-                Color = primaryLight,
-                BlurRadius = Math.Max(0.0, (bloomRadius + 6.0) * glowScalar),
-                ShadowDepth = shadowDepth,
-                Opacity = Math.Clamp(glowScalar * 1.1, 0.0, 1.0)
-            };
-            ctaGlow.Freeze();
-            dict["ThemeCtaGlowEffect"] = ctaGlow;
-
-            var activeCardGlow = new DropShadowEffect
-            {
-                Color = primaryColor,
-                BlurRadius = Math.Max(0.0, (bloomRadius - 4.0) * glowScalar),
-                ShadowDepth = shadowDepth,
-                Opacity = Math.Clamp(glowScalar * 0.9, 0.0, 1.0)
-            };
-            activeCardGlow.Freeze();
-            dict["ActiveCardGlowEffect"] = activeCardGlow;
+            dict["ThemeGlowEffect"] = CreateFrozenGlow(primaryColor, bloomRadius * glowScalar, shadowDepth, glowScalar);
+            dict["ThemeCtaGlowEffect"] = CreateFrozenGlow(primaryLight, (bloomRadius + 6.0) * glowScalar, shadowDepth, glowScalar * 1.1);
+            dict["ActiveCardGlowEffect"] = CreateFrozenGlow(primaryColor, (bloomRadius - 4.0) * glowScalar, shadowDepth, glowScalar * 0.9);
+            return;
         }
-        else
+
+        var zeroGlow = new DropShadowEffect { BlurRadius = 0, ShadowDepth = 0, Opacity = 0 };
+        zeroGlow.Freeze();
+        dict["ThemeGlowEffect"] = zeroGlow;
+        dict["ThemeCtaGlowEffect"] = zeroGlow;
+        dict["ActiveCardGlowEffect"] = zeroGlow;
+    }
+
+    private static DropShadowEffect CreateFrozenGlow(Color color, double blurRadius, double shadowDepth, double opacity)
+    {
+        var effect = new DropShadowEffect
         {
-            // Crisp zero glow for Corporate/Minimal themes
-            var zeroGlow = new DropShadowEffect { BlurRadius = 0, ShadowDepth = 0, Opacity = 0 };
-            zeroGlow.Freeze();
-            dict["ThemeGlowEffect"] = zeroGlow;
-            dict["ThemeCtaGlowEffect"] = zeroGlow;
-            dict["ActiveCardGlowEffect"] = zeroGlow;
-        }
+            Color = color,
+            BlurRadius = Math.Max(0.0, blurRadius),
+            ShadowDepth = shadowDepth,
+            Opacity = Math.Clamp(opacity, 0.0, 1.0)
+        };
+        effect.Freeze();
+        return effect;
+    }
 
-        // 7. Synthesize Shapes (Layer 5)
+    private static void SynthesizeShapes(ResourceDictionary dict, ThemeShapesTokens? shapes)
+    {
         var panelRadius = shapes?.PanelRadius ?? 10.0;
         var buttonRadius = shapes?.ButtonRadius ?? 8.0;
         var cardRadius = shapes?.CardRadius ?? 10.0;
@@ -400,64 +397,24 @@ public class HybridThemeParser : IThemeParser
         dict["ButtonCornerRadius"] = new CornerRadius(buttonRadius);
         dict["CardCornerRadius"] = new CornerRadius(cardRadius);
         dict["ControlCornerRadius"] = new CornerRadius(buttonRadius);
+    }
 
-        // 8. Synthesize Living Assets & Wallpapers (Layer 2)
-        Brush wallpaperBrush = Brushes.Transparent;
-        if (customization != null && !customization.IsWallpaperEnabled)
-        {
-            wallpaperBrush = Brushes.Transparent;
-        }
-        else if (customization != null && !string.IsNullOrEmpty(customization.CustomWallpaperPath) && File.Exists(customization.CustomWallpaperPath))
-        {
-            var customBrush = LoadImageBrushFromFile(customization.CustomWallpaperPath);
-            if (customBrush != null) wallpaperBrush = customBrush;
-        }
-        else
-        {
-            var wpCandidate = assets?.Wallpaper ?? assets?.Backdrop;
-            if (string.IsNullOrEmpty(wpCandidate) && !string.IsNullOrEmpty(manifest.PackageDirectory))
-            {
-                wpCandidate = ResolveStandardAssetFile(manifest.PackageDirectory, "backdrop", "wallpaper");
-            }
-            if (!string.IsNullOrEmpty(wpCandidate))
-            {
-                var manifestBrush = ResolveAssetBrush(wpCandidate, manifest.PackageDirectory);
-                if (manifestBrush != null) wallpaperBrush = manifestBrush;
-            }
-        }
+    private static void SynthesizeAssetsAndVignette(
+        ResourceDictionary dict,
+        ThemeManifest manifest,
+        UserThemeCustomization? customization,
+        Color bgColor)
+    {
+        var assets = manifest.Assets;
+        var wallpaperBrush = ResolveWallpaperBrush(manifest, customization, assets);
         dict["ThemeWallpaperBrush"] = wallpaperBrush;
 
+        dict["ThemeCardMovieBrush"] = ResolveCardAssetBrush(assets?.MovieCard, manifest.PackageDirectory, "card_movie", "movie");
+        dict["ThemeCardTvBrush"] = ResolveCardAssetBrush(assets?.TvCard, manifest.PackageDirectory, "card_tv", "tv");
+        dict["ThemeCardGameBrush"] = ResolveCardAssetBrush(assets?.GameCard, manifest.PackageDirectory, "card_game", "game");
+        dict["ThemeCardAutoBrush"] = ResolveCardAssetBrush(assets?.AutoCard, manifest.PackageDirectory, "card_auto", "auto");
 
-        var movieCandidate = assets?.MovieCard;
-        if (string.IsNullOrEmpty(movieCandidate) && !string.IsNullOrEmpty(manifest.PackageDirectory))
-        {
-            movieCandidate = ResolveStandardAssetFile(manifest.PackageDirectory, "card_movie", "movie");
-        }
-        dict["ThemeCardMovieBrush"] = ResolveAssetBrush(movieCandidate, manifest.PackageDirectory) ?? Brushes.Transparent;
-
-        var tvCandidate = assets?.TvCard;
-        if (string.IsNullOrEmpty(tvCandidate) && !string.IsNullOrEmpty(manifest.PackageDirectory))
-        {
-            tvCandidate = ResolveStandardAssetFile(manifest.PackageDirectory, "card_tv", "tv");
-        }
-        dict["ThemeCardTvBrush"] = ResolveAssetBrush(tvCandidate, manifest.PackageDirectory) ?? Brushes.Transparent;
-
-        var gameCandidate = assets?.GameCard;
-        if (string.IsNullOrEmpty(gameCandidate) && !string.IsNullOrEmpty(manifest.PackageDirectory))
-        {
-            gameCandidate = ResolveStandardAssetFile(manifest.PackageDirectory, "card_game", "game");
-        }
-        dict["ThemeCardGameBrush"] = ResolveAssetBrush(gameCandidate, manifest.PackageDirectory) ?? Brushes.Transparent;
-
-        var autoCandidate = assets?.AutoCard;
-        if (string.IsNullOrEmpty(autoCandidate) && !string.IsNullOrEmpty(manifest.PackageDirectory))
-        {
-            autoCandidate = ResolveStandardAssetFile(manifest.PackageDirectory, "card_auto", "auto");
-        }
-        dict["ThemeCardAutoBrush"] = ResolveAssetBrush(autoCandidate, manifest.PackageDirectory) ?? Brushes.Transparent;
-
-        // Vignette
-        if (effects?.VignetteEnabled != false && wallpaperBrush != Brushes.Transparent)
+        if (manifest.Effects?.VignetteEnabled != false && wallpaperBrush != Brushes.Transparent)
         {
             var vignette = new RadialGradientBrush
             {
@@ -476,9 +433,58 @@ public class HybridThemeParser : IThemeParser
         {
             dict["ThemeVignetteBrush"] = Brushes.Transparent;
         }
+    }
 
+    private static Brush ResolveWallpaperBrush(
+        ThemeManifest manifest,
+        UserThemeCustomization? customization,
+        ThemeAssetsTokens? assets)
+    {
+        if (customization is { IsWallpaperEnabled: false })
+        {
+            return Brushes.Transparent;
+        }
 
-        // 9. Synthesize Branding Vector Geometry
+        if (!string.IsNullOrEmpty(customization?.CustomWallpaperPath) && File.Exists(customization.CustomWallpaperPath))
+        {
+            var customBrush = LoadImageBrushFromFile(customization.CustomWallpaperPath);
+            if (customBrush != null)
+            {
+                return customBrush;
+            }
+        }
+
+        var wpCandidate = assets?.Wallpaper ?? assets?.Backdrop;
+        if (string.IsNullOrEmpty(wpCandidate) && !string.IsNullOrEmpty(manifest.PackageDirectory))
+        {
+            wpCandidate = ResolveStandardAssetFile(manifest.PackageDirectory, "backdrop", "wallpaper");
+        }
+
+        if (!string.IsNullOrEmpty(wpCandidate))
+        {
+            var manifestBrush = ResolveAssetBrush(wpCandidate, manifest.PackageDirectory);
+            if (manifestBrush != null)
+            {
+                return manifestBrush;
+            }
+        }
+
+        return Brushes.Transparent;
+    }
+
+    private static Brush ResolveCardAssetBrush(string? explicitCandidate, string? packageDirectory, params string[] fallbackNames)
+    {
+        var candidate = explicitCandidate;
+        if (string.IsNullOrEmpty(candidate) && !string.IsNullOrEmpty(packageDirectory))
+        {
+            candidate = ResolveStandardAssetFile(packageDirectory, fallbackNames);
+        }
+
+        return (Brush?)ResolveAssetBrush(candidate, packageDirectory) ?? Brushes.Transparent;
+    }
+
+    private static void SynthesizeGeometryTokens(ResourceDictionary dict, ThemeAssetsTokens? assets)
+    {
         if (!string.IsNullOrWhiteSpace(assets?.BrandingGeometry))
         {
             try
@@ -493,35 +499,20 @@ public class HybridThemeParser : IThemeParser
             }
         }
 
-        // 9b. Synthesize Empty Queue Vector Geometry (Theme-specific or Neutral Folder)
-        if (!string.IsNullOrWhiteSpace(assets?.EmptyQueueGeometry))
-        {
-            try
-            {
-                var geom = Geometry.Parse(assets.EmptyQueueGeometry);
-                geom.Freeze();
-                dict["ThemeEmptyQueueGeometry"] = geom;
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn(ex, "Failed to parse theme empty queue geometry '{Geometry}'", assets.EmptyQueueGeometry);
-            }
-        }
-        else
-        {
-            try
-            {
-                var defaultGeom = Geometry.Parse("M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z");
-                defaultGeom.Freeze();
-                dict["ThemeEmptyQueueGeometry"] = defaultGeom;
-            }
-            catch
-            {
-                // ignored
-            }
-        }
+        var emptyQueuePath = !string.IsNullOrWhiteSpace(assets?.EmptyQueueGeometry)
+            ? assets.EmptyQueueGeometry
+            : "M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z";
 
-        return dict;
+        try
+        {
+            var geom = Geometry.Parse(emptyQueuePath);
+            geom.Freeze();
+            dict["ThemeEmptyQueueGeometry"] = geom;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Failed to parse theme empty queue geometry '{Geometry}'", emptyQueuePath);
+        }
     }
 
     public static string? ResolveStandardAssetFile(string packageDirectory, params string[] baseNames)
@@ -547,9 +538,12 @@ public class HybridThemeParser : IThemeParser
         return null;
     }
 
-    private static Brush? ResolveAssetBrush(string? assetPathOrUri, string? packageDirectory)
+    private static ImageBrush? ResolveAssetBrush(string? assetPathOrUri, string? packageDirectory)
     {
-        if (string.IsNullOrWhiteSpace(assetPathOrUri)) return null;
+        if (string.IsNullOrWhiteSpace(assetPathOrUri))
+        {
+            return null;
+        }
 
         try
         {
@@ -632,9 +626,9 @@ public class HybridThemeParser : IThemeParser
         }
 
         var fileInfo = new FileInfo(xamlFilePath);
-        if (fileInfo.Length > ThemeConstants.maxThemePackageSizeBytes)
+        if (fileInfo.Length > ThemeConstants.MaxThemePackageSizeBytes)
         {
-            throw new InvalidOperationException($"XAML theme file exceeds maximum allowed size ({ThemeConstants.maxThemePackageSizeBytes} bytes).");
+            throw new InvalidOperationException($"XAML theme file exceeds maximum allowed size ({ThemeConstants.MaxThemePackageSizeBytes} bytes).");
         }
 
         // Hardened XML Allowlist Sandbox (neutralizes XML entity attacks, SSRF, and arbitrary class instantiation)
@@ -646,64 +640,7 @@ public class HybridThemeParser : IThemeParser
             IgnoreProcessingInstructions = true
         };
 
-        using (var stream = File.OpenRead(xamlFilePath))
-        using (var xmlReader = XmlReader.Create(stream, readerSettings))
-        {
-            while (xmlReader.Read())
-            {
-                if (xmlReader.NodeType == XmlNodeType.Element)
-                {
-                    var localName = xmlReader.LocalName;
-                    if (!AllowedXamlElements.Contains(localName))
-                    {
-                        throw new SecurityException(
-                            $"Theme XAML contains prohibited element '<{localName}>'. Only declarative palette resources are permitted.");
-                    }
-
-                    if (!string.IsNullOrEmpty(xmlReader.NamespaceURI) && !AllowedNamespaces.Contains(xmlReader.NamespaceURI))
-                    {
-                        throw new SecurityException(
-                            $"Theme XAML contains unauthorized namespace '{xmlReader.NamespaceURI}'. Only standard WPF presentation namespaces are permitted.");
-                    }
-
-                    if (!xmlReader.HasAttributes)
-                    {
-                        continue;
-                    }
-                    while (xmlReader.MoveToNextAttribute())
-                    {
-                        var attrName = xmlReader.Name;
-                        var attrValue = xmlReader.Value;
-
-                        if (attrName.StartsWith("xmlns:", StringComparison.OrdinalIgnoreCase) || attrName.Equals("xmlns", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (!AllowedNamespaces.Contains(attrValue))
-                            {
-                                throw new SecurityException(
-                                    $"Theme XAML contains unauthorized xmlns declaration '{attrName}=\"{attrValue}\"'.");
-                            }
-                            continue;
-                        }
-
-                        if (attrName.Equals("x:Class", StringComparison.OrdinalIgnoreCase) ||
-                            attrName.Equals("x:Subclass", StringComparison.OrdinalIgnoreCase) ||
-                            attrName.Equals("Source", StringComparison.OrdinalIgnoreCase) ||
-                            attrName.Equals("UriSource", StringComparison.OrdinalIgnoreCase))
-                        {
-                            throw new SecurityException(
-                                $"Theme XAML contains unauthorized attribute '{attrName}'.");
-                        }
-
-                        if (attrValue.Contains("://") || attrValue.StartsWith(@"\\"))
-                        {
-                            throw new SecurityException(
-                                $"Theme XAML contains forbidden network or UNC path reference: '{attrValue}'.");
-                        }
-                    }
-                    xmlReader.MoveToElement();
-                }
-            }
-        }
+        ValidateXamlFile(xamlFilePath, readerSettings);
 
         using var safeStream = File.OpenRead(xamlFilePath);
         using var safeXmlReader = XmlReader.Create(safeStream, readerSettings);
@@ -726,6 +663,72 @@ public class HybridThemeParser : IThemeParser
         return dict;
     }
 
+    private static void ValidateXamlFile(string xamlFilePath, XmlReaderSettings readerSettings)
+    {
+        using var stream = File.OpenRead(xamlFilePath);
+        using var xmlReader = XmlReader.Create(stream, readerSettings);
+        while (xmlReader.Read())
+        {
+            if (xmlReader.NodeType == XmlNodeType.Element)
+            {
+                ValidateXamlElement(xmlReader);
+            }
+        }
+    }
+
+    private static void ValidateXamlElement(XmlReader xmlReader)
+    {
+        var localName = xmlReader.LocalName;
+        if (!AllowedXamlElements.Contains(localName))
+        {
+            throw new SecurityException(
+                $"Theme XAML contains prohibited element '<{localName}>'. Only declarative palette resources are permitted.");
+        }
+
+        if (!string.IsNullOrEmpty(xmlReader.NamespaceURI) && !AllowedNamespaces.Contains(xmlReader.NamespaceURI))
+        {
+            throw new SecurityException(
+                $"Theme XAML contains unauthorized namespace '{xmlReader.NamespaceURI}'. Only standard WPF presentation namespaces are permitted.");
+        }
+
+        if (!xmlReader.HasAttributes)
+        {
+            return;
+        }
+
+        while (xmlReader.MoveToNextAttribute())
+        {
+            ValidateXamlAttribute(xmlReader.Name, xmlReader.Value);
+        }
+        xmlReader.MoveToElement();
+    }
+
+    private static void ValidateXamlAttribute(string attrName, string attrValue)
+    {
+        if (attrName.StartsWith("xmlns:", StringComparison.OrdinalIgnoreCase) || attrName.Equals("xmlns", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!AllowedNamespaces.Contains(attrValue))
+            {
+                throw new SecurityException(
+                    $"Theme XAML contains unauthorized xmlns declaration '{attrName}=\"{attrValue}\"'.");
+            }
+            return;
+        }
+
+        if (attrName.Equals("x:Class", StringComparison.OrdinalIgnoreCase) ||
+            attrName.Equals("x:Subclass", StringComparison.OrdinalIgnoreCase) ||
+            attrName.Equals("Source", StringComparison.OrdinalIgnoreCase) ||
+            attrName.Equals("UriSource", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new SecurityException($"Theme XAML contains unauthorized attribute '{attrName}'.");
+        }
+
+        if (attrValue.Contains("://") || attrValue.StartsWith(@"\\"))
+        {
+            throw new SecurityException($"Theme XAML contains forbidden network or UNC path reference: '{attrValue}'.");
+        }
+    }
+
     private static void ValidateColorToken(ThemeValidationResult result, string propertyName, string? value, bool isRequired)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -737,7 +740,7 @@ public class HybridThemeParser : IThemeParser
             return;
         }
 
-        if (!ThemeConstants.HexColorRegex.IsMatch(value))
+        if (!ThemeConstants.HexColorRegex().IsMatch(value))
         {
             result.Errors.Add($"Color '{propertyName}' has invalid hex format '{value}'. Expected #RGB, #RRGGBB, or #AARRGGBB.");
         }
@@ -745,7 +748,10 @@ public class HybridThemeParser : IThemeParser
 
     private static void ValidateGradient(ThemeValidationResult result, string propertyName, GradientDefinition? gradient)
     {
-        if (gradient == null) return;
+        if (gradient == null)
+        {
+            return;
+        }
 
         if (gradient.StartPoint is not { Length: 2 })
         {
@@ -760,7 +766,7 @@ public class HybridThemeParser : IThemeParser
         for (var i = 0; i < gradient.Stops.Count; i++)
         {
             var stop = gradient.Stops[i];
-            if (!string.IsNullOrWhiteSpace(stop.Color) && !ThemeConstants.HexColorRegex.IsMatch(stop.Color))
+            if (!string.IsNullOrWhiteSpace(stop.Color) && !ThemeConstants.HexColorRegex().IsMatch(stop.Color))
             {
                 result.Errors.Add($"{propertyName}.stops[{i}].color has invalid hex format '{stop.Color}'.");
             }
@@ -769,7 +775,10 @@ public class HybridThemeParser : IThemeParser
 
     private static Color ParseColor(string? hex, Color fallback)
     {
-        if (string.IsNullOrWhiteSpace(hex)) return fallback;
+        if (string.IsNullOrWhiteSpace(hex))
+        {
+            return fallback;
+        }
 
         try
         {

@@ -116,9 +116,18 @@ public class ThemeCardViewModel : BindableBase
 
     private static string FormatSize(long bytes)
     {
-        if (bytes <= 0) return string.Empty;
-        if (bytes < 1024) return $"{bytes} B";
-        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:F0} KB";
+        if (bytes <= 0)
+        {
+            return string.Empty;
+        }
+        if (bytes < 1024)
+        {
+            return $"{bytes} B";
+        }
+        if (bytes < 1024 * 1024)
+        {
+            return $"{bytes / 1024.0:F0} KB";
+        }
         return $"{bytes / (1024.0 * 1024.0):F1} MB";
     }
 
@@ -199,88 +208,18 @@ public class ThemeCardViewModel : BindableBase
 
     private void LoadLocalPreviewImage(ThemeManifest manifest)
     {
-        var previewCandidate = manifest.PreviewImageFile ?? manifest.Preview;
+        var previewCandidate = ResolvePreviewCandidate(manifest);
         if (string.IsNullOrEmpty(previewCandidate))
         {
-            previewCandidate = manifest.Assets?.Wallpaper ?? manifest.Assets?.Backdrop;
+            return;
         }
-
-        if (string.IsNullOrEmpty(previewCandidate) && !string.IsNullOrEmpty(manifest.PackageDirectory))
-        {
-            previewCandidate = HybridThemeParser.ResolveStandardAssetFile(manifest.PackageDirectory, "preview", "backdrop");
-        }
-
-        if (string.IsNullOrEmpty(previewCandidate))
-        {
-            var appDataThemesDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "FoliCon",
-                ThemeConstants.themesFolder,
-                manifest.Id.ToLowerInvariant());
-            previewCandidate = HybridThemeParser.ResolveStandardAssetFile(appDataThemesDir, "preview", "backdrop");
-        }
-
-        if (string.IsNullOrEmpty(previewCandidate)) return;
 
         try
         {
-            Uri? uri = null;
-            if (previewCandidate.StartsWith("pack://", StringComparison.OrdinalIgnoreCase))
-            {
-                uri = new Uri(previewCandidate, UriKind.Absolute);
-            }
-            else
-            {
-                // 1. Check PackageDirectory if set
-                if (!string.IsNullOrEmpty(manifest.PackageDirectory))
-                {
-                    var fullPath = Path.Combine(manifest.PackageDirectory, previewCandidate);
-                    if (File.Exists(fullPath))
-                    {
-                        uri = new Uri(fullPath, UriKind.Absolute);
-                    }
-                }
-
-                // 2. Check AppData Themes folder
-                if (uri == null)
-                {
-                    var appDataThemesDir = Path.Combine(
-                        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                        "FoliCon",
-                        ThemeConstants.themesFolder,
-                        manifest.Id.ToLowerInvariant());
-                    var fullPath = Path.Combine(appDataThemesDir, previewCandidate);
-                    if (File.Exists(fullPath))
-                    {
-                        uri = new Uri(fullPath, UriKind.Absolute);
-                    }
-                }
-
-                // 3. Check Pack URI resources
-                if (uri == null)
-                {
-                    var resourceUri = $"pack://application:,,,/FoliCon;component/Resources/Themes/{Path.GetFileName(previewCandidate)}";
-                    try
-                    {
-                        var streamInfo = Application.GetResourceStream(new Uri(resourceUri, UriKind.Absolute));
-                        if (streamInfo != null)
-                        {
-                            uri = new Uri(resourceUri, UriKind.Absolute);
-                        }
-                    }
-                    catch { }
-                }
-            }
-
+            var uri = ResolveLocalPreviewUri(manifest, previewCandidate);
             if (uri != null)
             {
-                var bitmap = new BitmapImage();
-                bitmap.BeginInit();
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.UriSource = uri;
-                bitmap.EndInit();
-                bitmap.Freeze();
-                PreviewImage = bitmap;
+                PreviewImage = LoadFrozenBitmap(uri);
             }
         }
         catch (Exception ex)
@@ -289,9 +228,87 @@ public class ThemeCardViewModel : BindableBase
         }
     }
 
+    private static string? ResolvePreviewCandidate(ThemeManifest manifest)
+    {
+        var previewCandidate = manifest.PreviewImageFile ?? manifest.Preview ?? manifest.Assets?.Wallpaper ?? manifest.Assets?.Backdrop;
+
+        if (string.IsNullOrEmpty(previewCandidate) && !string.IsNullOrEmpty(manifest.PackageDirectory))
+        {
+            previewCandidate = HybridThemeParser.ResolveStandardAssetFile(manifest.PackageDirectory, "preview", "backdrop");
+        }
+
+        if (string.IsNullOrEmpty(previewCandidate))
+        {
+            var appDataThemesDir = GetAppDataThemeDir(manifest.Id);
+            previewCandidate = HybridThemeParser.ResolveStandardAssetFile(appDataThemesDir, "preview", "backdrop");
+        }
+
+        return previewCandidate;
+    }
+
+    private static Uri? ResolveLocalPreviewUri(ThemeManifest manifest, string previewCandidate)
+    {
+        if (previewCandidate.StartsWith("pack://", StringComparison.OrdinalIgnoreCase))
+        {
+            return new Uri(previewCandidate, UriKind.Absolute);
+        }
+
+        if (!string.IsNullOrEmpty(manifest.PackageDirectory))
+        {
+            var fullPath = Path.Combine(manifest.PackageDirectory, previewCandidate);
+            if (File.Exists(fullPath))
+            {
+                return new Uri(fullPath, UriKind.Absolute);
+            }
+        }
+
+        var appDataFullPath = Path.Combine(GetAppDataThemeDir(manifest.Id), previewCandidate);
+        if (File.Exists(appDataFullPath))
+        {
+            return new Uri(appDataFullPath, UriKind.Absolute);
+        }
+
+        var resourceUri = $"pack://application:,,,/FoliCon;component/Resources/Themes/{Path.GetFileName(previewCandidate)}";
+        try
+        {
+            var streamInfo = Application.GetResourceStream(new Uri(resourceUri, UriKind.Absolute));
+            if (streamInfo != null)
+            {
+                return new Uri(resourceUri, UriKind.Absolute);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Trace(ex, "Pack URI for preview image not found, skipping resource stream fallback");
+        }
+
+        return null;
+    }
+
+    private static string GetAppDataThemeDir(string themeId) =>
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "FoliCon",
+            ThemeConstants.ThemesFolder,
+            themeId.ToLowerInvariant());
+
+    private static BitmapImage LoadFrozenBitmap(Uri uri)
+    {
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.UriSource = uri;
+        bitmap.EndInit();
+        bitmap.Freeze();
+        return bitmap;
+    }
+
     private void LoadCatalogPreviewImage(ThemeCatalogEntry entry)
     {
-        if (string.IsNullOrEmpty(entry.PreviewUrl)) return;
+        if (string.IsNullOrEmpty(entry.PreviewUrl))
+        {
+            return;
+        }
 
         try
         {
@@ -306,12 +323,7 @@ public class ThemeCardViewModel : BindableBase
             }
             else
             {
-                var appDataThemesDir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "FoliCon",
-                    ThemeConstants.themesFolder,
-                    entry.Id.ToLowerInvariant());
-                var fullPath = Path.Combine(appDataThemesDir, entry.PreviewUrl);
+                var fullPath = Path.Combine(GetAppDataThemeDir(entry.Id), entry.PreviewUrl);
                 if (File.Exists(fullPath))
                 {
                     uri = new Uri(fullPath, UriKind.Absolute);
@@ -320,13 +332,7 @@ public class ThemeCardViewModel : BindableBase
 
             if (uri != null)
             {
-                var bitmap = new BitmapImage();
-                bitmap.BeginInit();
-                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.UriSource = uri;
-                bitmap.EndInit();
-                bitmap.Freeze();
-                PreviewImage = bitmap;
+                PreviewImage = LoadFrozenBitmap(uri);
             }
         }
         catch (Exception ex)
@@ -360,7 +366,10 @@ public class ThemeCardViewModel : BindableBase
 
     private static Color TryParseColor(string? hex, Color fallback)
     {
-        if (string.IsNullOrWhiteSpace(hex)) return fallback;
+        if (string.IsNullOrWhiteSpace(hex))
+        {
+            return fallback;
+        }
         try
         {
             var clean = hex.Trim().TrimStart('#');

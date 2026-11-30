@@ -257,10 +257,16 @@ public class DeepLinkAndIpcTests
         {
             var appPath = customAppPath ?? GetCurrentAppPath();
             var urlProtocol = _targetKey.GetValue("URL Protocol");
-            if (urlProtocol == null) return false;
+            if (urlProtocol == null)
+            {
+                return false;
+            }
 
             using var commandKey = _targetKey.OpenSubKey(@"shell\open\command");
-            if (commandKey == null) return false;
+            if (commandKey == null)
+            {
+                return false;
+            }
 
             var cmdVal = commandKey.GetValue(string.Empty) as string;
             return cmdVal != null && cmdVal.Contains(appPath, StringComparison.OrdinalIgnoreCase);
@@ -304,11 +310,13 @@ public class DeepLinkAndIpcTests
         public string? LastShownDialogName { get; private set; }
         public IDialogParameters? LastParameters { get; private set; }
 
+#pragma warning disable S1172 // Test stub implements IDialogService.ShowDialog without invoking callback
         public void ShowDialog(string name, IDialogParameters parameters, DialogCallback callback)
         {
             LastShownDialogName = name;
             LastParameters = parameters;
         }
+#pragma warning restore S1172
     }
 
     #endregion

@@ -190,7 +190,10 @@ public class ComposableThemeEngineTests
         }
         finally
         {
-            if (Directory.Exists(tempFolder)) Directory.Delete(tempFolder, true);
+            if (Directory.Exists(tempFolder))
+            {
+                Directory.Delete(tempFolder, true);
+            }
         }
     }
 
@@ -224,7 +227,7 @@ public class ComposableThemeEngineTests
             // Verify zip contains theme.json with variant properties
             using (var archive = ZipFile.OpenRead(exportedPath))
             {
-                var entry = archive.GetEntry(ThemeConstants.themeJsonFileName);
+                var entry = archive.GetEntry(ThemeConstants.ThemeJsonFileName);
                 Assert.NotNull(entry);
 
                 using var stream = entry!.Open();
@@ -249,7 +252,10 @@ public class ComposableThemeEngineTests
         }
         finally
         {
-            if (Directory.Exists(tempFolder)) Directory.Delete(tempFolder, true);
+            if (Directory.Exists(tempFolder))
+            {
+                Directory.Delete(tempFolder, true);
+            }
         }
     }
 

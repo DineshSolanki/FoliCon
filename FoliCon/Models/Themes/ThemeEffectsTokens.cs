@@ -30,7 +30,7 @@ public sealed class ThemeEffectsTokens
     /// Drop shadow depth distance in dips.
     /// </summary>
     [JsonPropertyName("shadowDepth")]
-    public double ShadowDepth { get; set; } = 0.0;
+    public double ShadowDepth { get; set; }
 
     /// <summary>
     /// Whether edge vignette darkening is rendered over wallpapers.

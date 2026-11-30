@@ -28,39 +28,37 @@ public class HandyWindow : Window, IDialogWindow
 
         if (hasTemplate)
         {
-            return baseValue ?? GetHandyDefaultStyle();
+            return incomingStyle;
         }
 
+        // Extract and apply all property setters directly to the window
+        // so Prism's Dialog.WindowStyle configures the window without
+        // wiping out HandyControl's Window template or backdrop.
+        foreach (var setter in incomingStyle.Setters.OfType<Setter>())
         {
-            // Extract and apply all property setters directly to the window
-            // so Prism's Dialog.WindowStyle configures the window without
-            // wiping out HandyControl's Window template or backdrop.
-            foreach (var setter in incomingStyle.Setters.OfType<Setter>())
+            if (setter.Property == null || setter.Value == null)
             {
-                if (setter.Property == null || setter.Value == null)
-                {
-                    continue;
-                }
+                continue;
+            }
 
-                if (setter.Value is not BindingBase binding)
+            if (setter.Value is not BindingBase binding)
+            {
+                if (setter.Value is DynamicResourceExtension dynamicResource)
                 {
-                    if (setter.Value is DynamicResourceExtension dynamicResource)
-                    {
-                        ((FrameworkElement)d).SetResourceReference(setter.Property, dynamicResource.ResourceKey);
-                    }
-                    else
-                    {
-                        d.SetValue(setter.Property, setter.Value);
-                    }
+                    ((FrameworkElement)d).SetResourceReference(setter.Property, dynamicResource.ResourceKey);
                 }
                 else
                 {
-                    BindingOperations.SetBinding(d, setter.Property, binding);
+                    d.SetValue(setter.Property, setter.Value);
                 }
             }
-
-            return GetHandyDefaultStyle();
+            else
+            {
+                BindingOperations.SetBinding(d, setter.Property, binding);
+            }
         }
+
+        return GetHandyDefaultStyle();
 
     }
 

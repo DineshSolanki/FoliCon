@@ -164,11 +164,26 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     private void UpdateSwatches(ThemeManifest manifest)
     {
         var dict = _themeParser.SynthesizeResourceDictionary(manifest);
-        if (dict["RegionBrush"] is SolidColorBrush bg) SwatchBackground = bg;
-        if (dict["SecondaryRegionBrush"] is SolidColorBrush card) SwatchCard = card;
-        if (dict["PrimaryBrush"] is SolidColorBrush primary) SwatchPrimary = primary;
-        if (dict["AccentBrush"] is SolidColorBrush accent) SwatchAccent = accent;
-        if (dict["PrimaryTextBrush"] is SolidColorBrush text) SwatchText = text;
+        if (dict["RegionBrush"] is SolidColorBrush bg)
+        {
+            SwatchBackground = bg;
+        }
+        if (dict["SecondaryRegionBrush"] is SolidColorBrush card)
+        {
+            SwatchCard = card;
+        }
+        if (dict["PrimaryBrush"] is SolidColorBrush primary)
+        {
+            SwatchPrimary = primary;
+        }
+        if (dict["AccentBrush"] is SolidColorBrush accent)
+        {
+            SwatchAccent = accent;
+        }
+        if (dict["PrimaryTextBrush"] is SolidColorBrush text)
+        {
+            SwatchText = text;
+        }
 
         RaisePropertyChanged(nameof(SwatchBackground));
         RaisePropertyChanged(nameof(SwatchCard));

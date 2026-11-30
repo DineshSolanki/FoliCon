@@ -1,3 +1,4 @@
+#nullable enable
 using Windows.Networking.Connectivity;
 using FoliCon.Models.Configs;
 using FoliCon.Models.Localization;
@@ -29,7 +30,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             DarkHeaderGradient.Freeze();
             PrimaryActionBrush.Freeze();
 
-            void AttachThemeListener()
+            static void AttachThemeListener()
             {
                 ThemeManager.Current.SystemThemeChanged += (_, _) =>
                 {
@@ -225,12 +226,9 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         get => _selectedLanguageOption;
         set
         {
-            if (SetProperty(ref _selectedLanguageOption, value) && value != null)
+            if (SetProperty(ref _selectedLanguageOption, value) && value != null && AppLanguage != value.Language)
             {
-                if (AppLanguage != value.Language)
-                {
-                    AppLanguage = value.Language;
-                }
+                AppLanguage = value.Language;
             }
         }
     }
@@ -288,12 +286,9 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         get => _theme;
         set
         {
-            if (SetProperty(ref _theme, value))
+            if (SetProperty(ref _theme, value) && !_isSynchronizingTheme)
             {
-                if (!_isSynchronizingTheme)
-                {
-                    ApplyAppTheme(value);
-                }
+                ApplyAppTheme(value);
             }
         }
     }
@@ -390,7 +385,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     {
         _dialogService = dialogService;
         _themeStorageService = themeStorageService;
-        _activeThemeStorageService = themeStorageService;
+        SetActiveThemeStorageService(themeStorageService);
         _themeParser = themeParser;
 
         ActiveThemeChanged += OnActiveThemeChanged;
@@ -465,6 +460,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
     private void OnWinRtNetworkStatusChanged(object sender)
     {
+        Logger.Trace("WinRT network status changed (senderPresent={Present})", sender != null);
         _ = UpdateNetworkStatusAsync();
     }
 
@@ -496,7 +492,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                         StatusBarProperties.NetIcon = iconPath;
                     });
                 }
-                else if (StatusBarProperties != null)
+                else
                 {
                     StatusBarProperties.NetIcon = iconPath;
                 }
@@ -1760,6 +1756,20 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         Logger.Debug("Folder Dropped on MainWindow: {SelectedFolder}", SelectedFolder);
     }
 
+    private const string ThemeIdLight = "light";
+    private const string ThemeIdDark = "dark";
+    private const string ThemeIdSystem = "system";
+    private const string ThemeIdTheButterfly = "the-butterfly";
+    private const string ThemeIdTokyoNeon = "tokyo-neon";
+    private const string ThemeIdMicaDarkObsidian = "mica-dark-obsidian";
+    private const string ThemeIdNordicPine = "nordic-pine";
+    private const string ThemeIdCinema35mm = "cinema-35mm";
+    private const string ThemeIdLove = "love";
+    private const string ThemeIdCorporate = "corporate";
+
+    private static void SetActiveThemeStorageService(IThemeStorageService? service) =>
+        _activeThemeStorageService = service;
+
     public static FoliconThemes CurrentTheme { get; private set; } = FoliconThemes.Dark;
     public static ThemeManifest? ActiveThemeManifest { get; private set; }
     public static string? ActiveThemeId { get; private set; }
@@ -1784,18 +1794,17 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         CurrentTheme = theme;
         ActiveThemeId = theme switch
         {
-            FoliconThemes.Light => "light",
-            FoliconThemes.Dark => "dark",
-            FoliconThemes.System => "system",
-            FoliconThemes.TheButterfly => "the-butterfly",
-            FoliconThemes.TokyoNeon => "tokyo-neon",
-            FoliconThemes.MicaDarkObsidian => "mica-dark-obsidian",
-            FoliconThemes.NordicPine => "nordic-pine",
-            FoliconThemes.Cinema35mm => "cinema-35mm",
-
-            FoliconThemes.Love => "love",
-            FoliconThemes.Corporate => "corporate",
-            _ => "system"
+            FoliconThemes.Light => ThemeIdLight,
+            FoliconThemes.Dark => ThemeIdDark,
+            FoliconThemes.System => ThemeIdSystem,
+            FoliconThemes.TheButterfly => ThemeIdTheButterfly,
+            FoliconThemes.TokyoNeon => ThemeIdTokyoNeon,
+            FoliconThemes.MicaDarkObsidian => ThemeIdMicaDarkObsidian,
+            FoliconThemes.NordicPine => ThemeIdNordicPine,
+            FoliconThemes.Cinema35mm => ThemeIdCinema35mm,
+            FoliconThemes.Love => ThemeIdLove,
+            FoliconThemes.Corporate => ThemeIdCorporate,
+            _ => ThemeIdSystem
         };
         ActiveThemeManifest = BuiltInThemes.GetAll().FirstOrDefault(t => string.Equals(t.Id, ActiveThemeId, StringComparison.OrdinalIgnoreCase));
 
@@ -1819,10 +1828,6 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                 ThemeManager.Current.UsingSystemTheme = false;
                 ApplyCustomThemeOverride(null);
                 break;
-            case FoliconThemes.System:
-                ThemeManager.Current.UsingSystemTheme = true;
-                ApplyCustomThemeOverride(null);
-                break;
             case FoliconThemes.TheButterfly:
                 ThemeManager.Current.ApplicationTheme = ApplicationTheme.Dark;
                 ThemeManager.Current.UsingSystemTheme = false;
@@ -1836,13 +1841,13 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             case FoliconThemes.Corporate:
                 var communityId = theme switch
                 {
-                    FoliconThemes.TokyoNeon => "tokyo-neon",
-                    FoliconThemes.MicaDarkObsidian => "mica-dark-obsidian",
-                    FoliconThemes.NordicPine => "nordic-pine",
-                    FoliconThemes.Cinema35mm => "cinema-35mm",
-                    FoliconThemes.Love => "love",
-                    FoliconThemes.Corporate => "corporate",
-                    _ => "dark"
+                    FoliconThemes.TokyoNeon => ThemeIdTokyoNeon,
+                    FoliconThemes.MicaDarkObsidian => ThemeIdMicaDarkObsidian,
+                    FoliconThemes.NordicPine => ThemeIdNordicPine,
+                    FoliconThemes.Cinema35mm => ThemeIdCinema35mm,
+                    FoliconThemes.Love => ThemeIdLove,
+                    FoliconThemes.Corporate => ThemeIdCorporate,
+                    _ => ThemeIdDark
                 };
                 var manifest = _activeThemeStorageService?.GetThemeById(communityId)
                     ?? new ThemeStorageService().GetThemeById(communityId);
@@ -1857,6 +1862,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                 ThemeManager.Current.UsingSystemTheme = false;
                 ApplyCustomThemeOverride(null);
                 break;
+            case FoliconThemes.System:
             default:
                 ThemeManager.Current.UsingSystemTheme = true;
                 ApplyCustomThemeOverride(null);
@@ -1916,18 +1922,16 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         {
             FoliconThemes? builtInEnum = manifest.Id.ToLowerInvariant() switch
             {
-                "light" => FoliconThemes.Light,
-                "dark" => FoliconThemes.Dark,
-                "the-butterfly" => FoliconThemes.TheButterfly,
-                "tokyo-neon" => FoliconThemes.TokyoNeon,
-                "mica-dark-obsidian" => FoliconThemes.MicaDarkObsidian,
-                "nordic-pine" => FoliconThemes.NordicPine,
-                "cinema-35mm" => FoliconThemes.Cinema35mm,
-
-                "love" => FoliconThemes.Love,
-                "corporate" => FoliconThemes.Corporate,
-
-                "system" => FoliconThemes.System,
+                ThemeIdLight => FoliconThemes.Light,
+                ThemeIdDark => FoliconThemes.Dark,
+                ThemeIdTheButterfly => FoliconThemes.TheButterfly,
+                ThemeIdTokyoNeon => FoliconThemes.TokyoNeon,
+                ThemeIdMicaDarkObsidian => FoliconThemes.MicaDarkObsidian,
+                ThemeIdNordicPine => FoliconThemes.NordicPine,
+                ThemeIdCinema35mm => FoliconThemes.Cinema35mm,
+                ThemeIdLove => FoliconThemes.Love,
+                ThemeIdCorporate => FoliconThemes.Corporate,
+                ThemeIdSystem => FoliconThemes.System,
                 _ => null
             };
 
@@ -1976,7 +1980,10 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
     public void ApplyThemeOption(ThemeOption option, bool isPreview)
     {
-        if (_isSynchronizingTheme) return;
+        if (_isSynchronizingTheme)
+        {
+            return;
+        }
         try
         {
             _isSynchronizingTheme = true;
@@ -2007,7 +2014,10 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
     private void OnActiveThemeChanged(string? activeId)
     {
-        if (string.IsNullOrEmpty(activeId) || _isSynchronizingTheme) return;
+        if (string.IsNullOrEmpty(activeId) || _isSynchronizingTheme)
+        {
+            return;
+        }
         try
         {
             _isSynchronizingTheme = true;
@@ -2141,7 +2151,10 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
     private static void UpdateThemeBrushes(bool isDark, ResourceDictionary? customDict)
     {
-        if (Application.Current == null) return;
+        if (Application.Current == null)
+        {
+            return;
+        }
 
         var res = Application.Current.Resources;
         if (customDict != null)

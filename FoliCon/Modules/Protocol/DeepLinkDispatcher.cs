@@ -6,17 +6,15 @@ namespace FoliCon.Modules.Protocol;
 /// <summary>
 /// Default implementation of <see cref="IDeepLinkDispatcher"/> with strict route validation and SSRF defenses.
 /// </summary>
-public class DeepLinkDispatcher : IDeepLinkDispatcher
+public partial class DeepLinkDispatcher : IDeepLinkDispatcher
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-    private static readonly Regex RepoRegex = new(
-        @"^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    [GeneratedRegex(@"^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$", RegexOptions.CultureInvariant)]
+    private static partial Regex RepoRegex();
 
-    private static readonly Regex SafeIdRegex = new(
-        @"^[a-zA-Z0-9_-]+$",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    [GeneratedRegex(@"^[a-zA-Z0-9_-]+$", RegexOptions.CultureInvariant)]
+    private static partial Regex SafeIdRegex();
 
     public DeepLinkRequest Parse(string uriString)
     {
@@ -32,9 +30,9 @@ public class DeepLinkDispatcher : IDeepLinkDispatcher
         {
             uri = new Uri(uriString.Trim());
         }
-        catch (UriFormatException)
+        catch (UriFormatException ex)
         {
-            Logger.Warn("Malformed deeplink URI format: {Uri}", uriString);
+            Logger.Warn(ex, "Malformed deeplink URI format: {Uri}", uriString);
             return request;
         }
 
@@ -48,7 +46,31 @@ public class DeepLinkDispatcher : IDeepLinkDispatcher
         var path = uri.AbsolutePath.Trim('/').ToLowerInvariant();
         var queryParams = ParseQueryParameters(uri.Query);
 
-        // Security check query params against script/path injection
+        if (HasDangerousPayload(queryParams))
+        {
+            return request;
+        }
+
+        switch (host)
+        {
+            case "theme":
+                ParseThemeRoute(request, path, queryParams);
+                break;
+            case "overlay":
+                ParseOverlayRoute(request, path, queryParams);
+                break;
+            case "store":
+                ParseStoreRoute(request, queryParams);
+                break;
+            default:
+                break;
+        }
+
+        return request;
+    }
+
+    private static bool HasDangerousPayload(Dictionary<string, string> queryParams)
+    {
         foreach (var (k, v) in queryParams)
         {
             if (v.Contains("javascript:", StringComparison.OrdinalIgnoreCase) ||
@@ -56,65 +78,61 @@ public class DeepLinkDispatcher : IDeepLinkDispatcher
                 v.Contains(".."))
             {
                 Logger.Warn("Deeplink query parameter '{Key}' contains dangerous payload: {Value}", k, v);
-                return request;
+                return true;
             }
         }
 
-        // 1. Theme routes: folicon://theme/install or folicon://theme/preview
-        if (host == "theme")
+        return false;
+    }
+
+    private static void ParseThemeRoute(DeepLinkRequest request, string path, Dictionary<string, string> queryParams)
+    {
+        if (path == "install")
         {
-            if (path == "install")
-            {
-                request.Action = DeepLinkAction.ThemeInstall;
-            }
-            else if (path == "preview")
-            {
-                request.Action = DeepLinkAction.ThemePreview;
-            }
-
-            if (queryParams.TryGetValue("id", out var themeId) && SafeIdRegex.IsMatch(themeId))
-            {
-                request.TargetId = themeId;
-            }
-
-            if (queryParams.TryGetValue("repo", out var repo) && RepoRegex.IsMatch(repo))
-            {
-                request.Repository = repo;
-            }
+            request.Action = DeepLinkAction.ThemeInstall;
         }
-        // 2. Overlay routes: folicon://overlay/install
-        else if (host == "overlay")
+        else if (path == "preview")
         {
-            if (path == "install")
-            {
-                request.Action = DeepLinkAction.OverlayInstall;
-            }
-
-            if (queryParams.TryGetValue("id", out var overlayId) && SafeIdRegex.IsMatch(overlayId))
-            {
-                request.TargetId = overlayId;
-            }
-
-            if (queryParams.TryGetValue("repo", out var repo) && RepoRegex.IsMatch(repo))
-            {
-                request.Repository = repo;
-            }
+            request.Action = DeepLinkAction.ThemePreview;
         }
-        // 3. Store routes: folicon://store?tab=themes / ?tab=overlays
-        else if (host == "store")
+
+        AssignTargetAndRepo(request, queryParams);
+    }
+
+    private static void ParseOverlayRoute(DeepLinkRequest request, string path, Dictionary<string, string> queryParams)
+    {
+        if (path == "install")
         {
-            request.Action = DeepLinkAction.OpenStore;
-            if (queryParams.TryGetValue("tab", out var tab))
-            {
-                request.StoreTab = tab.ToLowerInvariant();
-            }
-            if (queryParams.TryGetValue("search", out var search))
-            {
-                request.SearchQuery = search;
-            }
+            request.Action = DeepLinkAction.OverlayInstall;
         }
 
-        return request;
+        AssignTargetAndRepo(request, queryParams);
+    }
+
+    private static void AssignTargetAndRepo(DeepLinkRequest request, Dictionary<string, string> queryParams)
+    {
+        if (queryParams.TryGetValue("id", out var targetId) && SafeIdRegex().IsMatch(targetId))
+        {
+            request.TargetId = targetId;
+        }
+
+        if (queryParams.TryGetValue("repo", out var repo) && RepoRegex().IsMatch(repo))
+        {
+            request.Repository = repo;
+        }
+    }
+
+    private static void ParseStoreRoute(DeepLinkRequest request, Dictionary<string, string> queryParams)
+    {
+        request.Action = DeepLinkAction.OpenStore;
+        if (queryParams.TryGetValue("tab", out var tab))
+        {
+            request.StoreTab = tab.ToLowerInvariant();
+        }
+        if (queryParams.TryGetValue("search", out var search))
+        {
+            request.SearchQuery = search;
+        }
     }
 
     public async Task<bool> DispatchAsync(DeepLinkRequest request, IDialogService dialogService)
@@ -222,7 +240,10 @@ public class DeepLinkDispatcher : IDeepLinkDispatcher
     private static Dictionary<string, string> ParseQueryParameters(string query)
     {
         var parameters = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (string.IsNullOrEmpty(query)) return parameters;
+        if (string.IsNullOrEmpty(query))
+        {
+            return parameters;
+        }
 
         var trimmed = query.TrimStart('?');
         var pairs = trimmed.Split('&', StringSplitOptions.RemoveEmptyEntries);

@@ -15,7 +15,10 @@ public partial class FoliConStore : UserControl
 
     private void ThemesListBox_OnPreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (sender is not DependencyObject depObj) return;
+        if (sender is not DependencyObject depObj)
+        {
+            return;
+        }
 
         var scroller = depObj as WpfScrollViewer ?? FindVisualChild<WpfScrollViewer>(depObj);
         if (scroller == null)
@@ -31,9 +34,15 @@ public partial class FoliConStore : UserControl
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
             var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is T typedChild) return typedChild;
+            if (child is T typedChild)
+            {
+                return typedChild;
+            }
             var found = FindVisualChild<T>(child);
-            if (found != null) return found;
+            if (found != null)
+            {
+                return found;
+            }
         }
         return null;
     }

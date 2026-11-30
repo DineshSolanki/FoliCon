@@ -17,19 +17,18 @@ namespace FoliconTest;
 public class ThemeRepositoryTests : IDisposable
 {
     private readonly string _testBaseDir;
-    private readonly string _userThemesDir;
     private readonly string _testCacheDir;
     private readonly FakeThemeStorageService _fakeStorageService;
 
     public ThemeRepositoryTests()
     {
         _testBaseDir = Path.Combine(Path.GetTempPath(), "FoliCon_ThemeRepoTests_" + Guid.NewGuid().ToString("N"));
-        _userThemesDir = Path.Combine(_testBaseDir, "Themes");
+        var userThemesDir = Path.Combine(_testBaseDir, "Themes");
         _testCacheDir = Path.Combine(_testBaseDir, "ThemeCache");
-        Directory.CreateDirectory(_userThemesDir);
+        Directory.CreateDirectory(userThemesDir);
         Directory.CreateDirectory(_testCacheDir);
 
-        _fakeStorageService = new FakeThemeStorageService(_userThemesDir);
+        _fakeStorageService = new FakeThemeStorageService(userThemesDir);
     }
 
     public void Dispose()
@@ -48,6 +47,7 @@ public class ThemeRepositoryTests : IDisposable
         }
     }
 
+#pragma warning disable S1172, S1186 // Test fake implementation intentionally ignores unused interface parameters and provides no-op stubs
     private sealed class FakeThemeStorageService(string dir) : IThemeStorageService
     {
         public string ThemesDirectory { get; } = dir;
@@ -80,11 +80,12 @@ public class ThemeRepositoryTests : IDisposable
 
         public Task<string> ExportThemeVariantAsync(string baseThemeId, UserThemeCustomization customization, string variantId, string variantName, string destinationZipPath, CancellationToken ct = default) => Task.FromResult(destinationZipPath);
         public UserThemeCustomization? GetUserCustomization(string themeId) => null;
-        public void SaveUserCustomization(UserThemeCustomization customization) { }
-        public void ClearUserCustomization(string themeId) { }
+        public void SaveUserCustomization(UserThemeCustomization customization) { /* No-op in test stub */ }
+        public void ClearUserCustomization(string themeId) { /* No-op in test stub */ }
         public bool DeleteTheme(string themeId) => Installed.Remove(themeId);
-        public void Refresh() { }
+        public void Refresh() { /* No-op in test stub */ }
     }
+#pragma warning restore S1172, S1186
 
     private sealed class MockHttpMessageHandler(Func<HttpRequestMessage, HttpResponseMessage> handlerFunc) : HttpMessageHandler
     {

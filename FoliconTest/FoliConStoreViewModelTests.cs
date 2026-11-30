@@ -43,7 +43,10 @@ public class FoliConStoreViewModelTests : IDisposable
                 Directory.Delete(_testDir, true);
             }
         }
-        catch { }
+        catch (IOException)
+        {
+            // Best-effort cleanup of temp test directory; locked files can be ignored during teardown
+        }
     }
 
     [Fact]
@@ -281,6 +284,7 @@ public class FoliConStoreViewModelTests : IDisposable
         });
     }
 
+#pragma warning disable S1172, S1186 // Test fake implementations intentionally ignore unused interface parameters and provide no-op stubs
     private sealed class FakeThemeStorage(string dir) : IThemeStorageService
     {
         public string ThemesDirectory => dir;
@@ -296,10 +300,10 @@ public class FoliConStoreViewModelTests : IDisposable
         public Task<string> ExportThemePackageAsync(string themeId, string destinationZipPath, CancellationToken ct = default) => Task.FromResult(destinationZipPath);
         public Task<string> ExportThemeVariantAsync(string baseThemeId, UserThemeCustomization customization, string variantId, string variantName, string destinationZipPath, CancellationToken ct = default) => Task.FromResult(destinationZipPath);
         public UserThemeCustomization? GetUserCustomization(string themeId) => null;
-        public void SaveUserCustomization(UserThemeCustomization customization) { }
-        public void ClearUserCustomization(string themeId) { }
+        public void SaveUserCustomization(UserThemeCustomization customization) { /* No-op in test stub */ }
+        public void ClearUserCustomization(string themeId) { /* No-op in test stub */ }
         public bool DeleteTheme(string themeId) => InstalledThemes.RemoveAll(t => t.Id == themeId) > 0;
-        public void Refresh() { }
+        public void Refresh() { /* No-op in test stub */ }
     }
 
     private sealed class FakeThemeRepo : IThemeRepositoryService
@@ -315,7 +319,7 @@ public class FoliConStoreViewModelTests : IDisposable
             => Task.FromResult(new ThemeManifest { Id = themeId, Version = "2.0.0" });
         public bool IsUpdateAvailable(string themeId) => false;
         public string? GetAvailableVersion(string themeId) => null;
-        public void InvalidateCache() { }
+        public void InvalidateCache() { /* No-op in test stub */ }
     }
 
     private sealed class FakeOverlayRepo : IOverlayRepositoryService
@@ -337,8 +341,9 @@ public class FoliConStoreViewModelTests : IDisposable
         public bool IsOverlayInstalled(string overlayId) => false;
         public bool IsUpdateAvailable(string overlayId) => false;
         public string? GetInstalledVersion(string overlayId) => null;
-        public void InvalidateCache() { }
-        public void MarkUpdateAvailable(string overlayId, string availableVersion) { }
-        public void SyncAvailableUpdates(OverlayCatalog catalog) { }
+        public void InvalidateCache() { /* No-op in test stub */ }
+        public void MarkUpdateAvailable(string overlayId, string availableVersion) { /* No-op in test stub */ }
+        public void SyncAvailableUpdates(OverlayCatalog catalog) { /* No-op in test stub */ }
     }
+#pragma warning restore S1172, S1186
 }

@@ -14,8 +14,8 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-    public const int MaxPayloadSizeBytes = 64 * 1024; // 64 KB safety boundary (SEC-02)
-    public const int DefaultTimeoutMs = 3000;
+    public static int MaxPayloadSizeBytes => 64 * 1024; // 64 KB safety boundary (SEC-02)
+    public static int DefaultTimeoutMs => 3000;
 
     private readonly string _mutexName;
     private readonly string _pipeName;
@@ -41,7 +41,10 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
 
     public bool CheckIsFirstInstance()
     {
-        if (_hasMutex) return true;
+        if (_hasMutex)
+        {
+            return true;
+        }
 
         try
         {
@@ -49,10 +52,10 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
             _hasMutex = createdNew;
             return _hasMutex;
         }
-        catch (AbandonedMutexException)
+        catch (AbandonedMutexException ex)
         {
             // Previous instance crashed without releasing mutex
-            Logger.Warn("Acquired abandoned single-instance mutex {Name}", _mutexName);
+            Logger.Warn(ex, "Acquired abandoned single-instance mutex {Name}", _mutexName);
             _hasMutex = true;
             return true;
         }
@@ -63,7 +66,7 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
         }
     }
 
-    public async Task<bool> SendArgsToFirstInstanceAsync(string[] args, int timeoutMs = DefaultTimeoutMs)
+    public async Task<bool> SendArgsToFirstInstanceAsync(string[] args, int timeoutMs = 3000)
     {
         ArgumentNullException.ThrowIfNull(args);
 
@@ -104,84 +107,105 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
     public void StartServer(Action<string> onMessageReceived)
     {
         ArgumentNullException.ThrowIfNull(onMessageReceived);
+        _ = Task.Run(() => RunServerLoopAsync(onMessageReceived), _cts.Token);
+    }
 
-        _ = Task.Run(async () =>
+    private async Task RunServerLoopAsync(Action<string> onMessageReceived)
+    {
+        Logger.Info("Starting Named Pipe IPC server on {PipeName}", _pipeName);
+
+        while (!_cts.Token.IsCancellationRequested)
         {
-            Logger.Info("Starting Named Pipe IPC server on {PipeName}", _pipeName);
-
-            while (!_cts.Token.IsCancellationRequested)
+            var shouldStop = await AcceptAndProcessClientAsync(onMessageReceived);
+            if (shouldStop)
             {
-                NamedPipeServerStream? server = null;
-                try
-                {
-                    // Enforce CurrentUserOnly to prevent any other user account from connecting
-                    server = new NamedPipeServerStream(
-                        _pipeName,
-                        PipeDirection.In,
-                        1,
-                        PipeTransmissionMode.Byte,
-                        PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-
-                    await server.WaitForConnectionAsync(_cts.Token);
-
-                    // Read 4-byte length header
-                    var header = new byte[4];
-                    var bytesRead = await ReadExactAsync(server, header, 4, _cts.Token);
-                    if (bytesRead != 4)
-                    {
-                        Logger.Warn("Incomplete IPC message header received.");
-                        continue;
-                    }
-
-                    var payloadLength = BinaryPrimitives.ReadInt32BigEndian(header);
-                    if (payloadLength is <= 0 or > MaxPayloadSizeBytes)
-                    {
-                        Logger.Warn("Rejected IPC message with invalid payload length: {Length} bytes", payloadLength);
-                        continue;
-                    }
-
-                    // Read payload bytes
-                    var payloadBuffer = new byte[payloadLength];
-                    var payloadBytesRead = await ReadExactAsync(server, payloadBuffer, payloadLength, _cts.Token);
-                    if (payloadBytesRead == payloadLength)
-                    {
-                        var json = Encoding.UTF8.GetString(payloadBuffer);
-                        onMessageReceived(json);
-                    }
-                }
-                catch (OperationCanceledException)
-                {
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    if (!_cts.Token.IsCancellationRequested)
-                    {
-                        Logger.Warn(ex, "Exception in Named Pipe IPC server loop");
-                    }
-                }
-                finally
-                {
-                    if (server != null)
-                    {
-                        try
-                        {
-                            if (server.IsConnected)
-                            {
-                                server.Disconnect();
-                            }
-                            server.Dispose();
-                        }
-                        catch
-                        {
-                            // Ignore cleanup errors
-                        }
-                    }
-                }
+                break;
             }
+        }
 
-            Logger.Info("Named Pipe IPC server stopped on {PipeName}", _pipeName);
-        }, _cts.Token);
+        Logger.Info("Named Pipe IPC server stopped on {PipeName}", _pipeName);
+    }
+
+    private async Task<bool> AcceptAndProcessClientAsync(Action<string> onMessageReceived)
+    {
+        NamedPipeServerStream? server = null;
+        try
+        {
+            // Enforce CurrentUserOnly to prevent any other user account from connecting
+            server = new NamedPipeServerStream(
+                _pipeName,
+                PipeDirection.In,
+                1,
+                PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+
+            await server.WaitForConnectionAsync(_cts.Token);
+            await ReadAndDispatchMessageAsync(server, onMessageReceived);
+            return false;
+        }
+        catch (OperationCanceledException)
+        {
+            return true;
+        }
+        catch (Exception ex)
+        {
+            if (!_cts.Token.IsCancellationRequested)
+            {
+                Logger.Warn(ex, "Exception in Named Pipe IPC server loop");
+            }
+            return false;
+        }
+        finally
+        {
+            DisposeServerQuietly(server);
+        }
+    }
+
+    private async Task ReadAndDispatchMessageAsync(NamedPipeServerStream server, Action<string> onMessageReceived)
+    {
+        var header = new byte[4];
+        var bytesRead = await ReadExactAsync(server, header, 4, _cts.Token);
+        if (bytesRead != 4)
+        {
+            Logger.Warn("Incomplete IPC message header received.");
+            return;
+        }
+
+        var payloadLength = BinaryPrimitives.ReadInt32BigEndian(header);
+        if (payloadLength <= 0 || payloadLength > MaxPayloadSizeBytes)
+        {
+            Logger.Warn("Rejected IPC message with invalid payload length: {Length} bytes", payloadLength);
+            return;
+        }
+
+        var payloadBuffer = new byte[payloadLength];
+        var payloadBytesRead = await ReadExactAsync(server, payloadBuffer, payloadLength, _cts.Token);
+        if (payloadBytesRead == payloadLength)
+        {
+            var json = Encoding.UTF8.GetString(payloadBuffer);
+            onMessageReceived(json);
+        }
+    }
+
+    private static void DisposeServerQuietly(NamedPipeServerStream? server)
+    {
+        if (server == null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (server.IsConnected)
+            {
+                server.Disconnect();
+            }
+            server.Dispose();
+        }
+        catch
+        {
+            // Ignore cleanup errors
+        }
     }
 
     private static async Task<int> ReadExactAsync(Stream stream, byte[] buffer, int count, CancellationToken ct)
@@ -190,7 +214,10 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
         while (totalRead < count)
         {
             var read = await stream.ReadAsync(buffer.AsMemory(totalRead, count - totalRead), ct);
-            if (read == 0) break;
+            if (read == 0)
+            {
+                break;
+            }
             totalRead += read;
         }
         return totalRead;
@@ -198,7 +225,10 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
 
     public void Dispose()
     {
-        if (_isDisposed) return;
+        if (_isDisposed)
+        {
+            return;
+        }
         _isDisposed = true;
 
         try

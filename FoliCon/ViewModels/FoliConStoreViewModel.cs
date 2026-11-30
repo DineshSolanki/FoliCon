@@ -17,7 +17,6 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
     private readonly IThemeRepositoryService _themeRepositoryService;
     private readonly IThemeStorageService _themeStorageService;
     private readonly IThemeParser _themeParser;
-    private readonly IDialogService? _dialogService;
 
     // Theme Preview Memento Snapshot
     private ThemeStateSnapshot? _previewSnapshot;
@@ -35,11 +34,10 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         _themeRepositoryService = themeRepositoryService ?? throw new ArgumentNullException(nameof(themeRepositoryService));
         _themeStorageService = themeStorageService ?? throw new ArgumentNullException(nameof(themeStorageService));
         _themeParser = themeParser ?? throw new ArgumentNullException(nameof(themeParser));
-        _dialogService = dialogService;
 
         // Dedicated Child ViewModel for full Overlays catalog experience
-        OverlaysViewModel = new OverlayStoreViewModel(_overlayRepositoryService, _dialogService);
-        OverlaysViewModel.PropertyChanged += (s, e) =>
+        OverlaysViewModel = new OverlayStoreViewModel(_overlayRepositoryService, dialogService);
+        OverlaysViewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(OverlayStoreViewModel.StatusMessage) && SelectedTabIndex == 1)
             {
@@ -250,7 +248,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         }
 
         OverlaysViewModel.OnDialogOpened(parameters);
-        await LoadAllCatalogsAsync(forceRefresh: false);
+        await LoadAllCatalogsAsync();
     }
 
     #endregion
@@ -329,7 +327,10 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
     private void MergeRemoteThemes(ThemeCatalog remoteCatalog)
     {
-        if (remoteCatalog == null || remoteCatalog.Themes.Count == 0) return;
+        if (remoteCatalog == null || remoteCatalog.Themes.Count == 0)
+        {
+            return;
+        }
 
         var installedThemes = _themeStorageService.GetInstalledThemes();
         var installedDict = installedThemes.ToDictionary(t => t.Id, StringComparer.OrdinalIgnoreCase);
@@ -369,7 +370,10 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
     private void ExecutePreviewTheme(ThemeCardViewModel? card)
     {
-        if (card == null) return;
+        if (card == null)
+        {
+            return;
+        }
         if (!card.IsInstalled)
         {
             ClearPreviewHintMessages(card);
@@ -388,7 +392,10 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
         ClearPreviewHintMessages();
         ThemeManifest? manifest = card.InstalledManifest ?? _themeStorageService.GetThemeById(card.Id);
-        if (manifest == null) return;
+        if (manifest == null)
+        {
+            return;
+        }
 
         // Capture snapshot if this is the start of a preview session
         _previewSnapshot ??= MainWindowViewModel.CaptureThemeSnapshot();
@@ -398,12 +405,9 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         PreviewingThemeName = card.Name;
 
         card.IsPreviewing = true;
-        foreach (var t in Themes)
+        foreach (var t in Themes.Where(t => !ReferenceEquals(t, card)))
         {
-            if (!ReferenceEquals(t, card))
-            {
-                t.IsPreviewing = false;
-            }
+            t.IsPreviewing = false;
         }
 
         if (!ReferenceEquals(_selectedTheme, card))
@@ -418,12 +422,9 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
     private void ClearPreviewHintMessages(ThemeCardViewModel? except = null)
     {
         const string previewHint = "Install theme to preview";
-        foreach (var t in Themes)
+        foreach (var t in Themes.Where(t => !ReferenceEquals(t, except) && string.Equals(t.OperationMessage, previewHint, StringComparison.Ordinal)))
         {
-            if (!ReferenceEquals(t, except) && string.Equals(t.OperationMessage, previewHint, StringComparison.Ordinal))
-            {
-                t.OperationMessage = string.Empty;
-            }
+            t.OperationMessage = string.Empty;
         }
     }
 
@@ -486,7 +487,10 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
     private async Task ExecuteInstallThemeAsync(ThemeCardViewModel? card)
     {
-        if (card?.CatalogEntry == null) return;
+        if (card?.CatalogEntry == null)
+        {
+            return;
+        }
 
         card.IsLoading = true;
         card.OperationMessage = "Installing...";
@@ -552,7 +556,10 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
     private void ExecuteUninstallTheme(ThemeCardViewModel? card)
     {
-        if (card == null || !card.CanUninstall) return;
+        if (card == null || !card.CanUninstall)
+        {
+            return;
+        }
 
         var wasActive = card.IsActive ||
                         string.Equals(MainWindowViewModel.ActiveThemeId, card.Id, StringComparison.OrdinalIgnoreCase);
@@ -654,8 +661,14 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
     private bool FilterTheme(object item)
     {
-        if (item is not ThemeCardViewModel card) return false;
-        if (string.IsNullOrWhiteSpace(SearchQuery)) return true;
+        if (item is not ThemeCardViewModel card)
+        {
+            return false;
+        }
+        if (string.IsNullOrWhiteSpace(SearchQuery))
+        {
+            return true;
+        }
 
         var q = SearchQuery.Trim();
         return card.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||

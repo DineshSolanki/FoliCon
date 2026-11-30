@@ -24,29 +24,32 @@ public static class WindowBackdropHelper
     private const int dwmsbtMainwindow = 2; // Mica
     private const uint wmNcactivate = 0x0086;
 
+#pragma warning disable SYSLIB1054 // DllImport used intentionally to avoid enabling AllowUnsafeBlocks project-wide
     [DllImport("user32.dll", EntryPoint = "SendMessageW", SetLastError = true)]
     private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtr", SetLastError = true)]
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr GetWindowLongPtr64(IntPtr hWnd, int nIndex);
 
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtr", SetLastError = true)]
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
 
-    [DllImport("user32.dll", EntryPoint = "GetWindowLong", SetLastError = true)]
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW", SetLastError = true)]
     private static extern int GetWindowLong32(IntPtr hWnd, int nIndex);
 
-    [DllImport("user32.dll", EntryPoint = "SetWindowLong", SetLastError = true)]
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW", SetLastError = true)]
     private static extern int SetWindowLong32(IntPtr hWnd, int nIndex, int dwNewLong);
 
     [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
 
     [DllImport("dwmapi.dll", PreserveSig = true)]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+#pragma warning restore SYSLIB1054
 
     /// <summary>
     /// Sets the DWM immersive dark mode attribute on the HWND and immediately forces DWM
@@ -54,7 +57,10 @@ public static class WindowBackdropHelper
     /// </summary>
     public static void SetImmersiveDarkMode(IntPtr handle, bool isDark)
     {
-        if (handle == IntPtr.Zero) return;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
 
         try
         {
@@ -77,12 +83,12 @@ public static class WindowBackdropHelper
 
             // Direct DWMWA_USE_IMMERSIVE_DARK_MODE call for Windows 10 (19/20) & Windows 11 (20)
             var val = isDark ? 1 : 0;
-            DwmSetWindowAttribute(handle, dwmwaUseImmersiveDarkMode, ref val, sizeof(int));
-            DwmSetWindowAttribute(handle, dwmwaUseImmersiveDarkModeBefore20H1, ref val, sizeof(int));
+            _ = DwmSetWindowAttribute(handle, dwmwaUseImmersiveDarkMode, ref val, sizeof(int));
+            _ = DwmSetWindowAttribute(handle, dwmwaUseImmersiveDarkModeBefore20H1, ref val, sizeof(int));
 
             // Re-apply DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_MAINWINDOW (2) for Windows 11 Mica
             var backdrop = dwmsbtMainwindow;
-            DwmSetWindowAttribute(handle, dwmwaSystembackdropType, ref backdrop, sizeof(int));
+            _ = DwmSetWindowAttribute(handle, dwmwaSystembackdropType, ref backdrop, sizeof(int));
 
             // Force DWM to redraw the non-client frame and backdrop material by pulsing activation
             var fg = GetForegroundWindow();
@@ -152,32 +158,34 @@ public static class WindowBackdropHelper
     /// </summary>
     public static void UpdateAllOpenWindows(bool isDark)
     {
-        if (Application.Current == null) return;
+        if (Application.Current == null)
+        {
+            return;
+        }
 
         if (Application.Current.Dispatcher.CheckAccess())
         {
-            UpdateWindows();
+            UpdateOpenWindowsCore(isDark);
         }
         else
         {
-            Application.Current.Dispatcher.BeginInvoke(UpdateWindows);
+            Application.Current.Dispatcher.BeginInvoke(() => UpdateOpenWindowsCore(isDark));
         }
-        return;
+    }
 
-        void UpdateWindows()
+    private static void UpdateOpenWindowsCore(bool isDark)
+    {
+        try
         {
-            try
+            var windows = Application.Current.Windows.OfType<Window>().ToArray();
+            foreach (var window in windows)
             {
-                var windows = Application.Current.Windows.OfType<Window>().ToArray();
-                foreach (var window in windows)
-                {
-                    UpdateImmersiveDarkMode(window, isDark);
-                }
+                UpdateImmersiveDarkMode(window, isDark);
             }
-            catch
-            {
-                // Fail safely
-            }
+        }
+        catch
+        {
+            // Fail safely
         }
     }
 
@@ -188,7 +196,10 @@ public static class WindowBackdropHelper
     /// </summary>
     public static void SuppressNativeCaptionButtons(Window? window)
     {
-        if (window == null) return;
+        if (window == null)
+        {
+            return;
+        }
 
         var handle = new WindowInteropHelper(window).Handle;
         if (handle != IntPtr.Zero)
@@ -210,7 +221,10 @@ public static class WindowBackdropHelper
     /// </summary>
     public static void SuppressNativeCaptionButtons(IntPtr handle)
     {
-        if (handle == IntPtr.Zero) return;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
 
         try
         {
@@ -220,7 +234,7 @@ public static class WindowBackdropHelper
                 var style = GetWindowLongPtr64(handle, gwlStyle).ToInt64();
                 if ((style & wsSysmenu) != 0)
                 {
-                    SetWindowLongPtr64(handle, gwlStyle, new IntPtr(style & ~wsSysmenu));
+                    _ = SetWindowLongPtr64(handle, gwlStyle, new IntPtr(style & ~wsSysmenu));
                     changed = true;
                 }
             }
@@ -229,7 +243,7 @@ public static class WindowBackdropHelper
                 var style = GetWindowLong32(handle, gwlStyle);
                 if ((style & wsSysmenu) != 0)
                 {
-                    SetWindowLong32(handle, gwlStyle, style & ~wsSysmenu);
+                    _ = SetWindowLong32(handle, gwlStyle, style & ~wsSysmenu);
                     changed = true;
                 }
             }

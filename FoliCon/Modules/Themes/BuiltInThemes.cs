@@ -10,6 +10,10 @@ namespace FoliCon.Modules.Themes;
 /// </summary>
 public static class BuiltInThemes
 {
+    private const string DefaultAuthor = "FoliCon Team";
+    private const string DefaultVersion = "1.0.0";
+    private const string OfficialTag = "Official";
+
     private static readonly List<ThemeManifest> AllBuiltInThemes =
     [
         new()
@@ -17,11 +21,11 @@ public static class BuiltInThemes
             Id = "dark",
             Name = "Dark",
             Description = "Refined dark mode engineered for focus and low eye strain.",
-            Author = "FoliCon Team",
-            Version = "1.0.0",
+            Author = DefaultAuthor,
+            Version = DefaultVersion,
             BaseTheme = "Dark",
             IsBuiltIn = true,
-            Tags = ["Official", "Dark", "Default"],
+            Tags = [OfficialTag, "Dark", "Default"],
             Colors = new ThemeColorPalette
             {
                 Background = "#1C1C1C",
@@ -42,11 +46,11 @@ public static class BuiltInThemes
             Id = "light",
             Name = "Light",
             Description = "Clean daylight UI with crisp contrast and readability.",
-            Author = "FoliCon Team",
-            Version = "1.0.0",
+            Author = DefaultAuthor,
+            Version = DefaultVersion,
             BaseTheme = "Light",
             IsBuiltIn = true,
-            Tags = ["Official", "Light", "Clean"],
+            Tags = [OfficialTag, "Light", "Clean"],
             Colors = new ThemeColorPalette
             {
                 Background = "#FFFFFF",
@@ -67,22 +71,22 @@ public static class BuiltInThemes
             Id = "system",
             Name = "System",
             Description = "Dynamically matches your Windows OS personalization preference.",
-            Author = "FoliCon Team",
-            Version = "1.0.0",
+            Author = DefaultAuthor,
+            Version = DefaultVersion,
             BaseTheme = "Dark",
             IsBuiltIn = true,
-            Tags = ["Official", "Dynamic"]
+            Tags = [OfficialTag, "Dynamic"]
         },
         new()
         {
             Id = "the-butterfly",
             Name = "The Butterfly",
             Description = "Deep midnight violet with luminous lavender and fuchsia accents.",
-            Author = "FoliCon Team",
-            Version = "1.0.0",
+            Author = DefaultAuthor,
+            Version = DefaultVersion,
             BaseTheme = "Dark",
             IsBuiltIn = true,
-            Tags = ["Official", "Violet", "Radiant"],
+            Tags = [OfficialTag, "Violet", "Radiant"],
             Colors = new ThemeColorPalette
             {
                 Background = "#17152B",

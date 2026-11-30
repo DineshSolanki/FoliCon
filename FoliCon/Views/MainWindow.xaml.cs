@@ -1,3 +1,4 @@
+#nullable enable
 using System.Windows.Media.Media3D;
 using FoliCon.Models.Localization;
 using FoliCon.Models.Themes;
@@ -60,16 +61,13 @@ public partial class MainWindow
         var option = item?.DataContext as ThemeOption
                   ?? (depObj as FrameworkElement)?.DataContext as ThemeOption;
 
-        if (option != null && DataContext is MainWindowViewModel vm)
+        if (option != null && DataContext is MainWindowViewModel vm && !ReferenceEquals(_lastHoveredOption, option))
         {
-            if (!ReferenceEquals(_lastHoveredOption, option))
-            {
-                _lastHoveredOption = option;
-                _isDropdownOpen = true;
-                _dropdownPreviewSnapshot ??= MainWindowViewModel.CaptureThemeSnapshot();
-                vm.IsPreviewingTheme = true;
-                vm.ApplyThemeOption(option, isPreview: true);
-            }
+            _lastHoveredOption = option;
+            _isDropdownOpen = true;
+            _dropdownPreviewSnapshot ??= MainWindowViewModel.CaptureThemeSnapshot();
+            vm.IsPreviewingTheme = true;
+            vm.ApplyThemeOption(option, isPreview: true);
         }
     }
 
@@ -105,7 +103,10 @@ public partial class MainWindow
     {
         while (child != null)
         {
-            if (child is T parent) return parent;
+            if (child is T parent)
+            {
+                return parent;
+            }
             child = child is Visual or Visual3D
                 ? VisualTreeHelper.GetParent(child)
                 : LogicalTreeHelper.GetParent(child);
@@ -120,70 +121,73 @@ public partial class MainWindow
             return;
         }
         _dropdownPreviewSnapshot ??= MainWindowViewModel.CaptureThemeSnapshot();
-        switch (combo.SelectedItem)
+        if (combo.SelectedItem is ThemeOption option && DataContext is MainWindowViewModel vm)
         {
-            case ThemeOption option when DataContext is MainWindowViewModel vm:
-                vm.ApplyThemeOption(option, isPreview: true);
-                break;
-            case FoliconThemes theme:
-                MainWindowViewModel.ApplyAppTheme(theme);
-                break;
+            vm.ApplyThemeOption(option, isPreview: true);
+        }
+        else if (combo.SelectedItem is FoliconThemes theme)
+        {
+            MainWindowViewModel.ApplyAppTheme(theme);
         }
     }
 
     private void CmbTheme_OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (sender is not WpfComboBox combo) return;
+        if (sender is not WpfComboBox combo)
+        {
+            return;
+        }
 
         switch (e.Key)
         {
             case Key.Down:
-            {
                 e.Handled = true;
-                if (!_isDropdownOpen)
-                {
-                    combo.IsDropDownOpen = true;
-                }
-                if (combo.Items.Count > 0)
-                {
-                    var nextIndex = combo.SelectedIndex < combo.Items.Count - 1 ? combo.SelectedIndex + 1 : 0;
-                    combo.SelectedIndex = nextIndex;
-                }
+                MoveThemeSelection(combo, delta: 1);
                 break;
-            }
             case Key.Up:
-            {
                 e.Handled = true;
-                if (!_isDropdownOpen)
-                {
-                    combo.IsDropDownOpen = true;
-                }
-                if (combo.Items.Count > 0)
-                {
-                    var prevIndex = combo.SelectedIndex > 0 ? combo.SelectedIndex - 1 : combo.Items.Count - 1;
-                    combo.SelectedIndex = prevIndex;
-                }
+                MoveThemeSelection(combo, delta: -1);
                 break;
-            }
             case Key.Enter or Key.Tab:
-            {
                 e.Handled = true;
-                _isCommitted = true;
-                combo.IsDropDownOpen = false;
-                _dropdownPreviewSnapshot = null;
-                _lastHoveredOption = null;
-                if (combo.SelectedItem is ThemeOption option && DataContext is MainWindowViewModel vm)
-                {
-                    vm.IsPreviewingTheme = false;
-                    vm.ApplyThemeOption(option, isPreview: false);
-                }
+                CommitThemeSelection(combo);
                 break;
-            }
             case Key.Escape:
                 e.Handled = true;
                 combo.IsDropDownOpen = false;
                 RollbackDropdownPreview();
                 break;
+            default:
+                break;
+        }
+    }
+
+    private void MoveThemeSelection(WpfComboBox combo, int delta)
+    {
+        if (!_isDropdownOpen)
+        {
+            combo.IsDropDownOpen = true;
+        }
+
+        if (combo.Items.Count == 0)
+        {
+            return;
+        }
+
+        var count = combo.Items.Count;
+        combo.SelectedIndex = (combo.SelectedIndex + delta + count) % count;
+    }
+
+    private void CommitThemeSelection(WpfComboBox combo)
+    {
+        _isCommitted = true;
+        combo.IsDropDownOpen = false;
+        _dropdownPreviewSnapshot = null;
+        _lastHoveredOption = null;
+        if (combo.SelectedItem is ThemeOption option && DataContext is MainWindowViewModel vm)
+        {
+            vm.IsPreviewingTheme = false;
+            vm.ApplyThemeOption(option, isPreview: false);
         }
     }
 

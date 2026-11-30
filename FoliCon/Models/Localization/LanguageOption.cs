@@ -1,3 +1,4 @@
+#nullable enable
 namespace FoliCon.Models.Localization;
 
 public sealed class LanguageOption
