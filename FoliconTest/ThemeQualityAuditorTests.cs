@@ -1,8 +1,6 @@
 #nullable enable
-using System.Collections.Generic;
 using FoliCon.Models.Themes;
 using FoliCon.Modules.Themes;
-using Xunit;
 
 namespace FoliconTest;
 

@@ -1,14 +1,14 @@
 #nullable enable
-using System;
 using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
+using System.Windows.Threading;
 using FoliCon.Models.Protocol;
+using FoliCon.Models.Data;
+using FoliCon.Models.Themes;
 using FoliCon.Modules.IPC;
 using FoliCon.Modules.Protocol;
+using FoliCon.Modules.Themes;
+using FoliCon.ViewModels;
 using Microsoft.Win32;
-using Prism.Dialogs;
-using Xunit;
 
 namespace FoliconTest;
 
@@ -43,11 +43,11 @@ public class DeepLinkAndIpcTests
     public void Parse_OverlayInstall_WithRepository_ReturnsCorrectRoute()
     {
         var dispatcher = new DeepLinkDispatcher();
-        var request = dispatcher.Parse("folicon://overlay/install?id=compact-disc&repo=DineshSolanki/FoliCon-Overlays");
+        var request = dispatcher.Parse("folicon://overlay/install?id=cinema-35mm&repo=DineshSolanki/FoliCon-Overlays");
 
         Assert.True(request.IsValid);
         Assert.Equal(DeepLinkAction.OverlayInstall, request.Action);
-        Assert.Equal("compact-disc", request.TargetId);
+        Assert.Equal("cinema-35mm", request.TargetId);
         Assert.Equal("DineshSolanki/FoliCon-Overlays", request.Repository);
     }
 
@@ -82,6 +82,7 @@ public class DeepLinkAndIpcTests
     [InlineData("folicon://theme/install?id=test&repo=javascript:alert(1)")]
     [InlineData("folicon://theme/install?id=test&repo=file://etc/passwd")]
     [InlineData("folicon://theme/install?id=test&repo=../../traversal")]
+    [InlineData("folicon://theme/install?id=test&repo=bad")]
     public void Parse_DangerousQueryPayload_RejectsRequest(string maliciousUri)
     {
         var dispatcher = new DeepLinkDispatcher();
@@ -105,6 +106,119 @@ public class DeepLinkAndIpcTests
         Assert.NotNull(testDialogService.LastParameters);
         Assert.Equal("Theme", testDialogService.LastParameters.GetValue<string>("TargetType"));
         Assert.Equal("cyberpunk-2077", testDialogService.LastParameters.GetValue<string>("TargetId"));
+    }
+
+    [Fact]
+    public async Task OverlayLink_InstallsCatalogEntryAfterConfirmation()
+    {
+        var repository = new StubRepositoryService([new OverlayCatalogEntry { Id = "cinema-35mm", DisplayName = "Cinema", SizeBytes = 2048 }]);
+        var viewModel = CreateOverlayDialog(repository, "cinema-35mm", "DineshSolanki/FoliCon-Overlays");
+
+        Assert.False(viewModel.IsTheme);
+        Assert.True(viewModel.IsResolved);
+        Assert.Equal("Cinema", viewModel.TargetName);
+        Assert.Equal(string.Format(FoliCon.Properties.Langs.LangProvider.Culture, FoliCon.Properties.Langs.Lang.OverlaySizeKilobytes, 2.0), viewModel.SizeDisplay);
+        Assert.True(viewModel.InstallCommand.CanExecute());
+        await viewModel.ExecuteInstallAsync();
+
+        Assert.True(repository.IsOverlayInstalled("cinema-35mm"));
+        Assert.True(viewModel.Installed);
+        Assert.Contains("Select it", viewModel.StatusMessage);
+        Assert.False(viewModel.InstallCommand.CanExecute());
+    }
+
+    [Fact]
+    public async Task OverlayLink_ReportsFailureWithoutInstalling()
+    {
+        var repository = new StubRepositoryService([new OverlayCatalogEntry { Id = "cinema-35mm" }]);
+        var viewModel = CreateOverlayDialog(repository, "missing-overlay", "DineshSolanki/FoliCon-Overlays");
+
+        await viewModel.ExecuteInstallAsync();
+
+        Assert.False(repository.IsOverlayInstalled("cinema-35mm"));
+        Assert.False(viewModel.Installed);
+        Assert.Contains("not found", viewModel.StatusMessage);
+        Assert.False(viewModel.InstallCommand.CanExecute());
+    }
+
+    [Fact]
+    public async Task OverlayLink_DisablesInstallationUntilCatalogResolves()
+    {
+        var repository = new DelayedRepository();
+        var viewModel = CreateOverlayDialog(repository, "cinema-35mm", "DineshSolanki/FoliCon-Overlays");
+
+        Assert.True(viewModel.IsLoading);
+        Assert.False(viewModel.InstallCommand.CanExecute());
+        await viewModel.ExecuteInstallAsync();
+        Assert.False(repository.IsOverlayInstalled("cinema-35mm"));
+
+        repository.Completion.SetResult(new OverlayCatalog
+        {
+            Overlays = [new OverlayCatalogEntry { Id = "cinema-35mm" }]
+        });
+        await viewModel.ResolutionTask!;
+        Assert.True(viewModel.IsResolved);
+        Assert.Equal("cinema-35mm", viewModel.TargetName);
+        Assert.Equal("Unavailable", viewModel.SizeDisplay);
+        Assert.True(viewModel.InstallCommand.CanExecute());
+    }
+
+    [Fact]
+    public async Task ThemeLink_UsesCatalogMetadataAndInstallsResolvedEntry()
+    {
+        var repository = new ThemeDialogRepository();
+        var viewModel = new DeepLinkInstallDialogViewModel(null!, null!, repository, null!, null!);
+        viewModel.OnDialogOpened(new DialogParameters
+        {
+            { "TargetType", "Theme" }, { "TargetId", "test-theme" },
+            { "Repository", "DineshSolanki/FoliCon-Overlays" }, { "IsPreviewOnly", false }
+        });
+
+        Assert.Equal("Install Theme", viewModel.Title);
+        Assert.Equal("Test theme", viewModel.TargetName);
+        Assert.Equal(string.Format(FoliCon.Properties.Langs.LangProvider.Culture, FoliCon.Properties.Langs.Lang.OverlaySizeMegabytes, 1.0), viewModel.SizeDisplay);
+        Assert.True(viewModel.InstallCommand.CanExecute());
+        await viewModel.ExecuteInstallAsync();
+        Assert.Equal("test-theme", repository.InstalledId);
+        Assert.True(viewModel.Installed);
+        Assert.False(viewModel.InstallCommand.CanExecute());
+    }
+
+    private sealed class DelayedRepository : StubRepositoryService
+    {
+        public TaskCompletionSource<OverlayCatalog> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override Task<OverlayCatalog> FetchCatalogAsync(CancellationToken ct) => Completion.Task;
+    }
+
+    private sealed class ThemeDialogRepository : IThemeRepositoryService
+    {
+        public string BaseUrl => "https://example.com/themes";
+        public string? InstalledId { get; private set; }
+        public Task<ThemeCatalog> FetchCatalogAsync(CancellationToken ct = default) =>
+            Task.FromResult(new ThemeCatalog { Themes = [new ThemeCatalogEntry { Id = "test-theme", Name = "Test theme", SizeBytes = 1048576 }] });
+        public Task<ThemeManifest> InstallThemeAsync(ThemeCatalogEntry entry, IProgress<(int Percent, string Status)>? progress = null, CancellationToken ct = default)
+        {
+            InstalledId = entry.Id;
+            return Task.FromResult(new ThemeManifest { Id = entry.Id });
+        }
+        public Task<ThemeManifest> FetchManifestAsync(string themeId, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ThemeManifest> UpdateThemeAsync(string themeId, IProgress<(int Percent, string Status)>? progress = null, CancellationToken ct = default) => throw new NotImplementedException();
+        public bool IsUpdateAvailable(string themeId) => false;
+        public string? GetAvailableVersion(string themeId) => null;
+        public void InvalidateCache() { }
+    }
+
+    private static DeepLinkInstallDialogViewModel CreateOverlayDialog(StubRepositoryService repository, string id, string repo)
+    {
+        var viewModel = new DeepLinkInstallDialogViewModel(null!, null!, null!, repository, null!);
+        viewModel.OnDialogOpened(new DialogParameters
+        {
+            { "TargetType", "Overlay" },
+            { "TargetId", id },
+            { "Repository", repo },
+            { "IsPreviewOnly", false }
+        });
+        return viewModel;
     }
 
     #endregion
@@ -171,6 +285,36 @@ public class DeepLinkAndIpcTests
 
         var receivedMessage = await tcs.Task;
         Assert.Contains("folicon://theme/install?id=tokyo-neon", receivedMessage);
+    }
+
+    [Fact]
+    public async Task SingleInstanceIpc_SynchronousStartupForwarding_DoesNotBlockUiContext()
+    {
+        var pipeName = $"FoliCon_TestPipe_{Guid.NewGuid():N}";
+        using var server = new SingleInstanceIpcService($"Local\\FoliCon_TestMutex_{Guid.NewGuid():N}", pipeName);
+        var received = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.StartServer(json => received.TrySetResult(json));
+
+        var completed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+            using var client = new SingleInstanceIpcService($"Local\\FoliCon_TestMutex_{Guid.NewGuid():N}", pipeName);
+            try
+            {
+                completed.TrySetResult(client.SendArgsToFirstInstanceAsync(
+                    ["folicon://overlay/install?id=cinema-35mm"], 3000).GetAwaiter().GetResult());
+            }
+            catch (Exception ex)
+            {
+                completed.TrySetException(ex);
+            }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+
+        Assert.True(await completed.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Contains("cinema-35mm", await received.Task.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
     #endregion

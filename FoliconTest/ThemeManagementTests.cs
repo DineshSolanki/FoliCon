@@ -1,7 +1,5 @@
 #nullable enable
 using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
 using FoliCon.Models.Themes;
 using FoliCon.Modules.Themes;
 using System.Windows;

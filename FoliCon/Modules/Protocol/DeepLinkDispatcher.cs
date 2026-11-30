@@ -114,9 +114,17 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
             request.TargetId = targetId;
         }
 
-        if (queryParams.TryGetValue("repo", out var repo) && RepoRegex().IsMatch(repo))
+        if (!queryParams.TryGetValue("repo", out var repo))
+        {
+            return;
+        }
+        if (RepoRegex().IsMatch(repo))
         {
             request.Repository = repo;
+        }
+        else
+        {
+            request.Action = DeepLinkAction.Unknown;
         }
     }
 

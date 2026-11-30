@@ -1,9 +1,6 @@
 #nullable enable
-using System;
 using System.IO;
 using System.IO.Compression;
-using System.Linq;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
@@ -11,7 +8,6 @@ using FoliCon.Models.Enums;
 using FoliCon.Models.Themes;
 using FoliCon.Modules.Themes;
 using FoliCon.ViewModels;
-using Xunit;
 
 namespace FoliconTest;
 

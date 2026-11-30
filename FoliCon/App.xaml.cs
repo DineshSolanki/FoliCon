@@ -60,7 +60,12 @@ public partial class App
         {
             Logger.Info("Secondary FoliCon instance detected. Forwarding arguments to running instance...");
             var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
-            _ = _ipcService.SendArgsToFirstInstanceAsync(args).GetAwaiter().GetResult();
+            if (!_ipcService.SendArgsToFirstInstanceAsync(args).GetAwaiter().GetResult())
+            {
+                System.Windows.MessageBox.Show(
+                    LangProvider.GetLang("PackageIpcFailed"),
+                    "FoliCon", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
             _ipcService.Dispose();
             Environment.Exit(0);
             return;
@@ -79,15 +84,13 @@ public partial class App
             try
             {
                 var args = JsonSerializer.Deserialize<string[]>(jsonArgs);
-                if (args != null)
+                if (args == null)
                 {
-                    foreach (var arg in args.Where(a => a.StartsWith("folicon://", StringComparison.OrdinalIgnoreCase)))
-                    {
-                        var dispatcher = Container.Resolve<IDeepLinkDispatcher>();
-                        var dialogService = Container.Resolve<IDialogService>();
-                        var request = dispatcher.Parse(arg);
-                        _ = dispatcher.DispatchAsync(request, dialogService);
-                    }
+                    return;
+                }
+                foreach (var arg in args.Where(a => a.StartsWith("folicon://", StringComparison.OrdinalIgnoreCase)))
+                {
+                    QueueDeepLink(arg);
                 }
             }
             catch (Exception ex)
@@ -116,16 +119,36 @@ public partial class App
             var cmdArgs = ProcessUtils.GetCmdArgs();
             if (cmdArgs.TryGetValue("deeplink", out var deeplink))
             {
-                var dispatcher = Container.Resolve<IDeepLinkDispatcher>();
-                var dialogService = Container.Resolve<IDialogService>();
-                var request = dispatcher.Parse(deeplink);
-                _ = dispatcher.DispatchAsync(request, dialogService);
+                QueueDeepLink(deeplink);
             }
         }
         catch (Exception ex)
         {
             Logger.Warn(ex, "Failed to process initial deeplink argument");
         }
+    }
+
+    private void QueueDeepLink(string uri)
+    {
+        _ = Dispatcher.BeginInvoke(async () =>
+        {
+            try
+            {
+                var dispatcher = Container.Resolve<IDeepLinkDispatcher>();
+                var request = dispatcher.Parse(uri);
+                if (!await dispatcher.DispatchAsync(request, Container.Resolve<IDialogService>()))
+                {
+                    System.Windows.MessageBox.Show(LangProvider.GetLang("PackageInvalidLink"),
+                        "FoliCon", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed to open FoliCon deeplink");
+                System.Windows.MessageBox.Show(LangProvider.GetLang("PackageOpenLinkFailed"),
+                    "FoliCon", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        });
     }
 
     protected override void OnExit(ExitEventArgs e)

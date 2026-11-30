@@ -2059,4 +2059,29 @@
   <data name="UndoApplyTooltip" xml:space="preserve">
     <value>पिछला आइकन अनुप्रयोग पूर्ववत करें</value>
   </data>
+  <data name="PackageInstallTheme" xml:space="preserve"><value>थीम इंस्टॉल करें</value></data>
+  <data name="PackageInstallOverlay" xml:space="preserve"><value>ओवरले इंस्टॉल करें</value></data>
+  <data name="PackageReviewSource" xml:space="preserve"><value>इंस्टॉल करने से पहले पैकेज और उसके स्रोत की जांच करें।</value></data>
+  <data name="PackagePreviewUnavailable" xml:space="preserve"><value>पूर्वावलोकन उपलब्ध नहीं है</value></data>
+  <data name="PackageEnlargePreview" xml:space="preserve"><value>पूर्वावलोकन बड़ा करें</value></data>
+  <data name="PackageOpenRepository" xml:space="preserve"><value>GitHub रिपॉजिटरी खोलें</value></data>
+  <data name="PackageSizeFormat" xml:space="preserve"><value>डाउनलोड आकार: {0}</value></data>
+  <data name="PackageTypeFormat" xml:space="preserve"><value>प्रकार: {0}</value></data>
+  <data name="PackageThirdPartyWarning" xml:space="preserve"><value>यह तृतीय-पक्ष रिपॉजिटरी है। प्रकाशक पर भरोसा होने पर ही इंस्टॉल करें।</value></data>
+  <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>इंस्टॉल की गई थीम लागू करें</value></data>
+  <data name="PackagePreviewTitle" xml:space="preserve"><value>पैकेज पूर्वावलोकन</value></data>
+  <data name="PackageUnavailable" xml:space="preserve"><value>उपलब्ध नहीं</value></data>
+  <data name="PackageLoading" xml:space="preserve"><value>पैकेज जानकारी लोड हो रही है...</value></data>
+  <data name="PackageReview" xml:space="preserve"><value>इंस्टॉल करने से पहले पैकेज की जांच करें।</value></data>
+  <data name="PackageNotFound" xml:space="preserve"><value>पैकेज नहीं मिला या रिपॉजिटरी उपलब्ध नहीं है।</value></data>
+  <data name="PackageLoadFailed" xml:space="preserve"><value>पैकेज लोड नहीं हो सका: {0}</value></data>
+  <data name="PackageInstalling" xml:space="preserve"><value>पैकेज इंस्टॉल हो रहा है...</value></data>
+  <data name="PackageThemeInstalled" xml:space="preserve"><value>थीम इंस्टॉल हो गई। उपयोग करने के लिए थीम सेटिंग में इसे चुनें।</value></data>
+  <data name="PackageOverlayInstalled" xml:space="preserve"><value>ओवरले इंस्टॉल हो गया। उपयोग के लिए पोस्टर आइकन कॉन्फ़िगरेशन में इसे चुनें।</value></data>
+  <data name="PackageInstallFailed" xml:space="preserve"><value>इंस्टॉलेशन विफल: {0}</value></data>
+  <data name="PackageOpenRepositoryFailed" xml:space="preserve"><value>ब्राउज़र में रिपॉजिटरी नहीं खुल सकी।</value></data>
+  <data name="PackageInstalledThemeUnavailable" xml:space="preserve"><value>इंस्टॉल की गई थीम अब उपलब्ध नहीं है।</value></data>
+  <data name="PackageIpcFailed" xml:space="preserve"><value>चल रहे FoliCon से संपर्क नहीं हो सका। FoliCon बंद करके फिर कोशिश करें।</value></data>
+  <data name="PackageInvalidLink" xml:space="preserve"><value>FoliCon लिंक अमान्य है या नहीं खुल सका।</value></data>
+  <data name="PackageOpenLinkFailed" xml:space="preserve"><value>FoliCon लिंक नहीं खुल सका। विवरण के लिए एप्लिकेशन लॉग देखें।</value></data>
 </root>

@@ -1,9 +1,7 @@
 #nullable enable
 using System.IO;
-using FoliCon.Models.Themes;
 using FoliCon.Modules.Themes;
 using FoliCon.ViewModels;
-using Xunit;
 
 namespace FoliconTest;
 

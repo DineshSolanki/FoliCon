@@ -2058,4 +2058,29 @@ and refresh Icon Cache?</value>
   <data name="UndoApplyTooltip" xml:space="preserve">
     <value>直前のアイコン適用を取り消す</value>
   </data>
+  <data name="PackageInstallTheme" xml:space="preserve"><value>テーマをインストール</value></data>
+  <data name="PackageInstallOverlay" xml:space="preserve"><value>オーバーレイをインストール</value></data>
+  <data name="PackageReviewSource" xml:space="preserve"><value>インストール前にパッケージと提供元を確認してください。</value></data>
+  <data name="PackagePreviewUnavailable" xml:space="preserve"><value>プレビューを表示できません</value></data>
+  <data name="PackageEnlargePreview" xml:space="preserve"><value>プレビューを拡大</value></data>
+  <data name="PackageOpenRepository" xml:space="preserve"><value>GitHub リポジトリを開く</value></data>
+  <data name="PackageSizeFormat" xml:space="preserve"><value>ダウンロードサイズ: {0}</value></data>
+  <data name="PackageTypeFormat" xml:space="preserve"><value>種類: {0}</value></data>
+  <data name="PackageThirdPartyWarning" xml:space="preserve"><value>サードパーティのリポジトリです。発行元を信頼できる場合のみインストールしてください。</value></data>
+  <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>インストール済みテーマを適用</value></data>
+  <data name="PackagePreviewTitle" xml:space="preserve"><value>パッケージのプレビュー</value></data>
+  <data name="PackageUnavailable" xml:space="preserve"><value>利用不可</value></data>
+  <data name="PackageLoading" xml:space="preserve"><value>パッケージ情報を読み込み中...</value></data>
+  <data name="PackageReview" xml:space="preserve"><value>インストール前にパッケージを確認してください。</value></data>
+  <data name="PackageNotFound" xml:space="preserve"><value>パッケージが見つからないか、リポジトリを利用できません。</value></data>
+  <data name="PackageLoadFailed" xml:space="preserve"><value>パッケージを読み込めません: {0}</value></data>
+  <data name="PackageInstalling" xml:space="preserve"><value>パッケージをインストール中...</value></data>
+  <data name="PackageThemeInstalled" xml:space="preserve"><value>テーマをインストールしました。テーマ設定で選択してください。</value></data>
+  <data name="PackageOverlayInstalled" xml:space="preserve"><value>オーバーレイをインストールしました。ポスターアイコン設定で選択してください。</value></data>
+  <data name="PackageInstallFailed" xml:space="preserve"><value>インストールに失敗しました: {0}</value></data>
+  <data name="PackageOpenRepositoryFailed" xml:space="preserve"><value>ブラウザーでリポジトリを開けませんでした。</value></data>
+  <data name="PackageInstalledThemeUnavailable" xml:space="preserve"><value>インストール済みテーマは利用できなくなりました。</value></data>
+  <data name="PackageIpcFailed" xml:space="preserve"><value>実行中の FoliCon に接続できません。終了して再試行してください。</value></data>
+  <data name="PackageInvalidLink" xml:space="preserve"><value>FoliCon リンクが無効か、開けませんでした。</value></data>
+  <data name="PackageOpenLinkFailed" xml:space="preserve"><value>FoliCon リンクを開けませんでした。詳細はログを確認してください。</value></data>
 </root>

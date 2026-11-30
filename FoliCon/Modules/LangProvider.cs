@@ -18,6 +18,7 @@ public class LangProvider : INotifyPropertyChanged
     private static string _cultureInfoStr;
     internal static LangProvider Instance => ResourceHelper.GetResource<LangProvider>("FoliConLangs");
     public static string GetLang(string key) => Lang.ResourceManager.GetString(key, Culture);
+    public string this[string key] => GetLang(key);
 
     public static void SetLang(DependencyObject dependencyObject, DependencyProperty dependencyProperty, string key)
     {
@@ -49,6 +50,7 @@ public class LangProvider : INotifyPropertyChanged
 
     private void UpdateLangs()
     {
+        OnPropertyChanged("Item[]");
         OnPropertyChanged(nameof(APIKeysConfiguration));
         OnPropertyChanged(nameof(APIKeysNotProvided));
         OnPropertyChanged(nameof(About));

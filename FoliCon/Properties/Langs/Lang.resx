@@ -2062,4 +2062,29 @@ and refresh Icon Cache?</value>
   <data name="UndoApplyTooltip" xml:space="preserve">
     <value>Undo previous icon application</value>
   </data>
+  <data name="PackageInstallTheme" xml:space="preserve"><value>Install Theme</value></data>
+  <data name="PackageInstallOverlay" xml:space="preserve"><value>Install Overlay</value></data>
+  <data name="PackageReviewSource" xml:space="preserve"><value>Review the package and its source before installing.</value></data>
+  <data name="PackagePreviewUnavailable" xml:space="preserve"><value>Preview unavailable</value></data>
+  <data name="PackageEnlargePreview" xml:space="preserve"><value>Enlarge preview</value></data>
+  <data name="PackageOpenRepository" xml:space="preserve"><value>Open GitHub repository</value></data>
+  <data name="PackageSizeFormat" xml:space="preserve"><value>Download size: {0}</value></data>
+  <data name="PackageTypeFormat" xml:space="preserve"><value>Type: {0}</value></data>
+  <data name="PackageThirdPartyWarning" xml:space="preserve"><value>This is a third-party repository. Install only if you trust its publisher.</value></data>
+  <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>Apply installed theme</value></data>
+  <data name="PackagePreviewTitle" xml:space="preserve"><value>Package preview</value></data>
+  <data name="PackageUnavailable" xml:space="preserve"><value>Unavailable</value></data>
+  <data name="PackageLoading" xml:space="preserve"><value>Loading package information...</value></data>
+  <data name="PackageReview" xml:space="preserve"><value>Review the package before installing.</value></data>
+  <data name="PackageNotFound" xml:space="preserve"><value>Package not found, or repository unavailable.</value></data>
+  <data name="PackageLoadFailed" xml:space="preserve"><value>Could not load package: {0}</value></data>
+  <data name="PackageInstalling" xml:space="preserve"><value>Installing package...</value></data>
+  <data name="PackageThemeInstalled" xml:space="preserve"><value>Theme installed. Select it in theme settings to use it.</value></data>
+  <data name="PackageOverlayInstalled" xml:space="preserve"><value>Overlay installed. Select it in Poster Icon Configuration to use it.</value></data>
+  <data name="PackageInstallFailed" xml:space="preserve"><value>Installation failed: {0}</value></data>
+  <data name="PackageOpenRepositoryFailed" xml:space="preserve"><value>Could not open the repository in your browser.</value></data>
+  <data name="PackageInstalledThemeUnavailable" xml:space="preserve"><value>The installed theme is no longer available.</value></data>
+  <data name="PackageIpcFailed" xml:space="preserve"><value>Could not contact the running FoliCon instance. Close FoliCon and try again.</value></data>
+  <data name="PackageInvalidLink" xml:space="preserve"><value>The FoliCon link is invalid or could not be opened.</value></data>
+  <data name="PackageOpenLinkFailed" xml:space="preserve"><value>Could not open the FoliCon link. Check the application log for details.</value></data>
 </root>

@@ -1,16 +1,10 @@
 #nullable enable
-using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Threading;
-using System.Threading.Tasks;
 using FoliCon.Models.Data;
 using FoliCon.Models.Themes;
 using FoliCon.Modules.Overlays;
 using FoliCon.Modules.Themes;
 using FoliCon.ViewModels;
-using Prism.Dialogs;
-using Xunit;
 
 namespace FoliconTest;
 

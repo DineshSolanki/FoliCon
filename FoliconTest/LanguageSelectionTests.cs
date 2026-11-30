@@ -1,12 +1,8 @@
-using System.Globalization;
-using System.Linq;
-using System.Threading;
 using FoliCon.Models.Enums;
 using FoliCon.Models.Localization;
 using FoliCon.Modules.utils;
 using FoliCon.Properties.Langs;
 using FoliCon.ViewModels;
-using Xunit;
 
 namespace FoliconTest;
 

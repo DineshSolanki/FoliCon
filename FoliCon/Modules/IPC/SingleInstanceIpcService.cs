@@ -84,15 +84,15 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
             using var client = new NamedPipeClientStream(".", _pipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
             using var timeoutCts = new CancellationTokenSource(timeoutMs);
 
-            await client.ConnectAsync(timeoutCts.Token);
+            await client.ConnectAsync(timeoutCts.Token).ConfigureAwait(false);
 
             // Write 4-byte big-endian length prefix
             var lengthHeader = new byte[4];
             BinaryPrimitives.WriteInt32BigEndian(lengthHeader, payloadBytes.Length);
 
-            await client.WriteAsync(lengthHeader, timeoutCts.Token);
-            await client.WriteAsync(payloadBytes, timeoutCts.Token);
-            await client.FlushAsync(timeoutCts.Token);
+            await client.WriteAsync(lengthHeader, timeoutCts.Token).ConfigureAwait(false);
+            await client.WriteAsync(payloadBytes, timeoutCts.Token).ConfigureAwait(false);
+            await client.FlushAsync(timeoutCts.Token).ConfigureAwait(false);
 
             Logger.Info("Successfully forwarded {Count} command-line arguments to primary FoliCon instance.", args.Length);
             return true;

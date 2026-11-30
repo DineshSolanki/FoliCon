@@ -1,6 +1,5 @@
 using System.Windows.Interop;
 using FoliCon.Models.Enums;
-using FoliCon.Models.Themes;
 using FoliCon.Modules.UI;
 using FoliCon.ViewModels;
 using HandyControl.Tools.Interop;
