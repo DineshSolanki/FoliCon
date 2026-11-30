@@ -684,7 +684,7 @@
             </StackPanel>
 
             <!-- Quick Action Shortcuts & Theme Switcher (Right Side) -->
-            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,5,8,0">
                 <!-- Language Selector -->
                 <Border Background="{DynamicResource SecondaryRegionBrush}"
                         BorderBrush="{DynamicResource BorderBrush}"

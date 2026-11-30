@@ -449,7 +449,10 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
     private async Task ExecuteApplyThemeAsync(ThemeCardViewModel? card)
     {
-        if (card == null) return;
+        if (card == null)
+        {
+            return;
+        }
 
         var manifest = card.InstalledManifest ?? _themeStorageService.GetThemeById(card.Id);
         if (manifest == null)
@@ -608,7 +611,10 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
     private async Task ExecuteExportThemeAsync(ThemeCardViewModel? card)
     {
-        if (card == null) return;
+        if (card == null)
+        {
+            return;
+        }
 
         var saveDialog = new SaveFileDialog
         {
