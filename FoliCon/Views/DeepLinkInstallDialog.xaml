@@ -3,35 +3,40 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:prism="http://prismlibrary.com/"
              prism:ViewModelLocator.AutoWireViewModel="True"
-             Width="720">
+             Loaded="Dialog_Loaded">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVisibility" />
     </UserControl.Resources>
     <prism:Dialog.WindowStyle>
         <Style TargetType="Window">
             <Setter Property="prism:Dialog.WindowStartupLocation" Value="CenterOwner" />
-            <Setter Property="ResizeMode" Value="NoResize" />
-            <Setter Property="SizeToContent" Value="WidthAndHeight" />
+            <Setter Property="ResizeMode" Value="CanResize" />
+            <Setter Property="Width" Value="720" />
+            <Setter Property="SizeToContent" Value="Height" />
             <Setter Property="ShowInTaskbar" Value="False" />
         </Style>
     </prism:Dialog.WindowStyle>
     <Border Background="{DynamicResource RegionBrush}" Padding="24">
+        <ScrollViewer x:Name="DialogScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <TextBlock Text="{Binding Title}" FontSize="23" FontWeight="SemiBold" Foreground="{DynamicResource PrimaryTextBrush}" />
+            <TextBlock Text="{Binding Title}" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryTextBrush}" />
             <TextBlock x:Name="PackageSubtitle" Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackageReviewSource]}" Margin="0,5,0,20"
-                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                       TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
             <Border Background="{DynamicResource SecondaryRegionBrush}" BorderBrush="{DynamicResource BorderBrush}"
                     BorderThickness="1" CornerRadius="8" Padding="16">
-                <Grid>
+                <Grid x:Name="PackageGrid" SizeChanged="PackageGrid_SizeChanged">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="300" />
-                        <ColumnDefinition Width="20" />
-                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition x:Name="PreviewColumn" Width="*" />
+                        <ColumnDefinition x:Name="DetailsColumn" Width="*" />
                     </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <Border Background="{DynamicResource RegionBrush}" BorderBrush="{DynamicResource BorderBrush}"
                             BorderThickness="1" CornerRadius="6" Height="190" ClipToBounds="True">
                         <Grid>
-                            <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackagePreviewUnavailable]}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                            <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackagePreviewUnavailable]}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                                        Foreground="{DynamicResource SecondaryTextBrush}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -74,15 +79,17 @@
                             </Button>
                         </Grid>
                     </Border>
-                    <StackPanel Grid.Column="2">
+                    <StackPanel x:Name="PackageDetails" Grid.Column="1" Margin="20,0,0,0">
                         <TextBlock Text="{Binding TypeDisplay}" Foreground="{DynamicResource PrimaryBrush}" FontWeight="SemiBold" />
                         <TextBlock Text="{Binding TargetName}" FontSize="21" FontWeight="SemiBold" Margin="0,7,0,10"
                                    Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" />
-                        <Button Content="{Binding Repository}" Command="{Binding OpenRepositoryCommand}"
-                                HorizontalAlignment="Left" ToolTip="{Binding Source={StaticResource FoliConLangs}, Path=[PackageOpenRepository]}" />
+                        <Button Command="{Binding OpenRepositoryCommand}"
+                                HorizontalContentAlignment="Left" ToolTip="{Binding Source={StaticResource FoliConLangs}, Path=[PackageOpenRepository]}">
+                            <TextBlock Text="{Binding Repository}" TextWrapping="Wrap" />
+                        </Button>
                         <Border Height="12" Margin="0,16,30,0" Background="{DynamicResource BorderBrush}" Opacity="0.35"
                                 Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" />
-                        <TextBlock Margin="0,16,0,0" Foreground="{DynamicResource SecondaryTextBrush}">
+                        <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}">
                             <TextBlock.Text>
                                 <MultiBinding Converter="{StaticResource LocalizedFormat}">
                                     <Binding Source="{StaticResource FoliConLangs}" Path="[PackageSizeFormat]" />
@@ -90,7 +97,7 @@
                                 </MultiBinding>
                             </TextBlock.Text>
                         </TextBlock>
-                        <TextBlock Margin="0,8,0,0" Foreground="{DynamicResource SecondaryTextBrush}">
+                        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}">
                             <TextBlock.Text>
                                 <MultiBinding Converter="{StaticResource LocalizedFormat}">
                                     <Binding Source="{StaticResource FoliConLangs}" Path="[PackageTypeFormat]" />
@@ -108,14 +115,21 @@
                        Foreground="{DynamicResource SecondaryTextBrush}" />
             <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="6" Margin="0,10,0,0"
                          Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                <Button Content="{Binding Source={StaticResource FoliConLangs}, Path=[PackageApplyInstalledTheme]}" Command="{Binding ApplyPreviewCommand}" Height="34"
-                        Margin="0,0,10,0" Visibility="{Binding CanApplyPreview, Converter={StaticResource BoolVisibility}}" />
-                <Button Content="{Binding Source={StaticResource FoliConLangs}, Path=Cancel}" Command="{Binding CancelCommand}" IsCancel="True" IsDefault="True"
-                        MinWidth="100" Height="34" Margin="0,0,10,0" />
-                <Button Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" Style="{StaticResource ButtonPrimary}"
-                        MinWidth="130" Height="34" />
-            </StackPanel>
+            <WrapPanel x:Name="DialogActions" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+                <Button Command="{Binding ApplyPreviewCommand}" MinHeight="34" MaxWidth="{Binding ActualWidth, ElementName=DialogActions}"
+                        Margin="0,0,0,8" Visibility="{Binding CanApplyPreview, Converter={StaticResource BoolVisibility}}">
+                    <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackageApplyInstalledTheme]}" TextWrapping="Wrap" />
+                </Button>
+                <Button Command="{Binding CancelCommand}" IsCancel="True" IsDefault="True"
+                        MinWidth="100" MinHeight="34" MaxWidth="{Binding ActualWidth, ElementName=DialogActions}" Margin="0,0,0,8">
+                    <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=Cancel}" TextWrapping="Wrap" />
+                </Button>
+                <Button Command="{Binding InstallCommand}" Style="{StaticResource ButtonPrimary}"
+                        MinWidth="130" MinHeight="34" MaxWidth="{Binding ActualWidth, ElementName=DialogActions}" Margin="5,0,0,8">
+                    <TextBlock Text="{Binding InstallLabel}" TextWrapping="Wrap" />
+                </Button>
+            </WrapPanel>
         </StackPanel>
+        </ScrollViewer>
     </Border>
 </UserControl>
