@@ -111,7 +111,10 @@ public class ThemeStorageService : IThemeStorageService
 
     public ThemeManifest? GetThemeById(string themeId)
     {
-        if (string.IsNullOrWhiteSpace(themeId)) return null;
+        if (string.IsNullOrWhiteSpace(themeId))
+        {
+            return null;
+        }
 
         lock (_lock)
         {

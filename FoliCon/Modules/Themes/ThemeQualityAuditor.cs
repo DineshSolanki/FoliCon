@@ -105,49 +105,20 @@ public static class ThemeQualityAuditor
 
     private static void AuditContrast(ThemeColorPalette colors, ThemeQualityReport report)
     {
-        var bgOk = TryParseRgb(colors.Background, out var bgRgb);
-        var cardOk = TryParseRgb(colors.CardSurface, out var cardRgb);
-        var primaryOk = TryParseRgb(colors.Primary, out var primaryRgb);
-        var primaryTextOk = TryParseRgb(colors.PrimaryText, out var primaryTextRgb);
+        var bgOk = TryParseColorOrReport(colors.Background, "Background", report, out var bgRgb);
+        var cardOk = TryParseColorOrReport(colors.CardSurface, "CardSurface", report, out var cardRgb);
+        var primaryOk = TryParseColorOrReport(colors.Primary, "Primary accent", report, out var primaryRgb);
+        var primaryTextOk = TryParseColorOrReport(colors.PrimaryText, "PrimaryText", report, out var primaryTextRgb);
         var secondaryTextOk = TryParseRgb(colors.SecondaryText ?? colors.PrimaryText, out var secondaryTextRgb);
-
-        if (!bgOk)
-        {
-            report.Errors.Add("Background color is invalid or missing.");
-        }
-        if (!cardOk)
-        {
-            report.Errors.Add("CardSurface color is invalid or missing.");
-        }
-        if (!primaryOk)
-        {
-            report.Errors.Add("Primary accent color is invalid or missing.");
-        }
-        if (!primaryTextOk)
-        {
-            report.Errors.Add("PrimaryText color is invalid or missing.");
-        }
 
         if (bgOk && primaryTextOk)
         {
-            report.PrimaryTextContrastRatio = CalculateContrastRatio(bgRgb, primaryTextRgb);
-            if (report.PrimaryTextContrastRatio < MinNormalTextContrast)
-            {
-                report.Errors.Add(
-                    $"PrimaryText contrast against Background is {report.PrimaryTextContrastRatio:F2}:1 (WCAG AA requires ≥ {MinNormalTextContrast}:1).");
-                report.ContrastPassed = false;
-            }
+            report.PrimaryTextContrastRatio = EvaluateRequiredContrast(bgRgb, primaryTextRgb, "Background", report);
         }
 
         if (cardOk && primaryTextOk)
         {
-            var cardTextRatio = CalculateContrastRatio(cardRgb, primaryTextRgb);
-            if (cardTextRatio < MinNormalTextContrast)
-            {
-                report.Errors.Add(
-                    $"PrimaryText contrast against CardSurface is {cardTextRatio:F2}:1 (WCAG AA requires ≥ {MinNormalTextContrast}:1).");
-                report.ContrastPassed = false;
-            }
+            EvaluateRequiredContrast(cardRgb, primaryTextRgb, "CardSurface", report);
         }
 
         if (cardOk && secondaryTextOk)
@@ -174,6 +145,37 @@ public static class ThemeQualityAuditor
                 report.Warnings.Add("CardSurface and Background colors are almost identical; cards may lack depth separation.");
             }
         }
+    }
+
+    private static bool TryParseColorOrReport(
+        string? hex,
+        string label,
+        ThemeQualityReport report,
+        out (byte R, byte G, byte B) rgb)
+    {
+        if (TryParseRgb(hex, out rgb))
+        {
+            return true;
+        }
+
+        report.Errors.Add($"{label} color is invalid or missing.");
+        return false;
+    }
+
+    private static double EvaluateRequiredContrast(
+        (byte R, byte G, byte B) surface,
+        (byte R, byte G, byte B) text,
+        string surfaceName,
+        ThemeQualityReport report)
+    {
+        var ratio = CalculateContrastRatio(surface, text);
+        if (ratio < MinNormalTextContrast)
+        {
+            report.Errors.Add(
+                $"PrimaryText contrast against {surfaceName} is {ratio:F2}:1 (WCAG AA requires ≥ {MinNormalTextContrast}:1).");
+            report.ContrastPassed = false;
+        }
+        return ratio;
     }
 
     /// <summary>

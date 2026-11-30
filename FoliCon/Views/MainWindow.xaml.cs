@@ -138,27 +138,26 @@ public partial class MainWindow
             return;
         }
 
-        switch (e.Key)
+        if (e.Key == Key.Down)
         {
-            case Key.Down:
-                e.Handled = true;
-                MoveThemeSelection(combo, delta: 1);
-                break;
-            case Key.Up:
-                e.Handled = true;
-                MoveThemeSelection(combo, delta: -1);
-                break;
-            case Key.Enter or Key.Tab:
-                e.Handled = true;
-                CommitThemeSelection(combo);
-                break;
-            case Key.Escape:
-                e.Handled = true;
-                combo.IsDropDownOpen = false;
-                RollbackDropdownPreview();
-                break;
-            default:
-                break;
+            e.Handled = true;
+            MoveThemeSelection(combo, delta: 1);
+        }
+        else if (e.Key == Key.Up)
+        {
+            e.Handled = true;
+            MoveThemeSelection(combo, delta: -1);
+        }
+        else if (e.Key is Key.Enter or Key.Tab)
+        {
+            e.Handled = true;
+            CommitThemeSelection(combo);
+        }
+        else if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            combo.IsDropDownOpen = false;
+            RollbackDropdownPreview();
         }
     }
 

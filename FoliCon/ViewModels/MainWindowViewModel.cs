@@ -1,4 +1,4 @@
-#nullable enable
+#nullable enable annotations
 using Windows.Networking.Connectivity;
 using FoliCon.Models.Configs;
 using FoliCon.Models.Localization;
@@ -1862,7 +1862,6 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                 ThemeManager.Current.UsingSystemTheme = false;
                 ApplyCustomThemeOverride(null);
                 break;
-            case FoliconThemes.System:
             default:
                 ThemeManager.Current.UsingSystemTheme = true;
                 ApplyCustomThemeOverride(null);
@@ -1905,7 +1904,9 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         ActiveThemeChanged?.Invoke(ActiveThemeId);
     }
 
+#pragma warning disable S3264 // Invoked via ActiveThemeChanged?.Invoke(...) in ApplyAppTheme and ApplyCommunityTheme
     public static event Action<string?>? ActiveThemeChanged;
+#pragma warning restore S3264
 
     public void RefreshAvailableThemes()
     {

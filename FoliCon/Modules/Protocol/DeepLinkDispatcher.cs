@@ -51,19 +51,17 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
             return request;
         }
 
-        switch (host)
+        if (host == "theme")
         {
-            case "theme":
-                ParseThemeRoute(request, path, queryParams);
-                break;
-            case "overlay":
-                ParseOverlayRoute(request, path, queryParams);
-                break;
-            case "store":
-                ParseStoreRoute(request, queryParams);
-                break;
-            default:
-                break;
+            ParseThemeRoute(request, path, queryParams);
+        }
+        else if (host == "overlay")
+        {
+            ParseOverlayRoute(request, path, queryParams);
+        }
+        else if (host == "store")
+        {
+            ParseStoreRoute(request, queryParams);
         }
 
         return request;

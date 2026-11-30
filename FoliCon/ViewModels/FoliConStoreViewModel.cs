@@ -525,7 +525,10 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
     private async Task ExecuteUpdateThemeAsync(ThemeCardViewModel? card)
     {
-        if (card == null) return;
+        if (card == null)
+        {
+            return;
+        }
 
         card.IsLoading = true;
         card.OperationMessage = "Updating...";
