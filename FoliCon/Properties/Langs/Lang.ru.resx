@@ -2068,6 +2068,7 @@
   <data name="PackageSizeFormat" xml:space="preserve"><value>Размер загрузки: {0}</value></data>
   <data name="PackageTypeFormat" xml:space="preserve"><value>Тип: {0}</value></data>
   <data name="PackageThirdPartyWarning" xml:space="preserve"><value>Это сторонний репозиторий. Устанавливайте пакет, только если доверяете автору.</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>Установить этот пакет из репозитория GitHub?</value></data>
   <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>Применить установленную тему</value></data>
   <data name="PackagePreviewTitle" xml:space="preserve"><value>Предпросмотр пакета</value></data>
   <data name="PackageUnavailable" xml:space="preserve"><value>Недоступно</value></data>

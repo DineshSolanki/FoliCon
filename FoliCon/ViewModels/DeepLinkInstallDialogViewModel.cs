@@ -100,7 +100,7 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
         RaisePropertyChanged(nameof(StatusMessage));
     }
 
-    private void SetStatus(string key, string? detail = null)
+    private void SetStatus(string? key, string? detail = null)
     {
         _statusKey = key;
         _statusDetail = detail;
@@ -182,7 +182,7 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
             _sizeBytes = size;
             RaisePropertyChanged(nameof(SizeDisplay));
             IsResolved = true;
-            SetStatus("PackageReview");
+            SetStatus(null);
             IsLoading = false;
             await LoadPreviewAsync(baseUrl, preview);
         }

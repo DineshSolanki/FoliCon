@@ -2071,6 +2071,7 @@ and refresh Icon Cache?</value>
   <data name="PackageSizeFormat" xml:space="preserve"><value>Download size: {0}</value></data>
   <data name="PackageTypeFormat" xml:space="preserve"><value>Type: {0}</value></data>
   <data name="PackageThirdPartyWarning" xml:space="preserve"><value>This is a third-party repository. Install only if you trust its publisher.</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>Install this package from the GitHub repository?</value></data>
   <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>Apply installed theme</value></data>
   <data name="PackagePreviewTitle" xml:space="preserve"><value>Package preview</value></data>
   <data name="PackageUnavailable" xml:space="preserve"><value>Unavailable</value></data>

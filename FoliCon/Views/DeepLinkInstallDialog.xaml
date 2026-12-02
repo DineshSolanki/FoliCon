@@ -3,133 +3,346 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:prism="http://prismlibrary.com/"
              prism:ViewModelLocator.AutoWireViewModel="True"
+             UseLayoutRounding="True"
              Loaded="Dialog_Loaded">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVisibility" />
+        <Style x:Key="DialogButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource SecondaryRegionBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Surface" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                              RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.78" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Surface" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DialogIcon" TargetType="Path">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Stroke" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="StrokeThickness" Value="1.7" />
+            <Setter Property="StrokeStartLineCap" Value="Round" />
+            <Setter Property="StrokeEndLineCap" Value="Round" />
+            <Setter Property="StrokeLineJoin" Value="Round" />
+        </Style>
+        <Geometry x:Key="DownloadIcon">M12,2 V15 M6,9 L12,15 18,9 M3,17 V21 H21 V17</Geometry>
     </UserControl.Resources>
+
     <prism:Dialog.WindowStyle>
         <Style TargetType="Window">
             <Setter Property="prism:Dialog.WindowStartupLocation" Value="CenterOwner" />
-            <Setter Property="ResizeMode" Value="CanResize" />
-            <Setter Property="Width" Value="720" />
+            <Setter Property="WindowStyle" Value="None" />
+            <Setter Property="AllowsTransparency" Value="True" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="ResizeMode" Value="NoResize" />
+            <Setter Property="Width" Value="800" />
             <Setter Property="SizeToContent" Value="Height" />
             <Setter Property="ShowInTaskbar" Value="False" />
         </Style>
     </prism:Dialog.WindowStyle>
-    <Border Background="{DynamicResource RegionBrush}" Padding="24">
-        <ScrollViewer x:Name="DialogScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <StackPanel>
-            <TextBlock Text="{Binding Title}" FontSize="23" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource PrimaryTextBrush}" />
-            <TextBlock x:Name="PackageSubtitle" Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackageReviewSource]}" Margin="0,5,0,20"
-                       TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
-            <Border Background="{DynamicResource SecondaryRegionBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1" CornerRadius="8" Padding="16">
-                <Grid x:Name="PackageGrid" SizeChanged="PackageGrid_SizeChanged">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition x:Name="PreviewColumn" Width="*" />
-                        <ColumnDefinition x:Name="DetailsColumn" Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Border Background="{DynamicResource RegionBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                            BorderThickness="1" CornerRadius="6" Height="190" ClipToBounds="True">
-                        <Grid>
-                            <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackagePreviewUnavailable]}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource SecondaryTextBrush}">
+
+    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1.5" CornerRadius="18"
+            Background="{DynamicResource HeaderGradientBrush}">
+        <Grid>
+            <Grid.Background>
+                <DrawingBrush Stretch="Fill" Viewbox="0,0,800,500" ViewboxUnits="Absolute">
+                    <DrawingBrush.Drawing>
+                        <DrawingGroup>
+                            <DrawingGroup Opacity="0.12">
+                                <GeometryDrawing Brush="{DynamicResource PrimaryActionGradientBrush}"
+                                                 Geometry="M400,0 H780 Q800,0 800,20 V83 C694,34 603,52 544,83 Z" />
+                                <GeometryDrawing Brush="{DynamicResource PrimaryActionGradientBrush}"
+                                                 Geometry="M0,449 C85,464 140,490 238,500 H20 Q0,500 0,480 Z" />
+                            </DrawingGroup>
+                            <DrawingGroup Opacity="0.36">
+                                <GeometryDrawing Geometry="M544,83 C630,43 710,43 800,83">
+                                    <GeometryDrawing.Pen>
+                                        <Pen Brush="{DynamicResource PrimaryBrush}" Thickness="1" />
+                                    </GeometryDrawing.Pen>
+                                </GeometryDrawing>
+                                <GeometryDrawing Geometry="M0,449 C85,464 140,490 238,500">
+                                    <GeometryDrawing.Pen>
+                                        <Pen Brush="{DynamicResource PrimaryBrush}" Thickness="1" />
+                                    </GeometryDrawing.Pen>
+                                </GeometryDrawing>
+                            </DrawingGroup>
+                        </DrawingGroup>
+                    </DrawingBrush.Drawing>
+                </DrawingBrush>
+            </Grid.Background>
+            <ScrollViewer x:Name="DialogScroll" Margin="20,12,20,24"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Grid Margin="9,0,0,18" Background="Transparent" MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="44" Height="44" CornerRadius="10" VerticalAlignment="Top"
+                                Background="{DynamicResource PrimaryActionGradientBrush}">
+                            <Path Width="24" Height="24" Stretch="Uniform" Fill="White"
+                                  Data="M12,1 L23,7 12,13 1,7 Z M1,11 L12,17 23,11 V14 L12,20 1,14 Z M1,17 L12,23 23,17 V20 L12,26 1,20 Z" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="18,0,12,0">
+                            <TextBlock Text="{Binding Title}" FontSize="25" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" Foreground="{DynamicResource PrimaryTextBrush}" />
+                            <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackageReviewSource]}"
+                                       Margin="0,4,0,0" FontSize="15" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Width="40" Height="38" MinHeight="0" Padding="0" VerticalAlignment="Top"
+                                Style="{StaticResource DialogButton}" Command="{Binding CancelCommand}"
+                                ToolTip="{Binding Source={StaticResource FoliConLangs}, Path=Cancel}"
+                                AutomationProperties.Name="{Binding Source={StaticResource FoliConLangs}, Path=Cancel}">
+                            <Path Style="{StaticResource DialogIcon}" Stroke="{DynamicResource PrimaryTextBrush}" Data="M3,3 L17,17 M17,3 L3,17" />
+                        </Button>
+                    </Grid>
+
+                    <Border Background="{DynamicResource SecondaryRegionBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1.5" CornerRadius="18" Padding="19,22">
+                        <Grid x:Name="PackageGrid" SizeChanged="PackageGrid_SizeChanged">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition x:Name="PreviewColumn" Width="1.18*" />
+                                <ColumnDefinition x:Name="DetailsColumn" Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Border Background="{DynamicResource RegionBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1.5" CornerRadius="16" Height="244">
+                                <Grid>
+                                    <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackagePreviewUnavailable]}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource SecondaryTextBrush}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding PreviewImage}" Value="{x:Null}" />
+                                                            <Condition Binding="{Binding IsPreviewLoading}" Value="False" />
+                                                            <Condition Binding="{Binding IsLoading}" Value="False" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Border Background="{DynamicResource BorderBrush}" Opacity="0.35" Margin="14">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLoading}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsPreviewLoading}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
+                                    <Button Click="Preview_Click" Padding="0" BorderBrush="Transparent" Background="Transparent"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                            ToolTip="{Binding Source={StaticResource FoliConLangs}, Path=[PackageEnlargePreview]}"
+                                            AutomationProperties.Name="{Binding Source={StaticResource FoliConLangs}, Path=[PackageEnlargePreview]}">
+                                        <Button.Style>
+                                            <Style TargetType="Button" BasedOn="{StaticResource DialogButton}">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding PreviewImage}" Value="{x:Null}">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Button.Style>
+                                        <Grid>
+                                            <Rectangle RadiusX="14" RadiusY="14">
+                                                <Rectangle.Fill>
+                                                    <ImageBrush ImageSource="{Binding PreviewImage}" Stretch="Uniform" />
+                                                </Rectangle.Fill>
+                                            </Rectangle>
+                                            <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10"
+                                                    CornerRadius="14" Background="{DynamicResource ThirdlyRegionBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                                    BorderThickness="1" Padding="9,4">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Path Style="{StaticResource DialogIcon}" Width="15" Height="15" Stroke="{DynamicResource PrimaryTextBrush}"
+                                                          Data="M1,10 Q10,0 19,10 Q10,20 1,10 Z M13,10 A3,3 0 1 1 7,10 A3,3 0 1 1 13,10" />
+                                                    <TextBlock Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center"
+                                                               Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackagePreviewTitle]}" />
+                                                </StackPanel>
+                                            </Border>
+                                        </Grid>
+                                    </Button>
+                                </Grid>
+                            </Border>
+
+                            <Border x:Name="PackageDetails" Grid.Column="1" Margin="25,0,0,0" Padding="25,0,0,0"
+                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+                                <StackPanel>
+                                    <Border Background="{DynamicResource ThirdlyRegionBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1.5"
+                                            CornerRadius="16" Padding="12,5" HorizontalAlignment="Left">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Style="{StaticResource DialogIcon}" Width="15" Height="15" Stroke="{DynamicResource PrimaryTextBrush}"
+                                                  Data="M8,12 L17,3 Q19,1 21,3 Q23,5 21,7 L12,16 Z M7,14 Q3,13 3,18 L1,22 Q9,23 10,17" />
+                                            <TextBlock Text="{Binding TypeDisplay}" Margin="8,0,0,0"
+                                                       FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource PrimaryTextBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Text="{Binding TargetName}" FontSize="29" FontWeight="SemiBold" Margin="0,8,0,4"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" />
+                                    <Button Style="{StaticResource DialogButton}" Background="Transparent" BorderBrush="Transparent"
+                                            Padding="0,3" MinHeight="0" HorizontalAlignment="Left" HorizontalContentAlignment="Left"
+                                            Command="{Binding OpenRepositoryCommand}" Foreground="{DynamicResource SecondaryTextBrush}"
+                                            ToolTip="{Binding Source={StaticResource FoliConLangs}, Path=[PackageOpenRepository]}">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Path Width="19" Height="19" Stretch="Uniform" VerticalAlignment="Center"
+                                                  Data="{StaticResource GithubGeometry}" Fill="{DynamicResource SecondaryTextBrush}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Repository}" Margin="9,0,6,0"
+                                                       TextWrapping="Wrap" FontWeight="Normal" />
+                                            <Path Grid.Column="2" Style="{StaticResource DialogIcon}" Width="13" Height="13"
+                                                  Data="M10,4 H4 V20 H20 V14 M13,3 H21 V11 M21,3 L10,14" />
+                                        </Grid>
+                                    </Button>
+                                    <Border Height="6" Margin="0,10,24,0" Background="{DynamicResource BorderBrush}"
+                                            Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" />
+                                    <DockPanel Margin="0,16,0,0">
+                                        <Border Width="30" Height="30" CornerRadius="12" Background="{DynamicResource ThirdlyRegionBrush}" Margin="0,0,12,0">
+                                            <Path Style="{StaticResource DialogIcon}" Data="{StaticResource DownloadIcon}" />
+                                        </Border>
+                                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   VerticalAlignment="Center" FontSize="15">
+                                            <TextBlock.Text>
+                                                <MultiBinding Converter="{StaticResource LocalizedFormat}">
+                                                    <Binding Source="{StaticResource FoliConLangs}" Path="[PackageSizeFormat]" />
+                                                    <Binding Path="SizeDisplay" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
+                                    </DockPanel>
+                                    <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="42,8,0,8" />
+                                    <DockPanel>
+                                        <Border Width="30" Height="30" CornerRadius="12" Background="{DynamicResource ThirdlyRegionBrush}" Margin="0,0,12,0">
+                                            <Path Style="{StaticResource DialogIcon}"
+                                                  Data="M21,11 A10,10 0 1 1 1,11 A10,10 0 1 1 21,11 M11,10 V16 M11,6 V6.2" />
+                                        </Border>
+                                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   VerticalAlignment="Center" FontSize="15">
+                                            <TextBlock.Text>
+                                                <MultiBinding Converter="{StaticResource LocalizedFormat}">
+                                                    <Binding Source="{StaticResource FoliConLangs}" Path="[PackageTypeFormat]" />
+                                                    <Binding Path="TypeDisplay" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Margin" Value="0,12,0,0" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusMessage}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="6" Margin="0,10,0,0"
+                                 Background="{DynamicResource ThirdlyRegionBrush}" Foreground="{DynamicResource PrimaryBrush}"
+                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}" />
+                    <Grid Margin="9,19,7,0" SizeChanged="Footer_SizeChanged">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <DockPanel x:Name="PackagePrompt" VerticalAlignment="Center" Margin="0,0,14,0">
+                            <Grid Width="28" Height="30" VerticalAlignment="Center" Margin="0,0,10,0">
+                                <Path Width="24" Height="27" Stretch="Fill" Fill="{DynamicResource PrimaryActionGradientBrush}"
+                                      Data="M12,1 L23,5 V12 C23,19 17,23 12,25 C7,23 1,19 1,12 V5 Z" />
+                                <Path Style="{StaticResource DialogIcon}" Stroke="White" Width="10" Height="8"
+                                      Data="M2,6 L6,10 13,2" />
+                            </Grid>
+                            <TextBlock FontSize="15" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Setter Property="Text" Value="{Binding Source={StaticResource FoliConLangs}, Path=[PackageConfirmInstall]}" />
                                         <Style.Triggers>
-                                            <MultiDataTrigger>
-                                                <MultiDataTrigger.Conditions>
-                                                    <Condition Binding="{Binding PreviewImage}" Value="{x:Null}" />
-                                                    <Condition Binding="{Binding IsPreviewLoading}" Value="False" />
-                                                    <Condition Binding="{Binding IsLoading}" Value="False" />
-                                                </MultiDataTrigger.Conditions>
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </MultiDataTrigger>
+                                            <DataTrigger Binding="{Binding IsThirdParty}" Value="True">
+                                                <Setter Property="Text" Value="{Binding Source={StaticResource FoliConLangs}, Path=[PackageThirdPartyWarning]}" />
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                            <Border Background="{DynamicResource BorderBrush}" Opacity="0.35" Margin="14">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsLoading}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
-                                            <DataTrigger Binding="{Binding IsPreviewLoading}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                            </Border>
-                            <Button Click="Preview_Click" ToolTip="{Binding Source={StaticResource FoliConLangs}, Path=[PackageEnlargePreview]}" Padding="0" BorderThickness="0"
-                                    Background="Transparent" Cursor="Hand">
-                                <Button.Style>
-                                    <Style TargetType="Button">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding PreviewImage}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                                <Image Source="{Binding PreviewImage}" Stretch="Uniform" />
+                        </DockPanel>
+                        <WrapPanel Grid.Column="1" x:Name="DialogActions" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                   MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
+                            <Button Style="{StaticResource DialogButton}" Command="{Binding ApplyPreviewCommand}" Margin="0,0,8,0"
+                                    Visibility="{Binding CanApplyPreview, Converter={StaticResource BoolVisibility}}">
+                                <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackageApplyInstalledTheme]}" TextWrapping="Wrap" />
                             </Button>
-                        </Grid>
-                    </Border>
-                    <StackPanel x:Name="PackageDetails" Grid.Column="1" Margin="20,0,0,0">
-                        <TextBlock Text="{Binding TypeDisplay}" Foreground="{DynamicResource PrimaryBrush}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding TargetName}" FontSize="21" FontWeight="SemiBold" Margin="0,7,0,10"
-                                   Foreground="{DynamicResource PrimaryTextBrush}" TextWrapping="Wrap" />
-                        <Button Command="{Binding OpenRepositoryCommand}"
-                                HorizontalContentAlignment="Left" ToolTip="{Binding Source={StaticResource FoliConLangs}, Path=[PackageOpenRepository]}">
-                            <TextBlock Text="{Binding Repository}" TextWrapping="Wrap" />
-                        </Button>
-                        <Border Height="12" Margin="0,16,30,0" Background="{DynamicResource BorderBrush}" Opacity="0.35"
-                                Visibility="{Binding IsLoading, Converter={StaticResource BoolVisibility}}" />
-                        <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}">
-                            <TextBlock.Text>
-                                <MultiBinding Converter="{StaticResource LocalizedFormat}">
-                                    <Binding Source="{StaticResource FoliConLangs}" Path="[PackageSizeFormat]" />
-                                    <Binding Path="SizeDisplay" />
-                                </MultiBinding>
-                            </TextBlock.Text>
-                        </TextBlock>
-                        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}">
-                            <TextBlock.Text>
-                                <MultiBinding Converter="{StaticResource LocalizedFormat}">
-                                    <Binding Source="{StaticResource FoliConLangs}" Path="[PackageTypeFormat]" />
-                                    <Binding Path="TypeDisplay" />
-                                </MultiBinding>
-                            </TextBlock.Text>
-                        </TextBlock>
-                    </StackPanel>
-                </Grid>
-            </Border>
-            <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackageThirdPartyWarning]}"
-                       Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,14,0,0"
-                       Visibility="{Binding IsThirdParty, Converter={StaticResource BoolVisibility}}" />
-            <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" Margin="0,14,0,0"
-                       Foreground="{DynamicResource SecondaryTextBrush}" />
-            <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="100" Height="6" Margin="0,10,0,0"
-                         Visibility="{Binding IsBusy, Converter={StaticResource BoolVisibility}}" />
-            <WrapPanel x:Name="DialogActions" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                <Button Command="{Binding ApplyPreviewCommand}" MinHeight="34" MaxWidth="{Binding ActualWidth, ElementName=DialogActions}"
-                        Margin="0,0,0,8" Visibility="{Binding CanApplyPreview, Converter={StaticResource BoolVisibility}}">
-                    <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackageApplyInstalledTheme]}" TextWrapping="Wrap" />
-                </Button>
-                <Button Command="{Binding CancelCommand}" IsCancel="True" IsDefault="True"
-                        MinWidth="100" MinHeight="34" MaxWidth="{Binding ActualWidth, ElementName=DialogActions}" Margin="0,0,0,8">
-                    <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=Cancel}" TextWrapping="Wrap" />
-                </Button>
-                <Button Command="{Binding InstallCommand}" Style="{StaticResource ButtonPrimary}"
-                        MinWidth="130" MinHeight="34" MaxWidth="{Binding ActualWidth, ElementName=DialogActions}" Margin="5,0,0,8">
-                    <TextBlock Text="{Binding InstallLabel}" TextWrapping="Wrap" />
-                </Button>
-            </WrapPanel>
-        </StackPanel>
-        </ScrollViewer>
+                            <Button Style="{StaticResource DialogButton}" Command="{Binding CancelCommand}" IsCancel="True" IsDefault="True"
+                                    MinWidth="114" Margin="0,0,8,0">
+                                <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=Cancel}" TextWrapping="Wrap" />
+                            </Button>
+                            <Button Style="{StaticResource DialogButton}" Command="{Binding InstallCommand}"
+                                    Background="{DynamicResource PrimaryActionGradientBrush}" BorderBrush="{DynamicResource PrimaryBrush}"
+                                    Foreground="White" MinWidth="144">
+                                <DockPanel>
+                                    <Path Style="{StaticResource DialogIcon}" Stroke="White" Margin="0,0,9,0"
+                                          Data="{StaticResource DownloadIcon}" />
+                                    <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[OverlayStoreInstall]}" TextWrapping="Wrap" />
+                                </DockPanel>
+                            </Button>
+                        </WrapPanel>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Border>
 </UserControl>

@@ -2067,6 +2067,7 @@ e renovar o cache dos Ícones?</value>
   <data name="PackageSizeFormat" xml:space="preserve"><value>Tamanho do download: {0}</value></data>
   <data name="PackageTypeFormat" xml:space="preserve"><value>Tipo: {0}</value></data>
   <data name="PackageThirdPartyWarning" xml:space="preserve"><value>Este é um repositório de terceiros. Instale apenas se confiar no autor.</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>Instalar este pacote a partir do repositório do GitHub?</value></data>
   <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>Aplicar tema instalado</value></data>
   <data name="PackagePreviewTitle" xml:space="preserve"><value>Prévia do pacote</value></data>
   <data name="PackageUnavailable" xml:space="preserve"><value>Indisponível</value></data>

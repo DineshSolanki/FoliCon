@@ -172,6 +172,7 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
 
                 var themeParams = new DialogParameters
                 {
+                    { KnownDialogParameters.WindowName, nameof(DeepLinkInstallWindow) },
                     { "TargetType", "Theme" },
                     { "TargetId", request.TargetId },
                     { "Repository", request.Repository ?? "DineshSolanki/FoliCon-Overlays" },
@@ -190,6 +191,7 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
 
                 var overlayParams = new DialogParameters
                 {
+                    { KnownDialogParameters.WindowName, nameof(DeepLinkInstallWindow) },
                     { "TargetType", "Overlay" },
                     { "TargetId", request.TargetId },
                     { "Repository", request.Repository ?? "DineshSolanki/FoliCon-Overlays" },

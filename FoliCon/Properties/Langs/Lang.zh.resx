@@ -2067,6 +2067,7 @@ and refresh Icon Cache?</value>
   <data name="PackageSizeFormat" xml:space="preserve"><value>下载大小：{0}</value></data>
   <data name="PackageTypeFormat" xml:space="preserve"><value>类型：{0}</value></data>
   <data name="PackageThirdPartyWarning" xml:space="preserve"><value>这是第三方仓库。请仅在信任发布者时安装。</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>是否从 GitHub 仓库安装此软件包？</value></data>
   <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>应用已安装的主题</value></data>
   <data name="PackagePreviewTitle" xml:space="preserve"><value>软件包预览</value></data>
   <data name="PackageUnavailable" xml:space="preserve"><value>不可用</value></data>

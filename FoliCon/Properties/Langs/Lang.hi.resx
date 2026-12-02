@@ -2068,6 +2068,7 @@
   <data name="PackageSizeFormat" xml:space="preserve"><value>डाउनलोड आकार: {0}</value></data>
   <data name="PackageTypeFormat" xml:space="preserve"><value>प्रकार: {0}</value></data>
   <data name="PackageThirdPartyWarning" xml:space="preserve"><value>यह तृतीय-पक्ष रिपॉजिटरी है। प्रकाशक पर भरोसा होने पर ही इंस्टॉल करें।</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>क्या आप इस पैकेज को GitHub रिपॉज़िटरी से इंस्टॉल करना चाहते हैं?</value></data>
   <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>इंस्टॉल की गई थीम लागू करें</value></data>
   <data name="PackagePreviewTitle" xml:space="preserve"><value>पैकेज पूर्वावलोकन</value></data>
   <data name="PackageUnavailable" xml:space="preserve"><value>उपलब्ध नहीं</value></data>

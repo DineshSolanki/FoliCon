@@ -81,7 +81,8 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
                 return false;
             }
 
-            using var client = new NamedPipeClientStream(".", _pipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+            using var client = new NamedPipeClientStream(".", _pipeName, PipeDirection.Out,
+                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
             using var timeoutCts = new CancellationTokenSource(timeoutMs);
 
             await client.ConnectAsync(timeoutCts.Token).ConfigureAwait(false);
@@ -99,7 +100,7 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
         }
         catch (Exception ex)
         {
-            Logger.Warn(ex, "Failed to forward arguments to running instance via pipe {PipeName}", _pipeName);
+            Logger.Error(ex, "Failed to forward arguments to running instance via pipe {PipeName}", _pipeName);
             return false;
         }
     }
@@ -107,64 +108,66 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
     public void StartServer(Action<string> onMessageReceived)
     {
         ArgumentNullException.ThrowIfNull(onMessageReceived);
-        _ = Task.Run(() => RunServerLoopAsync(onMessageReceived), _cts.Token);
+        var stoppingToken = _cts.Token;
+        _ = Task.Run(() => RunServerLoopAsync(onMessageReceived, stoppingToken), stoppingToken);
     }
 
-    private async Task RunServerLoopAsync(Action<string> onMessageReceived)
+    private async Task RunServerLoopAsync(Action<string> onMessageReceived, CancellationToken stoppingToken)
     {
         Logger.Info("Starting Named Pipe IPC server on {PipeName}", _pipeName);
 
-        while (!_cts.Token.IsCancellationRequested)
+        while (!stoppingToken.IsCancellationRequested)
         {
-            var shouldStop = await AcceptAndProcessClientAsync(onMessageReceived);
-            if (shouldStop)
-            {
-                break;
-            }
+            await AcceptAndProcessClientAsync(onMessageReceived, stoppingToken);
         }
 
         Logger.Info("Named Pipe IPC server stopped on {PipeName}", _pipeName);
     }
 
-    private async Task<bool> AcceptAndProcessClientAsync(Action<string> onMessageReceived)
+    private async Task AcceptAndProcessClientAsync(Action<string> onMessageReceived, CancellationToken stoppingToken)
     {
-        NamedPipeServerStream? server = null;
         try
         {
             // Enforce CurrentUserOnly to prevent any other user account from connecting
-            server = new NamedPipeServerStream(
+            using var server = new NamedPipeServerStream(
                 _pipeName,
                 PipeDirection.In,
                 1,
                 PipeTransmissionMode.Byte,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
-            await server.WaitForConnectionAsync(_cts.Token);
-            await ReadAndDispatchMessageAsync(server, onMessageReceived);
-            return false;
+            await server.WaitForConnectionAsync(stoppingToken);
+            using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            readTimeout.CancelAfter(DefaultTimeoutMs);
+            await ReadAndDispatchMessageAsync(server, onMessageReceived, readTimeout.Token);
         }
         catch (OperationCanceledException)
         {
-            return true;
+            if (!stoppingToken.IsCancellationRequested)
+                Logger.Warn("Timed out reading an IPC message on {PipeName}", _pipeName);
         }
         catch (Exception ex)
         {
-            if (!_cts.Token.IsCancellationRequested)
+            if (!stoppingToken.IsCancellationRequested)
             {
                 Logger.Warn(ex, "Exception in Named Pipe IPC server loop");
+                try
+                {
+                    await Task.Delay(100, stoppingToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Shutdown interrupted the retry delay.
+                }
             }
-            return false;
-        }
-        finally
-        {
-            DisposeServerQuietly(server);
         }
     }
 
-    private async Task ReadAndDispatchMessageAsync(NamedPipeServerStream server, Action<string> onMessageReceived)
+    private async Task ReadAndDispatchMessageAsync(NamedPipeServerStream server, Action<string> onMessageReceived,
+        CancellationToken cancellationToken)
     {
         var header = new byte[4];
-        var bytesRead = await ReadExactAsync(server, header, 4, _cts.Token);
+        var bytesRead = await ReadExactAsync(server, header, header.Length, cancellationToken);
         if (bytesRead != 4)
         {
             Logger.Warn("Incomplete IPC message header received.");
@@ -179,32 +182,11 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
         }
 
         var payloadBuffer = new byte[payloadLength];
-        var payloadBytesRead = await ReadExactAsync(server, payloadBuffer, payloadLength, _cts.Token);
+        var payloadBytesRead = await ReadExactAsync(server, payloadBuffer, payloadLength, cancellationToken);
         if (payloadBytesRead == payloadLength)
         {
             var json = Encoding.UTF8.GetString(payloadBuffer);
             onMessageReceived(json);
-        }
-    }
-
-    private static void DisposeServerQuietly(NamedPipeServerStream? server)
-    {
-        if (server == null)
-        {
-            return;
-        }
-
-        try
-        {
-            if (server.IsConnected)
-            {
-                server.Disconnect();
-            }
-            server.Dispose();
-        }
-        catch
-        {
-            // Ignore cleanup errors
         }
     }
 

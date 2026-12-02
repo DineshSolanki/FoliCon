@@ -2067,6 +2067,7 @@
   <data name="PackageSizeFormat" xml:space="preserve"><value>حجم التنزيل: {0}</value></data>
   <data name="PackageTypeFormat" xml:space="preserve"><value>النوع: {0}</value></data>
   <data name="PackageThirdPartyWarning" xml:space="preserve"><value>هذا مستودع تابع لجهة خارجية. ثبّت الحزمة فقط إذا كنت تثق بالناشر.</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>هل تريد تثبيت هذه الحزمة من مستودع GitHub؟</value></data>
   <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>تطبيق السمة المثبتة</value></data>
   <data name="PackagePreviewTitle" xml:space="preserve"><value>معاينة الحزمة</value></data>
   <data name="PackageUnavailable" xml:space="preserve"><value>غير متاح</value></data>

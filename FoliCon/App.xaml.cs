@@ -4,6 +4,7 @@ using FoliCon.Modules.Protocol;
 using FoliCon.Modules.Themes;
 using Prism.Ioc;
 using Sentry;
+using JsonException = System.Text.Json.JsonException;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 using Window = System.Windows.Window;
 
@@ -16,6 +17,7 @@ namespace FoliCon;
 public partial class App
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+    private readonly TaskCompletionSource _deepLinkDispatcherReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private SingleInstanceIpcService? _ipcService;
 
     protected override Window CreateShell()
@@ -71,35 +73,17 @@ public partial class App
             return;
         }
 
+        // Listen while Prism initializes the shell. Dispatch on the UI thread once startup finishes.
+        _ipcService.StartServer(ReceiveForwardedArguments);
         base.OnStartup(e);
+        _deepLinkDispatcherReady.TrySetResult();
     }
 
     protected override void OnInitialized()
     {
         base.OnInitialized();
 
-        // 1. Start Named Pipe IPC server in running instance
-        _ipcService?.StartServer(jsonArgs =>
-        {
-            try
-            {
-                var args = JsonSerializer.Deserialize<string[]>(jsonArgs);
-                if (args == null)
-                {
-                    return;
-                }
-                foreach (var arg in args.Where(a => a.StartsWith("folicon://", StringComparison.OrdinalIgnoreCase)))
-                {
-                    QueueDeepLink(arg);
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.Warn(ex, "Failed to process IPC message in primary instance");
-            }
-        });
-
-        // 2. Ensure folicon:// protocol scheme is registered in HKCU
+        // Ensure folicon:// protocol scheme is registered in HKCU.
         try
         {
             var protocolService = Container.Resolve<IProtocolRegistrationService>();
@@ -113,7 +97,7 @@ public partial class App
             Logger.Warn(ex, "Failed to verify or register folicon:// protocol handler");
         }
 
-        // 3. Process initial deeplink if passed when launching first instance
+        // Process the initial deep link if one launched this instance.
         try
         {
             var cmdArgs = ProcessUtils.GetCmdArgs();
@@ -128,12 +112,33 @@ public partial class App
         }
     }
 
+    private void ReceiveForwardedArguments(string jsonArgs)
+    {
+        try
+        {
+            var args = JsonSerializer.Deserialize<string[]>(jsonArgs);
+            if (args == null)
+                return;
+
+            foreach (var arg in args)
+            {
+                if (arg?.StartsWith("folicon://", StringComparison.OrdinalIgnoreCase) == true)
+                    QueueDeepLink(arg);
+            }
+        }
+        catch (JsonException ex)
+        {
+            Logger.Warn(ex, "Failed to parse forwarded command-line arguments");
+        }
+    }
+
     private void QueueDeepLink(string uri)
     {
         _ = Dispatcher.BeginInvoke(async () =>
         {
             try
             {
+                await _deepLinkDispatcherReady.Task;
                 var dispatcher = Container.Resolve<IDeepLinkDispatcher>();
                 var request = dispatcher.Parse(uri);
                 if (!await dispatcher.DispatchAsync(request, Container.Resolve<IDialogService>()))
@@ -171,6 +176,7 @@ public partial class App
         containerRegistry.RegisterDialog<Previewer, PreviewerViewModel>("Previewer");
         containerRegistry.RegisterDialog<OnboardingWizard, OnboardingWizardViewModel>("OnboardingWizard");
         containerRegistry.RegisterDialogWindow<HandyWindow>();
+        containerRegistry.RegisterDialogWindow<DeepLinkInstallWindow>(nameof(DeepLinkInstallWindow));
 
         // Custom Community Theme system
         containerRegistry.RegisterSingleton<IThemeParser, HybridThemeParser>();

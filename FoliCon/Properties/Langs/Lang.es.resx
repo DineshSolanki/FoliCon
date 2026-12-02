@@ -2068,6 +2068,7 @@ y actualizar la caché de iconos?</value>
   <data name="PackageSizeFormat" xml:space="preserve"><value>Tamaño de descarga: {0}</value></data>
   <data name="PackageTypeFormat" xml:space="preserve"><value>Tipo: {0}</value></data>
   <data name="PackageThirdPartyWarning" xml:space="preserve"><value>Este repositorio es de terceros. Instala solo si confías en su autor.</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>¿Instalar este paquete desde el repositorio de GitHub?</value></data>
   <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>Aplicar tema instalado</value></data>
   <data name="PackagePreviewTitle" xml:space="preserve"><value>Vista previa del paquete</value></data>
   <data name="PackageUnavailable" xml:space="preserve"><value>No disponible</value></data>

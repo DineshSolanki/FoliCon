@@ -2067,6 +2067,7 @@ and refresh Icon Cache?</value>
   <data name="PackageSizeFormat" xml:space="preserve"><value>ダウンロードサイズ: {0}</value></data>
   <data name="PackageTypeFormat" xml:space="preserve"><value>種類: {0}</value></data>
   <data name="PackageThirdPartyWarning" xml:space="preserve"><value>サードパーティのリポジトリです。発行元を信頼できる場合のみインストールしてください。</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>GitHub リポジトリからこのパッケージをインストールしますか？</value></data>
   <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>インストール済みテーマを適用</value></data>
   <data name="PackagePreviewTitle" xml:space="preserve"><value>パッケージのプレビュー</value></data>
   <data name="PackageUnavailable" xml:space="preserve"><value>利用不可</value></data>
