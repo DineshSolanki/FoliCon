@@ -1,5 +1,11 @@
+#nullable enable
+using FoliCon.Modules.IPC;
+using FoliCon.Modules.Protocol;
+using FoliCon.Modules.Themes;
 using Prism.Ioc;
 using Sentry;
+using JsonException = System.Text.Json.JsonException;
+using JsonSerializer = System.Text.Json.JsonSerializer;
 using Window = System.Windows.Window;
 
 namespace FoliCon;
@@ -11,6 +17,9 @@ namespace FoliCon;
 public partial class App
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+    private readonly TaskCompletionSource _deepLinkDispatcherReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private SingleInstanceIpcService? _ipcService;
+
     protected override Window CreateShell()
     {
         // Ensure GlobalVariables uses the DI-registered singleton (not a separate instance)
@@ -39,12 +48,118 @@ public partial class App
 
     public App()
     {
-
         LogManager.Configuration = LogUtils.GetNLogConfig();
         DispatcherUnhandledException += App_DispatcherUnhandledException;
         GlobalDataHelper.Load<AppConfig>();
         Logger.Info("FoliCon Initialized");
         AppDomain.CurrentDomain.SetData("REGEX_DEFAULT_MATCH_TIMEOUT", TimeSpan.FromMilliseconds(1000));
+    }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        _ipcService = new SingleInstanceIpcService();
+        if (!_ipcService.CheckIsFirstInstance())
+        {
+            Logger.Info("Secondary FoliCon instance detected. Forwarding arguments to running instance...");
+            var args = Environment.GetCommandLineArgs().Skip(1).ToArray();
+            if (!_ipcService.SendArgsToFirstInstanceAsync(args).GetAwaiter().GetResult())
+            {
+                System.Windows.MessageBox.Show(
+                    LangProvider.GetLang("PackageIpcFailed"),
+                    "FoliCon", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            _ipcService.Dispose();
+            Environment.Exit(0);
+            return;
+        }
+
+        // Listen while Prism initializes the shell. Dispatch on the UI thread once startup finishes.
+        _ipcService.StartServer(ReceiveForwardedArguments);
+        base.OnStartup(e);
+        _deepLinkDispatcherReady.TrySetResult();
+    }
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+
+        // Ensure folicon:// protocol scheme is registered in HKCU.
+        try
+        {
+            var protocolService = Container.Resolve<IProtocolRegistrationService>();
+            if (!protocolService.IsRegistered())
+            {
+                protocolService.RegisterProtocol();
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Failed to verify or register folicon:// protocol handler");
+        }
+
+        // Process the initial deep link if one launched this instance.
+        try
+        {
+            var cmdArgs = ProcessUtils.GetCmdArgs();
+            if (cmdArgs.TryGetValue("deeplink", out var deeplink))
+            {
+                QueueDeepLink(deeplink);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Failed to process initial deeplink argument");
+        }
+    }
+
+    private void ReceiveForwardedArguments(string jsonArgs)
+    {
+        try
+        {
+            var args = JsonSerializer.Deserialize<string[]>(jsonArgs);
+            if (args == null)
+                return;
+
+            foreach (var arg in args)
+            {
+                if (arg?.StartsWith("folicon://", StringComparison.OrdinalIgnoreCase) == true)
+                    QueueDeepLink(arg);
+            }
+        }
+        catch (JsonException ex)
+        {
+            Logger.Warn(ex, "Failed to parse forwarded command-line arguments");
+        }
+    }
+
+    private void QueueDeepLink(string uri)
+    {
+        _ = Dispatcher.BeginInvoke(async () =>
+        {
+            try
+            {
+                await _deepLinkDispatcherReady.Task;
+                var dispatcher = Container.Resolve<IDeepLinkDispatcher>();
+                var request = dispatcher.Parse(uri);
+                if (!await dispatcher.DispatchAsync(request, Container.Resolve<IDialogService>()))
+                {
+                    System.Windows.MessageBox.Show(LangProvider.GetLang("PackageInvalidLink"),
+                        "FoliCon", MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Failed to open FoliCon deeplink");
+                System.Windows.MessageBox.Show(LangProvider.GetLang("PackageOpenLinkFailed"),
+                    "FoliCon", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        });
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _ipcService?.Dispose();
+        base.OnExit(e);
     }
 
     protected override void RegisterTypes(IContainerRegistry containerRegistry)
@@ -61,11 +176,24 @@ public partial class App
         containerRegistry.RegisterDialog<Previewer, PreviewerViewModel>("Previewer");
         containerRegistry.RegisterDialog<OnboardingWizard, OnboardingWizardViewModel>("OnboardingWizard");
         containerRegistry.RegisterDialogWindow<HandyWindow>();
+        containerRegistry.RegisterDialogWindow<DeepLinkInstallWindow>(nameof(DeepLinkInstallWindow));
 
-        // Overlay plugin system
+        // Custom Community Theme system
+        containerRegistry.RegisterSingleton<IThemeParser, HybridThemeParser>();
+        containerRegistry.RegisterSingleton<IThemeStorageService, ThemeStorageService>();
+        containerRegistry.RegisterSingleton<IThemeRepositoryService, ThemeRepositoryService>();
+
+        // Universal Deeplink & Single-Instance IPC system
+        containerRegistry.RegisterSingleton<ISingleInstanceIpcService, SingleInstanceIpcService>();
+        containerRegistry.RegisterSingleton<IProtocolRegistrationService, ProtocolRegistrationService>();
+        containerRegistry.RegisterSingleton<IDeepLinkDispatcher, DeepLinkDispatcher>();
+        containerRegistry.RegisterDialog<DeepLinkInstallDialog, DeepLinkInstallDialogViewModel>("DeepLinkInstallDialog");
+
+        // Overlay & Unified Community Store plugin system
         containerRegistry.RegisterSingleton<IOverlayProvider, OverlayProvider>();
         containerRegistry.RegisterSingleton<IOverlayRepositoryService, OverlayRepositoryService>();
         containerRegistry.RegisterSingleton<OverlayUpdateChecker>();
+        containerRegistry.RegisterDialog<FoliConStore, FoliConStoreViewModel>("FoliConStore");
         containerRegistry.RegisterDialog<OverlayStore, OverlayStoreViewModel>("OverlayStore");
         containerRegistry.RegisterDialog<OverlayDesigner, OverlayDesignerViewModel>("OverlayDesigner");
     }

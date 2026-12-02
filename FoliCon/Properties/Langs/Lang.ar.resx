@@ -621,6 +621,21 @@
   <data name="ThemeSystem" xml:space="preserve">
     <value>نظام</value>
   </data>
+  <data name="ThemeTheButterfly" xml:space="preserve">
+    <value>الفراشة</value>
+  </data>
+  <data name="ThemeTokyoNeon" xml:space="preserve">
+    <value>طوكيو نيون</value>
+  </data>
+  <data name="ThemeMicaDarkObsidian" xml:space="preserve">
+    <value>ميكا حجر السج الداكن</value>
+  </data>
+  <data name="ThemeNordicPine" xml:space="preserve">
+    <value>الصنوبر الشمالي</value>
+  </data>
+  <data name="ThemeCinema35mm" xml:space="preserve">
+    <value>سينما 35 مم</value>
+  </data>
   <data name="Portuguese(PT)" xml:space="preserve">
       <value>Português (PT)</value>
     </data>
@@ -1822,7 +1837,7 @@
     <value>استعراض قوالب الأيقونات والتراكبات</value>
   </data>
   <data name="AboutTagline" xml:space="preserve">
-    <value>منشئ ومنظم ذكي لأيقونات مجلدات الوسائط</value>
+    <value>وسائطك. مكتبتك. برؤية جديدة.</value>
   </data>
   <data name="AboutVersionTooltip" xml:space="preserve">
     <value>الإصدار {0} (انقر للنسخ)</value>
@@ -2043,4 +2058,30 @@
   <data name="UndoApplyTooltip" xml:space="preserve">
     <value>التراجع عن تطبيق الأيقونة السابق</value>
   </data>
+  <data name="PackageInstallTheme" xml:space="preserve"><value>تثبيت السمة</value></data>
+  <data name="PackageInstallOverlay" xml:space="preserve"><value>تثبيت التراكب</value></data>
+  <data name="PackageReviewSource" xml:space="preserve"><value>راجع الحزمة ومصدرها قبل التثبيت.</value></data>
+  <data name="PackagePreviewUnavailable" xml:space="preserve"><value>المعاينة غير متاحة</value></data>
+  <data name="PackageEnlargePreview" xml:space="preserve"><value>تكبير المعاينة</value></data>
+  <data name="PackageOpenRepository" xml:space="preserve"><value>فتح مستودع GitHub</value></data>
+  <data name="PackageSizeFormat" xml:space="preserve"><value>حجم التنزيل: {0}</value></data>
+  <data name="PackageTypeFormat" xml:space="preserve"><value>النوع: {0}</value></data>
+  <data name="PackageThirdPartyWarning" xml:space="preserve"><value>هذا مستودع تابع لجهة خارجية. ثبّت الحزمة فقط إذا كنت تثق بالناشر.</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>هل تريد تثبيت هذه الحزمة من مستودع GitHub؟</value></data>
+  <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>تطبيق السمة المثبتة</value></data>
+  <data name="PackagePreviewTitle" xml:space="preserve"><value>معاينة الحزمة</value></data>
+  <data name="PackageUnavailable" xml:space="preserve"><value>غير متاح</value></data>
+  <data name="PackageLoading" xml:space="preserve"><value>جارٍ تحميل معلومات الحزمة...</value></data>
+  <data name="PackageReview" xml:space="preserve"><value>راجع الحزمة قبل التثبيت.</value></data>
+  <data name="PackageNotFound" xml:space="preserve"><value>لم يتم العثور على الحزمة أو المستودع غير متاح.</value></data>
+  <data name="PackageLoadFailed" xml:space="preserve"><value>تعذر تحميل الحزمة: {0}</value></data>
+  <data name="PackageInstalling" xml:space="preserve"><value>جارٍ تثبيت الحزمة...</value></data>
+  <data name="PackageThemeInstalled" xml:space="preserve"><value>تم تثبيت السمة. اخترها من إعدادات السمات لاستخدامها.</value></data>
+  <data name="PackageOverlayInstalled" xml:space="preserve"><value>تم تثبيت التراكب. اختره من إعدادات أيقونة الملصق لاستخدامه.</value></data>
+  <data name="PackageInstallFailed" xml:space="preserve"><value>فشل التثبيت: {0}</value></data>
+  <data name="PackageOpenRepositoryFailed" xml:space="preserve"><value>تعذر فتح المستودع في المتصفح.</value></data>
+  <data name="PackageInstalledThemeUnavailable" xml:space="preserve"><value>السمة المثبتة لم تعد متاحة.</value></data>
+  <data name="PackageIpcFailed" xml:space="preserve"><value>تعذر الاتصال بنسخة FoliCon قيد التشغيل. أغلقها وحاول مجددًا.</value></data>
+  <data name="PackageInvalidLink" xml:space="preserve"><value>رابط FoliCon غير صالح أو تعذر فتحه.</value></data>
+  <data name="PackageOpenLinkFailed" xml:space="preserve"><value>تعذر فتح رابط FoliCon. راجع سجل التطبيق للتفاصيل.</value></data>
 </root>

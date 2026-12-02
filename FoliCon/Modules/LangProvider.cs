@@ -18,6 +18,7 @@ public class LangProvider : INotifyPropertyChanged
     private static string _cultureInfoStr;
     internal static LangProvider Instance => ResourceHelper.GetResource<LangProvider>("FoliConLangs");
     public static string GetLang(string key) => Lang.ResourceManager.GetString(key, Culture);
+    public string this[string key] => GetLang(key);
 
     public static void SetLang(DependencyObject dependencyObject, DependencyProperty dependencyProperty, string key)
     {
@@ -49,6 +50,7 @@ public class LangProvider : INotifyPropertyChanged
 
     private void UpdateLangs()
     {
+        OnPropertyChanged("Item[]");
         OnPropertyChanged(nameof(APIKeysConfiguration));
         OnPropertyChanged(nameof(APIKeysNotProvided));
         OnPropertyChanged(nameof(About));
@@ -222,6 +224,8 @@ public class LangProvider : INotifyPropertyChanged
         OnPropertyChanged(nameof(ThemeDark));
         OnPropertyChanged(nameof(ThemeLight));
         OnPropertyChanged(nameof(ThemeSystem));
+        OnPropertyChanged(nameof(ThemeTheButterfly));
+        OnPropertyChanged(nameof(ThemeTokyoNeon));
         OnPropertyChanged(nameof(ThisIsLatestVersion));
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(ToForceReload));
@@ -850,6 +854,8 @@ public class LangProvider : INotifyPropertyChanged
     public string ThemeDark => Lang.ThemeDark;
     public string ThemeLight => Lang.ThemeLight;
     public string ThemeSystem => Lang.ThemeSystem;
+    public string ThemeTheButterfly => Lang.ThemeTheButterfly;
+    public string ThemeTokyoNeon => Lang.ThemeTokyoNeon;
     public string ThisIsLatestVersion => Lang.ThisIsLatestVersion;
     public string Title => Lang.Title;
     public string ToForceReload => Lang.ToForceReload;
@@ -1480,6 +1486,8 @@ public static class LangKeys
     public static readonly string ThemeDark = nameof(ThemeDark);
     public static readonly string ThemeLight = nameof(ThemeLight);
     public static readonly string ThemeSystem = nameof(ThemeSystem);
+    public static readonly string ThemeTheButterfly = nameof(ThemeTheButterfly);
+    public static readonly string ThemeTokyoNeon = nameof(ThemeTokyoNeon);
     public static readonly string ThisIsLatestVersion = nameof(ThisIsLatestVersion);
     public static readonly string Title = nameof(Title);
     public static readonly string ToForceReload = nameof(ToForceReload);

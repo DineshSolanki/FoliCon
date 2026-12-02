@@ -621,6 +621,21 @@ and refresh Icon Cache?</value>
   <data name="ThemeSystem" xml:space="preserve">
     <value>System</value>
   </data>
+  <data name="ThemeTheButterfly" xml:space="preserve">
+    <value>蝴蝶</value>
+  </data>
+  <data name="ThemeTokyoNeon" xml:space="preserve">
+    <value>东京霓虹</value>
+  </data>
+  <data name="ThemeMicaDarkObsidian" xml:space="preserve">
+    <value>云母深黑曜石</value>
+  </data>
+  <data name="ThemeNordicPine" xml:space="preserve">
+    <value>北欧松林</value>
+  </data>
+  <data name="ThemeCinema35mm" xml:space="preserve">
+    <value>35毫米胶片</value>
+  </data>
   <data name="Portuguese(PT)" xml:space="preserve">
       <value>Português (PT)</value>
     </data>
@@ -1822,7 +1837,7 @@ and refresh Icon Cache?</value>
     <value>浏览图标模板与叠加层</value>
   </data>
   <data name="AboutTagline" xml:space="preserve">
-    <value>智能媒体文件夹图标生成与整理工具</value>
+    <value>你的媒体。你的媒体库。全新构想。</value>
   </data>
   <data name="AboutVersionTooltip" xml:space="preserve">
     <value>版本 {0} (点击复制)</value>
@@ -2043,4 +2058,30 @@ and refresh Icon Cache?</value>
   <data name="UndoApplyTooltip" xml:space="preserve">
     <value>撤消上次图标应用</value>
   </data>
+  <data name="PackageInstallTheme" xml:space="preserve"><value>安装主题</value></data>
+  <data name="PackageInstallOverlay" xml:space="preserve"><value>安装叠加层</value></data>
+  <data name="PackageReviewSource" xml:space="preserve"><value>安装前请检查软件包及其来源。</value></data>
+  <data name="PackagePreviewUnavailable" xml:space="preserve"><value>预览不可用</value></data>
+  <data name="PackageEnlargePreview" xml:space="preserve"><value>放大预览</value></data>
+  <data name="PackageOpenRepository" xml:space="preserve"><value>打开 GitHub 仓库</value></data>
+  <data name="PackageSizeFormat" xml:space="preserve"><value>下载大小：{0}</value></data>
+  <data name="PackageTypeFormat" xml:space="preserve"><value>类型：{0}</value></data>
+  <data name="PackageThirdPartyWarning" xml:space="preserve"><value>这是第三方仓库。请仅在信任发布者时安装。</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>是否从 GitHub 仓库安装此软件包？</value></data>
+  <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>应用已安装的主题</value></data>
+  <data name="PackagePreviewTitle" xml:space="preserve"><value>软件包预览</value></data>
+  <data name="PackageUnavailable" xml:space="preserve"><value>不可用</value></data>
+  <data name="PackageLoading" xml:space="preserve"><value>正在加载软件包信息...</value></data>
+  <data name="PackageReview" xml:space="preserve"><value>安装前请检查软件包。</value></data>
+  <data name="PackageNotFound" xml:space="preserve"><value>未找到软件包，或仓库不可用。</value></data>
+  <data name="PackageLoadFailed" xml:space="preserve"><value>无法加载软件包：{0}</value></data>
+  <data name="PackageInstalling" xml:space="preserve"><value>正在安装软件包...</value></data>
+  <data name="PackageThemeInstalled" xml:space="preserve"><value>主题已安装。请在主题设置中选择使用。</value></data>
+  <data name="PackageOverlayInstalled" xml:space="preserve"><value>叠加层已安装。请在海报图标配置中选择使用。</value></data>
+  <data name="PackageInstallFailed" xml:space="preserve"><value>安装失败：{0}</value></data>
+  <data name="PackageOpenRepositoryFailed" xml:space="preserve"><value>无法在浏览器中打开仓库。</value></data>
+  <data name="PackageInstalledThemeUnavailable" xml:space="preserve"><value>已安装的主题不再可用。</value></data>
+  <data name="PackageIpcFailed" xml:space="preserve"><value>无法连接到正在运行的 FoliCon。请关闭 FoliCon 后重试。</value></data>
+  <data name="PackageInvalidLink" xml:space="preserve"><value>FoliCon 链接无效或无法打开。</value></data>
+  <data name="PackageOpenLinkFailed" xml:space="preserve"><value>无法打开 FoliCon 链接。详情请查看应用日志。</value></data>
 </root>

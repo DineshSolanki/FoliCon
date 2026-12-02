@@ -622,6 +622,21 @@ y actualizar la caché de iconos?</value>
   <data name="ThemeSystem" xml:space="preserve">
     <value>Sistema</value>
   </data>
+  <data name="ThemeTheButterfly" xml:space="preserve">
+    <value>La Mariposa</value>
+  </data>
+  <data name="ThemeTokyoNeon" xml:space="preserve">
+    <value>Tokio Neón</value>
+  </data>
+  <data name="ThemeMicaDarkObsidian" xml:space="preserve">
+    <value>Mica Obsidiana Oscura</value>
+  </data>
+  <data name="ThemeNordicPine" xml:space="preserve">
+    <value>Pino Nórdico</value>
+  </data>
+  <data name="ThemeCinema35mm" xml:space="preserve">
+    <value>Cine 35mm</value>
+  </data>
   <data name="Portuguese(PT)" xml:space="preserve">
       <value>Português (PT)</value>
     </data>
@@ -1823,7 +1838,7 @@ y actualizar la caché de iconos?</value>
     <value>Explorar plantillas de iconos y superposiciones</value>
   </data>
   <data name="AboutTagline" xml:space="preserve">
-    <value>Generador y organizador inteligente de iconos para carpetas multimedia</value>
+    <value>TUS MEDIOS. TU BIBLIOTECA. REINVENTADOS.</value>
   </data>
   <data name="AboutVersionTooltip" xml:space="preserve">
     <value>Versión {0} (Clic para copiar)</value>
@@ -2044,4 +2059,30 @@ y actualizar la caché de iconos?</value>
   <data name="UndoApplyTooltip" xml:space="preserve">
     <value>Deshacer la última asignación de iconos</value>
   </data>
+  <data name="PackageInstallTheme" xml:space="preserve"><value>Instalar tema</value></data>
+  <data name="PackageInstallOverlay" xml:space="preserve"><value>Instalar superposición</value></data>
+  <data name="PackageReviewSource" xml:space="preserve"><value>Revisa el paquete y su origen antes de instalarlo.</value></data>
+  <data name="PackagePreviewUnavailable" xml:space="preserve"><value>Vista previa no disponible</value></data>
+  <data name="PackageEnlargePreview" xml:space="preserve"><value>Ampliar vista previa</value></data>
+  <data name="PackageOpenRepository" xml:space="preserve"><value>Abrir repositorio de GitHub</value></data>
+  <data name="PackageSizeFormat" xml:space="preserve"><value>Tamaño de descarga: {0}</value></data>
+  <data name="PackageTypeFormat" xml:space="preserve"><value>Tipo: {0}</value></data>
+  <data name="PackageThirdPartyWarning" xml:space="preserve"><value>Este repositorio es de terceros. Instala solo si confías en su autor.</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>¿Instalar este paquete desde el repositorio de GitHub?</value></data>
+  <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>Aplicar tema instalado</value></data>
+  <data name="PackagePreviewTitle" xml:space="preserve"><value>Vista previa del paquete</value></data>
+  <data name="PackageUnavailable" xml:space="preserve"><value>No disponible</value></data>
+  <data name="PackageLoading" xml:space="preserve"><value>Cargando información del paquete...</value></data>
+  <data name="PackageReview" xml:space="preserve"><value>Revisa el paquete antes de instalarlo.</value></data>
+  <data name="PackageNotFound" xml:space="preserve"><value>No se encontró el paquete o el repositorio no está disponible.</value></data>
+  <data name="PackageLoadFailed" xml:space="preserve"><value>No se pudo cargar el paquete: {0}</value></data>
+  <data name="PackageInstalling" xml:space="preserve"><value>Instalando paquete...</value></data>
+  <data name="PackageThemeInstalled" xml:space="preserve"><value>Tema instalado. Selecciónalo en la configuración de temas para usarlo.</value></data>
+  <data name="PackageOverlayInstalled" xml:space="preserve"><value>Superposición instalada. Selecciónala en la configuración de iconos de póster.</value></data>
+  <data name="PackageInstallFailed" xml:space="preserve"><value>Error de instalación: {0}</value></data>
+  <data name="PackageOpenRepositoryFailed" xml:space="preserve"><value>No se pudo abrir el repositorio en el navegador.</value></data>
+  <data name="PackageInstalledThemeUnavailable" xml:space="preserve"><value>El tema instalado ya no está disponible.</value></data>
+  <data name="PackageIpcFailed" xml:space="preserve"><value>No se pudo contactar con FoliCon. Ciérralo y vuelve a intentarlo.</value></data>
+  <data name="PackageInvalidLink" xml:space="preserve"><value>El enlace de FoliCon no es válido o no se pudo abrir.</value></data>
+  <data name="PackageOpenLinkFailed" xml:space="preserve"><value>No se pudo abrir el enlace de FoliCon. Consulta el registro para más detalles.</value></data>
 </root>
