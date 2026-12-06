@@ -62,12 +62,19 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
         < 1024 * 1024 => string.Format(LangProvider.Culture, Lang.OverlaySizeKilobytes, _sizeBytes / 1024.0),
         _ => string.Format(LangProvider.Culture, Lang.OverlaySizeMegabytes, _sizeBytes / (1024.0 * 1024.0))
     };
-    public string StatusMessage => (_statusKey, _statusDetail) switch
+    public string StatusMessage
     {
-        (null, _) => _progressStatus,
-        (var key, null) => LangProvider.GetLang(key),
-        (var key, var detail) => string.Format(LangProvider.Culture, LangProvider.GetLang(key), detail)
-    };
+        get
+        {
+            if (_statusKey is null)
+            {
+                return _progressStatus;
+            }
+
+            var message = LangProvider.GetLang(_statusKey);
+            return _statusDetail is null ? message : string.Format(LangProvider.Culture, message, _statusDetail);
+        }
+    }
     public BitmapSource? PreviewImage { get; private set => SetProperty(ref field, value); }
     public bool IsLoading { get; private set => SetProperty(ref field, value); }
     public bool IsPreviewLoading { get; private set => SetProperty(ref field, value); }

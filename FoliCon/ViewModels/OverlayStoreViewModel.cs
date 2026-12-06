@@ -104,8 +104,8 @@ public class OverlayStoreViewModel : BindableBase, IDialogAware
     /// </summary>
     public ObservableCollection<OverlayTagFilterViewModel> TagFilters { get; } = [];
 
-    /// <summary>Currently active tags, in display order.</summary>
-    public IReadOnlyList<string> SelectedTags =>
+    /// <summary>Returns the active tags in display order.</summary>
+    public IReadOnlyList<string> GetSelectedTags() =>
         [.. TagFilters.Where(t => t.IsSelected).Select(t => t.Tag)];
 
     public bool HasSelectedTags => TagFilters.Any(t => t.IsSelected);
@@ -388,7 +388,7 @@ public class OverlayStoreViewModel : BindableBase, IDialogAware
     /// </summary>
     private void BuildTagFilters()
     {
-        var previouslySelected = new HashSet<string>(SelectedTags, StringComparer.OrdinalIgnoreCase);
+        var previouslySelected = new HashSet<string>(GetSelectedTags(), StringComparer.OrdinalIgnoreCase);
 
         foreach (var existing in TagFilters)
         {
@@ -423,7 +423,6 @@ public class OverlayStoreViewModel : BindableBase, IDialogAware
             return;
         }
 
-        RaisePropertyChanged(nameof(SelectedTags));
         RaisePropertyChanged(nameof(HasSelectedTags));
         ClearTagFiltersCommand.RaiseCanExecuteChanged();
         ApplyFilter();
@@ -462,7 +461,7 @@ public class OverlayStoreViewModel : BindableBase, IDialogAware
         }
 
         // Multiple selected tags narrow the results: an overlay must carry all of them.
-        var selectedTags = SelectedTags;
+        var selectedTags = GetSelectedTags();
         if (selectedTags.Count > 0 &&
             !selectedTags.All(tag => card.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)))
         {

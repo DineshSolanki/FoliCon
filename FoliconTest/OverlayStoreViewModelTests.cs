@@ -386,7 +386,7 @@ public class OverlayStoreViewModelTests
         vm.RefreshCommand.Execute();
         await WaitUntilAsync(() => vm.TagFilters.Count > 0 && !vm.IsLoading);
 
-        Assert.Contains("dvd", vm.SelectedTags);
+        Assert.Contains("dvd", vm.GetSelectedTags());
         Assert.True(vm.TagFilters.Single(t => t.Tag == "dvd").IsSelected);
     }
 

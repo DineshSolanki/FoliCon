@@ -141,11 +141,11 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
             readTimeout.CancelAfter(DefaultTimeoutMs);
             await ReadAndDispatchMessageAsync(server, onMessageReceived, readTimeout.Token);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException ex)
         {
             if (!stoppingToken.IsCancellationRequested)
             {
-                Logger.Warn("Timed out reading an IPC message on {PipeName}", _pipeName);
+                Logger.Warn(ex, "Timed out reading an IPC message on {PipeName}", _pipeName);
             }
         }
         catch (Exception ex)
@@ -165,7 +165,7 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
         }
     }
 
-    private async Task ReadAndDispatchMessageAsync(NamedPipeServerStream server, Action<string> onMessageReceived,
+    private static async Task ReadAndDispatchMessageAsync(NamedPipeServerStream server, Action<string> onMessageReceived,
         CancellationToken cancellationToken)
     {
         var header = new byte[4];
