@@ -164,6 +164,21 @@ public class DeepLinkAndIpcTests
     }
 
     [Fact]
+    public async Task OverlayLink_ClosingDialogCancelsCatalogResolution()
+    {
+        var repository = new DelayedRepository();
+        var viewModel = CreateOverlayDialog(repository, "cinema-35mm", "DineshSolanki/FoliCon-Overlays");
+
+        viewModel.OnDialogClosed();
+        await viewModel.ResolutionTask!.WaitAsync(TimeSpan.FromSeconds(5));
+        viewModel.OnDialogClosed();
+
+        Assert.False(viewModel.IsLoading);
+        Assert.False(viewModel.IsResolved);
+        Assert.False(viewModel.InstallCommand.CanExecute());
+    }
+
+    [Fact]
     public async Task ThemeLink_UsesCatalogMetadataAndInstallsResolvedEntry()
     {
         var repository = new ThemeDialogRepository();
@@ -187,25 +202,49 @@ public class DeepLinkAndIpcTests
     private sealed class DelayedRepository : StubRepositoryService
     {
         public TaskCompletionSource<OverlayCatalog> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public override Task<OverlayCatalog> FetchCatalogAsync(CancellationToken ct) => Completion.Task;
+        public override Task<OverlayCatalog> FetchCatalogAsync(CancellationToken ct) => Completion.Task.WaitAsync(ct);
     }
 
     private sealed class ThemeDialogRepository : IThemeRepositoryService
     {
         public string BaseUrl => "https://example.com/themes";
         public string? InstalledId { get; private set; }
-        public Task<ThemeCatalog> FetchCatalogAsync(CancellationToken ct = default) =>
-            Task.FromResult(new ThemeCatalog { Themes = [new ThemeCatalogEntry { Id = "test-theme", Name = "Test theme", SizeBytes = 1048576 }] });
+        public Task<ThemeCatalog> FetchCatalogAsync(CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            return Task.FromResult(new ThemeCatalog { Themes = [new ThemeCatalogEntry { Id = "test-theme", Name = "Test theme", SizeBytes = 1048576 }] });
+        }
+
         public Task<ThemeManifest> InstallThemeAsync(ThemeCatalogEntry entry, IProgress<(int Percent, string Status)>? progress = null, CancellationToken ct = default)
         {
+            ct.ThrowIfCancellationRequested();
             InstalledId = entry.Id;
+            progress?.Report((100, "Installed"));
             return Task.FromResult(new ThemeManifest { Id = entry.Id });
         }
-        public Task<ThemeManifest> FetchManifestAsync(string themeId, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<ThemeManifest> UpdateThemeAsync(string themeId, IProgress<(int Percent, string Status)>? progress = null, CancellationToken ct = default) => throw new NotImplementedException();
-        public bool IsUpdateAvailable(string themeId) => false;
-        public string? GetAvailableVersion(string themeId) => null;
-        public void InvalidateCache() { }
+
+        public Task<ThemeManifest> FetchManifestAsync(string themeId, CancellationToken ct = default)
+        {
+            ct.ThrowIfCancellationRequested();
+            throw new NotSupportedException($"The dialog test repository does not serve manifests for '{themeId}'.");
+        }
+
+        Task<ThemeManifest> IThemeRepositoryService.UpdateThemeAsync(string themeId,
+            IProgress<(int Percent, string Status)>? progress, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            throw new NotSupportedException($"The dialog test repository does not update '{themeId}'.");
+        }
+
+        public bool IsUpdateAvailable(string themeId) => GetAvailableVersion(themeId) is not null;
+
+        public string? GetAvailableVersion(string themeId) =>
+            throw new NotSupportedException($"The dialog test repository does not track versions for '{themeId}'.");
+
+        public void InvalidateCache()
+        {
+            // The test repository creates its catalog on demand and has no cache.
+        }
     }
 
     private static DeepLinkInstallDialogViewModel CreateOverlayDialog(StubRepositoryService repository, string id, string repo)

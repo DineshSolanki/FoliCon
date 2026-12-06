@@ -118,12 +118,16 @@ public partial class App
         {
             var args = JsonSerializer.Deserialize<string[]>(jsonArgs);
             if (args == null)
+            {
                 return;
+            }
 
             foreach (var arg in args)
             {
                 if (arg?.StartsWith("folicon://", StringComparison.OrdinalIgnoreCase) == true)
+                {
                     QueueDeepLink(arg);
+                }
             }
         }
         catch (JsonException ex)

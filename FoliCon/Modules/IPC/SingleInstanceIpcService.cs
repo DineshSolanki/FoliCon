@@ -144,7 +144,9 @@ public sealed class SingleInstanceIpcService : ISingleInstanceIpcService
         catch (OperationCanceledException)
         {
             if (!stoppingToken.IsCancellationRequested)
+            {
                 Logger.Warn("Timed out reading an IPC message on {PipeName}", _pipeName);
+            }
         }
         catch (Exception ex)
         {

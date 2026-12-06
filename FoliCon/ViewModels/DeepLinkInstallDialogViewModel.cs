@@ -55,13 +55,19 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     public string TargetId { get; private set => SetProperty(ref field, value); } = "";
     public string TargetName { get; private set => SetProperty(ref field, value); } = "";
     public string Repository { get; private set => SetProperty(ref field, value); } = "";
-    public string SizeDisplay => _sizeBytes <= 0 ? LangProvider.GetLang("PackageUnavailable") :
-        _sizeBytes < 1024 ? string.Format(LangProvider.Culture, Lang.OverlaySizeBytes, _sizeBytes) :
-        _sizeBytes < 1024 * 1024 ? string.Format(LangProvider.Culture, Lang.OverlaySizeKilobytes, _sizeBytes / 1024.0) :
-        string.Format(LangProvider.Culture, Lang.OverlaySizeMegabytes, _sizeBytes / (1024.0 * 1024.0));
-    public string StatusMessage => _statusKey == null ? _progressStatus :
-        _statusDetail == null ? LangProvider.GetLang(_statusKey) :
-        string.Format(LangProvider.Culture, LangProvider.GetLang(_statusKey), _statusDetail);
+    public string SizeDisplay => _sizeBytes switch
+    {
+        <= 0 => LangProvider.GetLang("PackageUnavailable"),
+        < 1024 => string.Format(LangProvider.Culture, Lang.OverlaySizeBytes, _sizeBytes),
+        < 1024 * 1024 => string.Format(LangProvider.Culture, Lang.OverlaySizeKilobytes, _sizeBytes / 1024.0),
+        _ => string.Format(LangProvider.Culture, Lang.OverlaySizeMegabytes, _sizeBytes / (1024.0 * 1024.0))
+    };
+    public string StatusMessage => (_statusKey, _statusDetail) switch
+    {
+        (null, _) => _progressStatus,
+        (var key, null) => LangProvider.GetLang(key),
+        (var key, var detail) => string.Format(LangProvider.Culture, LangProvider.GetLang(key), detail)
+    };
     public BitmapSource? PreviewImage { get; private set => SetProperty(ref field, value); }
     public bool IsLoading { get; private set => SetProperty(ref field, value); }
     public bool IsPreviewLoading { get; private set => SetProperty(ref field, value); }
@@ -84,15 +90,33 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
 
     public void OnDialogClosed()
     {
-        _lifetime.Cancel();
         if (_langProvider != null)
+        {
             PropertyChangedEventManager.RemoveHandler(_langProvider, LanguageChanged, "Item[]");
+            _langProvider = null;
+        }
+
+        if (_lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+
+        try
+        {
+            _lifetime.Cancel();
+        }
+        finally
+        {
+            _lifetime.Dispose();
+        }
     }
 
     private void LanguageChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (IsBusy && _statusKey == null)
+        {
             SetStatus("PackageInstalling");
+        }
         RaisePropertyChanged(nameof(Title));
         RaisePropertyChanged(nameof(InstallLabel));
         RaisePropertyChanged(nameof(TypeDisplay));
@@ -118,37 +142,34 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
         {
             _langProvider = LangProvider.Instance;
             if (_langProvider != null)
+            {
                 PropertyChangedEventManager.AddHandler(_langProvider, LanguageChanged, "Item[]");
+            }
         }
         RaisePropertyChanged(nameof(IsTheme));
         RaisePropertyChanged(nameof(IsThirdParty));
         RaisePropertyChanged(nameof(InstallLabel));
         RaisePropertyChanged(nameof(Title));
         RaisePropertyChanged(nameof(TypeDisplay));
-        ResolutionTask = ResolvePackageAsync();
+        ResolutionTask = ResolvePackageAsync(_lifetime.Token);
     }
 
-    internal async Task ResolvePackageAsync()
+    private async Task ResolvePackageAsync(CancellationToken cancellationToken)
     {
         IsLoading = true;
         IsResolved = false;
         SetStatus("PackageLoading");
         try
         {
-            var root = $"https://raw.githubusercontent.com/{Repository}/main";
-            var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Repository.ToLowerInvariant())));
-            var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "FoliCon", "RepositoryCache", hash);
+            var (root, cache) = GetRepositoryLocation();
             string preview;
             string baseUrl;
             long size;
             if (IsTheme)
             {
-                _themes = IsThirdParty || (_defaultThemes is ThemeRepositoryService &&
-                    !string.Equals(_defaultThemes.BaseUrl.TrimEnd('/'), $"{root}/themes", StringComparison.OrdinalIgnoreCase))
-                    ? new ThemeRepositoryService(_themeStorage, baseUrl: $"{root}/themes", cacheDirectory: Path.Combine(cache, "themes")) : _defaultThemes;
-                var catalog = await _themes.FetchCatalogAsync(_lifetime.Token);
-                _lifetime.Token.ThrowIfCancellationRequested();
+                _themes = GetThemeRepository(root, cache);
+                var catalog = await _themes.FetchCatalogAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 _theme = catalog.Themes.Find(entry => string.Equals(entry.Id, TargetId, StringComparison.OrdinalIgnoreCase));
                 if (_theme == null)
                 {
@@ -162,11 +183,9 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
             }
             else
             {
-                _overlays = IsThirdParty || (_defaultOverlays is OverlayRepositoryService &&
-                    !string.Equals(_defaultOverlays.BaseUrl.TrimEnd('/'), root, StringComparison.OrdinalIgnoreCase))
-                    ? new OverlayRepositoryService(_overlayProvider, null, Path.Combine(cache, "overlays"), root) : _defaultOverlays;
-                var catalog = await _overlays.FetchCatalogAsync(_lifetime.Token);
-                _lifetime.Token.ThrowIfCancellationRequested();
+                _overlays = GetOverlayRepository(root, cache);
+                var catalog = await _overlays.FetchCatalogAsync(cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 _overlay = catalog.Overlays.Find(entry => string.Equals(entry.Id, TargetId, StringComparison.OrdinalIgnoreCase));
                 if (_overlay == null)
                 {
@@ -184,9 +203,12 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
             IsResolved = true;
             SetStatus(null);
             IsLoading = false;
-            await LoadPreviewAsync(baseUrl, preview);
+            await LoadPreviewAsync(baseUrl, preview, cancellationToken);
         }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Closing the dialog cancels package resolution without reporting a load failure.
+        }
         catch (Exception ex)
         {
             Logger.Warn(ex, "Failed to resolve package {Id} from {Repository}", TargetId, Repository);
@@ -195,27 +217,68 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
         finally { IsLoading = false; }
     }
 
-    private async Task LoadPreviewAsync(string baseUrl, string preview)
+    private (string Root, string CacheDirectory) GetRepositoryLocation()
     {
-        if (string.IsNullOrWhiteSpace(preview)) return;
+        var root = $"https://raw.githubusercontent.com/{Repository}/main";
+        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Repository.ToLowerInvariant())));
+        var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "FoliCon", "RepositoryCache", hash);
+        return (root, cache);
+    }
+
+    private IThemeRepositoryService GetThemeRepository(string root, string cache)
+    {
+        var baseUrl = $"{root}/themes";
+        return IsThirdParty || (_defaultThemes is ThemeRepositoryService &&
+            !string.Equals(_defaultThemes.BaseUrl.TrimEnd('/'), baseUrl, StringComparison.OrdinalIgnoreCase))
+            ? new ThemeRepositoryService(_themeStorage, baseUrl: baseUrl, cacheDirectory: Path.Combine(cache, "themes"))
+            : _defaultThemes;
+    }
+
+    private IOverlayRepositoryService GetOverlayRepository(string root, string cache)
+    {
+        return IsThirdParty || (_defaultOverlays is OverlayRepositoryService &&
+            !string.Equals(_defaultOverlays.BaseUrl.TrimEnd('/'), root, StringComparison.OrdinalIgnoreCase))
+            ? new OverlayRepositoryService(_overlayProvider, null, Path.Combine(cache, "overlays"), root)
+            : _defaultOverlays;
+    }
+
+    private async Task LoadPreviewAsync(string baseUrl, string preview, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(preview) || cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
         IsPreviewLoading = true;
         try
         {
-            var uri = new Uri(new Uri(baseUrl.TrimEnd('/') + "/"), preview);
-            if (uri.Scheme != Uri.UriSchemeHttps) throw new InvalidOperationException("Preview URL must use HTTPS.");
-            using var response = await Services.HttpC.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, _lifetime.Token);
+            var baseUri = new UriBuilder(baseUrl);
+            baseUri.Path = $"{baseUri.Path.TrimEnd('/')}/";
+            var uri = new Uri(baseUri.Uri, preview);
+            if (uri.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new InvalidOperationException("Preview URL must use HTTPS.");
+            }
+            using var response = await Services.HttpC.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             response.EnsureSuccessStatusCode();
             const int limit = 2 * 1024 * 1024;
-            if (response.Content.Headers.ContentLength > limit) throw new InvalidOperationException("Preview image is too large.");
-            using var source = await response.Content.ReadAsStreamAsync(_lifetime.Token);
+            if (response.Content.Headers.ContentLength > limit)
+            {
+                throw new InvalidOperationException("Preview image is too large.");
+            }
+            using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
             using var data = new MemoryStream();
             var buffer = new byte[8192];
             int count;
-            while ((count = await source.ReadAsync(buffer, _lifetime.Token)) > 0)
+            while ((count = await source.ReadAsync(buffer, cancellationToken)) > 0)
             {
-                if (data.Length + count > limit) throw new InvalidOperationException("Preview image is too large.");
-                data.Write(buffer, 0, count);
+                if (data.Length + count > limit)
+                {
+                    throw new InvalidOperationException("Preview image is too large.");
+                }
+                await data.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
             }
+            cancellationToken.ThrowIfCancellationRequested();
             data.Position = 0;
             var image = new BitmapImage();
             image.BeginInit();
@@ -225,20 +288,30 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
             image.Freeze();
             PreviewImage = image;
         }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The dialog closed before the preview finished loading.
+        }
         catch (Exception ex) { Logger.Warn(ex, "Failed to load preview for {Id}", TargetId); }
         finally { IsPreviewLoading = false; }
     }
 
     internal async Task ExecuteInstallAsync()
     {
-        if (!IsResolved || IsBusy || Installed) return;
+        if (!IsResolved || IsBusy || Installed || _lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+        var cancellationToken = _lifetime.Token;
         IsBusy = true;
         Progress = 0;
         SetStatus("PackageInstalling");
         var progress = new Progress<(int Percent, string Status)>(value =>
         {
-            if (!IsBusy) return;
+            if (!IsBusy)
+            {
+                return;
+            }
             Progress = value.Percent;
             if (!IsTheme)
             {
@@ -250,9 +323,13 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
         try
         {
             if (IsTheme)
-                await _themes!.InstallThemeAsync(_theme!, progress, _lifetime.Token);
+            {
+                await _themes!.InstallThemeAsync(_theme!, progress, cancellationToken);
+            }
             else
-                await _overlays!.InstallOverlayAsync(_overlay!, progress, _lifetime.Token);
+            {
+                await _overlays!.InstallOverlayAsync(_overlay!, progress, cancellationToken);
+            }
             Progress = 100;
             Installed = true;
             SetStatus(IsTheme ? "PackageThemeInstalled" : "PackageOverlayInstalled");

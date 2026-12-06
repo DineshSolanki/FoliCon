@@ -29,7 +29,9 @@ public partial class PackageDialogViewSmokeTests
         foreach (System.Collections.DictionaryEntry entry in english)
         {
             if (entry.Key is not string key || !key.StartsWith("Package", StringComparison.Ordinal))
+            {
                 continue;
+            }
             var value = localized.GetString(key);
             Assert.False(string.IsNullOrWhiteSpace(value), $"{cultureName}: {key}");
             var expectedArguments = MyRegex().Matches((string)entry.Value!)
@@ -67,8 +69,8 @@ public partial class PackageDialogViewSmokeTests
                 view.UpdateLayout();
                 Assert.Equal("Instalar superposición", vm.Title);
                 Assert.Equal("Superposición", vm.TypeDisplay);
-                Assert.Equal("Revisa el paquete y su origen antes de instalarlo.", view.PackageSubtitle.Text);
-                Assert.Equal("Revisa el paquete antes de instalarlo.", vm.StatusMessage);
+                var prompt = Assert.Single(view.PackagePrompt.Children.OfType<TextBlock>());
+                Assert.Equal("¿Instalar este paquete desde el repositorio de GitHub?", prompt.Text);
             }
             finally
             {

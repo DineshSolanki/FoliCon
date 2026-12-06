@@ -1,7 +1,7 @@
 #nullable enable
-using System.Runtime.InteropServices;
 using System.Windows.Interop;
 using System.Windows.Media;
+using Vanara.PInvoke;
 
 namespace FoliCon.Views;
 
@@ -39,56 +39,36 @@ public partial class DeepLinkInstallDialog : UserControl
     private void Dialog_Loaded(object sender, RoutedEventArgs e)
     {
         if (System.Windows.Window.GetWindow(this) is { } window)
+        {
             ConstrainToMonitor(window);
+        }
     }
 
     private void Header_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (e.ClickCount == 1 && System.Windows.Window.GetWindow(this) is { } window)
+        {
             window.DragMove();
+        }
     }
 
     private static void ConstrainToMonitor(System.Windows.Window window)
     {
         var referenceWindow = window.Owner ?? window;
         var handle = new WindowInteropHelper(referenceWindow).Handle;
-        var monitor = MonitorFromWindow(handle, 2);
-        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        var monitor = User32.MonitorFromWindow(handle, User32.MonitorFlags.MONITOR_DEFAULTTONEAREST);
+        var info = User32.MONITORINFO.Default;
         var dpi = VisualTreeHelper.GetDpi(referenceWindow);
-        var workArea = monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info)
-            ? new System.Windows.Size((info.Work.Right - info.Work.Left) / dpi.DpiScaleX,
-                (info.Work.Bottom - info.Work.Top) / dpi.DpiScaleY)
+        var workArea = !monitor.IsNull && User32.GetMonitorInfo(monitor, ref info)
+            ? new System.Windows.Size(info.rcWork.Width / dpi.DpiScaleX, info.rcWork.Height / dpi.DpiScaleY)
             : SystemParameters.WorkArea.Size;
         window.MaxWidth = Math.Max(1, workArea.Width - 16);
         window.MaxHeight = Math.Max(1, workArea.Height - 16);
         window.Width = Math.Min(window.Width, window.MaxWidth);
         if (!double.IsNaN(window.Height))
+        {
             window.Height = Math.Min(window.Height, window.MaxHeight);
-    }
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
-
-    [DllImport("user32.dll", CharSet = CharSet.Auto)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MonitorInfo
-    {
-        public int Size;
-        public NativeRect Monitor;
-        public NativeRect Work;
-        public uint Flags;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeRect
-    {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
+        }
     }
 
     private void Preview_Click(object sender, RoutedEventArgs e)
