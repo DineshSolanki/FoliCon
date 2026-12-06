@@ -232,6 +232,8 @@ public class DeepLinkAndIpcTests
         Task<ThemeManifest> IThemeRepositoryService.UpdateThemeAsync(string themeId,
             IProgress<(int Percent, string Status)>? progress, CancellationToken ct)
         {
+            // The interface accepts progress, but this test repository does not perform updates.
+            _ = progress;
             ct.ThrowIfCancellationRequested();
             throw new NotSupportedException($"The dialog test repository does not update '{themeId}'.");
         }
