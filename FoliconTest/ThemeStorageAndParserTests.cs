@@ -316,14 +316,13 @@ public class ThemeStorageAndParserTests
             var installed = storage.GetInstalledThemes();
 
             Assert.NotNull(installed);
-            Assert.True(installed.Count >= 8);
-            Assert.Contains(installed, t => t.Id == "dark" && t.IsBuiltIn);
-            Assert.Contains(installed, t => t.Id == "light" && t.IsBuiltIn);
-            Assert.Contains(installed, t => t.Id == "the-butterfly" && t.IsBuiltIn);
-            Assert.Contains(installed, t => t.Id == "system" && t.IsBuiltIn);
-            Assert.Contains(installed, t => t.Id == "tokyo-neon" && !t.IsBuiltIn);
-            Assert.Contains(installed, t => t.Id == "love" && !t.IsBuiltIn);
-            Assert.Contains(installed, t => t.Id == "nordic-pine" && !t.IsBuiltIn);
+            // Community themes are never shipped; an empty themes folder yields only the 4 built-ins.
+            Assert.Equal(4, installed.Count);
+            Assert.All(installed, t => Assert.True(t.IsBuiltIn));
+            Assert.Contains(installed, t => t.Id == "dark");
+            Assert.Contains(installed, t => t.Id == "light");
+            Assert.Contains(installed, t => t.Id == "the-butterfly");
+            Assert.Contains(installed, t => t.Id == "system");
         }
         finally
         {

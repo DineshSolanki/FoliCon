@@ -18,8 +18,9 @@ public class ComposableThemeEngineTests
     public void PolarArchetypes_CorporateModern_MeetsContract()
     {
         var parser = new HybridThemeParser();
-        var storage = new ThemeStorageService();
-        var corporate = storage.GetThemeById("corporate");
+        using var store = new TempThemeStore();
+        store.InstallJson(ThemeFixtureJson.Corporate);
+        var corporate = store.Storage.GetThemeById("corporate");
 
         Assert.NotNull(corporate);
         Assert.Equal("Corporate Modern", corporate!.Name);
@@ -60,8 +61,9 @@ public class ComposableThemeEngineTests
     public void PolarArchetypes_LoveLivingTheme_MeetsContract()
     {
         var parser = new HybridThemeParser();
-        var storage = new ThemeStorageService();
-        var love = storage.GetThemeById("love");
+        using var store = new TempThemeStore();
+        store.InstallJson(ThemeFixtureJson.Love);
+        var love = store.Storage.GetThemeById("love");
 
         Assert.NotNull(love);
         Assert.Equal("Love", love!.Name);
@@ -203,6 +205,14 @@ public class ComposableThemeEngineTests
         {
             var parser = new HybridThemeParser();
             var storage = new ThemeStorageService(parser, tempFolder);
+            await storage.InstallThemeFromJsonAsync("""
+            {
+              "id": "tokyo-neon", "name": "Tokyo Neon", "author": "FoliCon Tests", "version": "1.0.0",
+              "baseTheme": "Dark", "tags": ["Community"],
+              "colors": { "background": "#0B0E17", "cardSurface": "#111827", "primary": "#088395",
+                          "accent": "#FF2A85", "border": "#1E293B", "primaryText": "#F8FAFC" }
+            }
+            """);
 
             var customization = new UserThemeCustomization
             {
@@ -261,6 +271,12 @@ public class ComposableThemeEngineTests
         using var host = new WpfTestHost();
         WpfTestHost.Invoke(() =>
         {
+            using var store = new TempThemeStore();
+            store.InstallJson(ThemeFixtureJson.Corporate);
+            store.InstallJson(ThemeFixtureJson.Love);
+            TempThemeStore.UseForMainWindow(store.Storage);
+            try
+            {
             // 1. Switch to Corporate Modern
             MainWindowViewModel.ApplyAppTheme(FoliconThemes.Corporate);
             Assert.Equal("corporate", MainWindowViewModel.ActiveThemeId);
@@ -306,6 +322,11 @@ public class ComposableThemeEngineTests
                 var darkGlow = Application.Current.Resources["ThemeGlowEffect"] as DropShadowEffect;
                 Assert.NotNull(darkGlow);
                 Assert.Equal(0.0, darkGlow!.BlurRadius);
+            }
+            }
+            finally
+            {
+                TempThemeStore.UseForMainWindow(null);
             }
         });
     }

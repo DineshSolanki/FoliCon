@@ -117,6 +117,9 @@ public class WindowBackdropHelperTests
         WpfTestHost.Invoke(() =>
         {
             var initialSnapshot = MainWindowViewModel.CaptureThemeSnapshot();
+            using var store = new TempThemeStore();
+            store.Install("nordic-pine", "#0C1613", "#10B981", "#6EE7B7", "#ECFDF5");
+            TempThemeStore.UseForMainWindow(store.Storage);
             try
             {
                 MainWindowViewModel.ApplyAppTheme(FoliconThemes.NordicPine);
@@ -133,6 +136,7 @@ public class WindowBackdropHelperTests
             }
             finally
             {
+                TempThemeStore.UseForMainWindow(null);
                 MainWindowViewModel.RestoreThemeSnapshot(initialSnapshot);
             }
         });

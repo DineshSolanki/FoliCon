@@ -1,5 +1,4 @@
 #nullable enable
-using System.IO;
 using FoliCon.Modules.Themes;
 using FoliCon.ViewModels;
 
@@ -8,17 +7,15 @@ namespace FoliconTest;
 public class CrimsonNoirCommunityThemeTests
 {
     [Fact]
-    public void CrimsonNoir_StorageServiceDiscoversLocalUserTheme()
+    public void CrimsonNoir_StorageServiceDiscoversInstalledUserTheme()
     {
-        var appData = System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData);
-        var themeFile = Path.Combine(appData, "FoliCon", "Themes", "crimson-noir", "theme.json");
+        using var store = new TempThemeStore();
+        store.InstallJson(ThemeFixtureJson.CrimsonNoir);
 
-        Assert.True(File.Exists(themeFile), $"Theme file should exist at: {themeFile}");
-
-        var parser = new HybridThemeParser();
-        var storage = new ThemeStorageService(parser);
-
+        // A fresh service over the same folder must discover the theme from disk.
+        var storage = new ThemeStorageService(new HybridThemeParser(), store.Folder);
         var manifest = storage.GetThemeById("crimson-noir");
+
         Assert.NotNull(manifest);
         Assert.Equal("Crimson Noir", manifest.Name);
         Assert.Equal("FoliCon Community", manifest.Author);
@@ -31,11 +28,8 @@ public class CrimsonNoirCommunityThemeTests
     [Fact]
     public void CrimsonNoir_HybridParserSynthesizesValidWpfResourceDictionary()
     {
-        var appData = System.Environment.GetFolderPath(System.Environment.SpecialFolder.ApplicationData);
-        var json = File.ReadAllText(Path.Combine(appData, "FoliCon", "Themes", "crimson-noir", "theme.json"));
-
         var parser = new HybridThemeParser();
-        var manifest = parser.Parse(json);
+        var manifest = parser.Parse(ThemeFixtureJson.CrimsonNoir);
 
         Assert.NotNull(manifest);
 
@@ -44,7 +38,6 @@ public class CrimsonNoirCommunityThemeTests
             var dict = parser.SynthesizeResourceDictionary(manifest);
             Assert.NotNull(dict);
 
-            // Assert core brushes are created and frozen
             var regionBrush = dict["RegionBrush"] as System.Windows.Media.SolidColorBrush;
             Assert.NotNull(regionBrush);
             Assert.True(regionBrush.IsFrozen);
@@ -73,10 +66,11 @@ public class CrimsonNoirCommunityThemeTests
     [Fact]
     public void CrimsonNoir_CanBeAppliedToMainWindowViewModel()
     {
-        var storage = new ThemeStorageService(new HybridThemeParser());
+        using var store = new TempThemeStore();
+        store.InstallJson(ThemeFixtureJson.CrimsonNoir);
         var parser = new HybridThemeParser();
 
-        var manifest = storage.GetThemeById("crimson-noir");
+        var manifest = store.Storage.GetThemeById("crimson-noir");
         Assert.NotNull(manifest);
 
         WpfTestHost.Invoke(() =>

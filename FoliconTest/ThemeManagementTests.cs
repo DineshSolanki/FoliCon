@@ -19,8 +19,9 @@ public class ThemeManagementTests
         using var host = new WpfTestHost();
         WpfTestHost.Invoke(() =>
         {
-            var storage = new ThemeStorageService();
-            var manifest = storage.GetThemeById("tokyo-neon");
+            using var store = new TempThemeStore();
+            store.Install("tokyo-neon", "#0B0E17", "#088395", "#FF2A85", "#F8FAFC");
+            var manifest = store.Storage.GetThemeById("tokyo-neon");
             Assert.NotNull(manifest);
             var parser = new HybridThemeParser();
             var dict = parser.SynthesizeResourceDictionary(manifest);
@@ -52,8 +53,9 @@ public class ThemeManagementTests
         using var host = new WpfTestHost();
         WpfTestHost.Invoke(() =>
         {
-            var storage = new ThemeStorageService();
-            var manifest = storage.GetThemeById("nordic-pine");
+            using var store = new TempThemeStore();
+            store.Install("nordic-pine", "#0C1613", "#10B981", "#6EE7B7", "#ECFDF5");
+            var manifest = store.Storage.GetThemeById("nordic-pine");
             Assert.NotNull(manifest);
             var parser = new HybridThemeParser();
             var dict = parser.SynthesizeResourceDictionary(manifest);
@@ -85,8 +87,9 @@ public class ThemeManagementTests
         using var host = new WpfTestHost();
         WpfTestHost.Invoke(() =>
         {
-            var storage = new ThemeStorageService();
-            var manifest = storage.GetThemeById("cinema-35mm");
+            using var store = new TempThemeStore();
+            store.Install("cinema-35mm", "#141210", "#F59E0B", "#FCD34D", "#FFFAEB");
+            var manifest = store.Storage.GetThemeById("cinema-35mm");
             Assert.NotNull(manifest);
             var parser = new HybridThemeParser();
             var dict = parser.SynthesizeResourceDictionary(manifest);
@@ -148,8 +151,9 @@ public class ThemeManagementTests
         using var host = new WpfTestHost();
         WpfTestHost.Invoke(() =>
         {
-            var storage = new ThemeStorageService();
-            var manifest = storage.GetThemeById("mica-dark-obsidian");
+            using var store = new TempThemeStore();
+            store.Install("mica-dark-obsidian", "#090D16", "#8B5CF6", "#A78BFA", "#F8FAFC");
+            var manifest = store.Storage.GetThemeById("mica-dark-obsidian");
             Assert.NotNull(manifest);
             var parser = new HybridThemeParser();
             var dict = parser.SynthesizeResourceDictionary(manifest);
@@ -242,6 +246,13 @@ public class ThemeManagementTests
         using var host = new WpfTestHost();
         WpfTestHost.Invoke(() =>
         {
+            using var store = new TempThemeStore();
+            store.Install("cinema-35mm", "#141210", "#F59E0B", "#FCD34D", "#FFFAEB");
+            store.Install("tokyo-neon", "#0B0E17", "#088395", "#FF2A85", "#F8FAFC");
+            store.Install("mica-dark-obsidian", "#090D16", "#8B5CF6", "#A78BFA", "#F8FAFC");
+            TempThemeStore.UseForMainWindow(store.Storage);
+            try
+            {
             // 1. Light Theme
             MainWindowViewModel.ApplyAppTheme(FoliconThemes.Light);
             Assert.False(MainWindowViewModel.IsCurrentThemeDark());
@@ -283,6 +294,11 @@ public class ThemeManagementTests
             var revertedLightBrush = Application.Current.Resources["WindowBackdropBrush"] as SolidColorBrush;
             Assert.NotNull(revertedLightBrush);
             Assert.Equal(Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF), revertedLightBrush.Color);
+            }
+            finally
+            {
+                TempThemeStore.UseForMainWindow(null);
+            }
         });
     }
 
