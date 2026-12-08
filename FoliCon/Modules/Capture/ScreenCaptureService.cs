@@ -136,7 +136,7 @@ public sealed class ScreenCaptureService(
 
     private static readonly TimeSpan SearchTimeout = TimeSpan.FromSeconds(60);
 
-    private static async Task<HandyWindow?> WaitForWindowAsync<TViewModel>(ISet<Window> before, TimeSpan timeout)
+    private static async Task<HandyWindow?> WaitForWindowAsync<TViewModel>(HashSet<Window> before, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;
         while (DateTime.UtcNow < deadline)
@@ -164,7 +164,7 @@ public sealed class ScreenCaptureService(
     private static HashSet<Window> OpenWindows() => Application.Current.Windows.OfType<Window>().ToHashSet();
 
     /// <summary>Runs a real Poster-mode search on CaptureFolder and captures Search Result + Poster Picker. Writes no icons.</summary>
-    private async Task CaptureSearchFlowAsync(MainWindowViewModel vm, string dir)
+    private static async Task CaptureSearchFlowAsync(MainWindowViewModel vm, string dir)
     {
         var originalShowPoster = vm.IsPosterWindowShown;
         try
@@ -222,7 +222,7 @@ public sealed class ScreenCaptureService(
     }
 
     /// <summary>Runs a Professional-mode search and captures Pro Search Result. Requires DeviantArt.</summary>
-    private async Task CaptureProFlowAsync(MainWindowViewModel vm, string dir)
+    private static async Task CaptureProFlowAsync(MainWindowViewModel vm, string dir)
     {
         try
         {
