@@ -55,14 +55,14 @@ public class ThemeRepositoryTests : IDisposable
         public bool IsThemeInstalled(string themeId) => Installed.ContainsKey(themeId);
         public string GetThemeFolderPath(string themeId) => Path.Combine(ThemesDirectory, themeId);
 
-        public Task<ThemeManifest> InstallThemeFromJsonAsync(string json, byte[]? previewImageBytes = null, CancellationToken ct = default, string? expectedThemeId = null)
+        public Task<ThemeManifest> InstallThemeFromJsonAsync(string json, byte[]? previewImageBytes = null, string? expectedThemeId = null, CancellationToken ct = default)
         {
             var manifest = new ThemeManifest { Id = "from-json", Name = "From JSON" };
             Installed[manifest.Id] = manifest;
             return Task.FromResult(manifest);
         }
 
-        public Task<ThemeManifest> InstallThemeFromPackageAsync(Stream packageStream, CancellationToken ct = default, string? expectedThemeId = null)
+        public Task<ThemeManifest> InstallThemeFromPackageAsync(Stream packageStream, string? expectedThemeId = null, CancellationToken ct = default)
         {
             PackageInstallCalled = true;
             var manifest = new ThemeManifest { Id = "cyberpunk-2077", Name = "Cyberpunk 2077", Version = "1.0.0" };

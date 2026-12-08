@@ -199,7 +199,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
 
             progress?.Report((80, "Extracting theme package..."));
             using var stream = new MemoryStream(packageBytes);
-            var installedManifest = await _storageService.InstallThemeFromPackageAsync(stream, ct, entry.Id);
+            var installedManifest = await _storageService.InstallThemeFromPackageAsync(stream, entry.Id, ct);
 
             _availableUpdates.Remove(entry.Id);
             progress?.Report((100, $"Successfully installed {entry.Name}."));
@@ -231,7 +231,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
         }
 
         progress?.Report((80, "Installing declarative theme..."));
-        var manifest = await _storageService.InstallThemeFromJsonAsync(manifestJson, previewBytes, ct, entry.Id);
+        var manifest = await _storageService.InstallThemeFromJsonAsync(manifestJson, previewBytes, entry.Id, ct);
 
         _availableUpdates.Remove(entry.Id);
         progress?.Report((100, $"Successfully installed {entry.Name}."));
@@ -340,7 +340,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
             {
                 throw new InvalidOperationException($"Downloaded resource at '{url}' exceeded limit of {maxBytes} bytes.");
             }
-            buffer.Write(chunk, 0, read);
+            await buffer.WriteAsync(chunk.AsMemory(0, read), ct);
         }
 
         return buffer.ToArray();

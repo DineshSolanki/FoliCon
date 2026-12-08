@@ -110,7 +110,7 @@ public class ThemeStorageService : IThemeStorageService
         return Path.Combine(_themesDirectory, themeId.ToLowerInvariant());
     }
 
-    public async Task<ThemeManifest> InstallThemeFromJsonAsync(string json, byte[]? previewImageBytes = null, CancellationToken ct = default, string? expectedThemeId = null)
+    public async Task<ThemeManifest> InstallThemeFromJsonAsync(string json, byte[]? previewImageBytes = null, string? expectedThemeId = null, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(json);
 
@@ -145,7 +145,7 @@ public class ThemeStorageService : IThemeStorageService
         return manifest;
     }
 
-    public async Task<ThemeManifest> InstallThemeFromPackageAsync(Stream packageStream, CancellationToken ct = default, string? expectedThemeId = null)
+    public async Task<ThemeManifest> InstallThemeFromPackageAsync(Stream packageStream, string? expectedThemeId = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(packageStream);
 
@@ -290,25 +290,32 @@ public class ThemeStorageService : IThemeStorageService
                 throw new InvalidDataException("Theme package exceeds the maximum allowed extracted size.");
             }
 
-            var entryDir = Path.GetDirectoryName(destinationPath);
-            if (!string.IsNullOrEmpty(entryDir))
-            {
-                EnsureDirectoryExists(entryDir);
-            }
-
-            await using var entryStream = await entry.OpenAsync(ct);
-            await using var outputStream = File.Create(destinationPath);
-            int read;
-            while ((read = await entryStream.ReadAsync(buffer, ct)) > 0)
-            {
-                totalWritten += read;
-                if (totalWritten > ThemeConstants.MaxThemeExtractedSizeBytes)
-                {
-                    throw new InvalidDataException("Theme package exceeds the maximum allowed extracted size.");
-                }
-                await outputStream.WriteAsync(buffer.AsMemory(0, read), ct);
-            }
+            totalWritten = await ExtractEntryAsync(entry, destinationPath, buffer, totalWritten, ct);
         }
+    }
+
+    private static async Task<long> ExtractEntryAsync(ZipArchiveEntry entry, string destinationPath, byte[] buffer, long totalWritten, CancellationToken ct)
+    {
+        var entryDir = Path.GetDirectoryName(destinationPath);
+        if (!string.IsNullOrEmpty(entryDir))
+        {
+            EnsureDirectoryExists(entryDir);
+        }
+
+        await using var entryStream = await entry.OpenAsync(ct);
+        await using var outputStream = File.Create(destinationPath);
+        int read;
+        while ((read = await entryStream.ReadAsync(buffer, ct)) > 0)
+        {
+            totalWritten += read;
+            if (totalWritten > ThemeConstants.MaxThemeExtractedSizeBytes)
+            {
+                throw new InvalidDataException("Theme package exceeds the maximum allowed extracted size.");
+            }
+            await outputStream.WriteAsync(buffer.AsMemory(0, read), ct);
+        }
+
+        return totalWritten;
     }
 
     private static void TryDeleteDirectory(string path)
