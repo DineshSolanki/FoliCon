@@ -29,8 +29,7 @@ public class ProtocolRegistrationService : IProtocolRegistrationService
             var appPath = customAppPath ?? GetCurrentAppPath();
             using var baseKey = GetRootKey().OpenSubKey(ProtocolClassesSubKey);
 
-            var urlProtocol = baseKey?.GetValue("URL Protocol");
-            if (urlProtocol == null)
+            if (baseKey == null || baseKey.GetValue("URL Protocol") == null)
             {
                 return false;
             }
@@ -43,7 +42,6 @@ public class ProtocolRegistrationService : IProtocolRegistrationService
 
             var commandValue = commandKey.GetValue(string.Empty) as string;
             return !string.IsNullOrEmpty(commandValue) && commandValue.Contains(appPath, StringComparison.OrdinalIgnoreCase);
-
         }
         catch (Exception ex)
         {
