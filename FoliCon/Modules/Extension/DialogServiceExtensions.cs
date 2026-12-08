@@ -1,16 +1,9 @@
-﻿namespace FoliCon.Modules.Extension;
+namespace FoliCon.Modules.Extension;
 
 [Localizable(false)]
 public static class DialogServiceExtensions
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-
-    public static void ShowMessageBox(this IDialogService dialogService, string message,
-        Action<IDialogResult> callBack)
-    {
-        Logger.Debug(message: "ShowMessageBox called with message: {Message}", message);
-        dialogService.ShowDialog("MessageBox", new DialogParameters($"message={message}"), callBack);
-    }
 
     public static void ShowSearchResult(this IDialogService dialogService, SearchResultDialogParams searchResultDialogParams)
     {
@@ -100,8 +93,15 @@ public static class DialogServiceExtensions
 
     public static void ShowOverlayStore(this IDialogService dialogService, Action<IDialogResult> callBack)
     {
-        Logger.Trace("ShowOverlayStore called");
-        dialogService.ShowDialog("OverlayStore", callBack);
+        Logger.Trace("ShowOverlayStore called -> redirecting to FoliConStore overlays tab");
+        dialogService.ShowFoliConStore(callBack, tab: "overlays");
+    }
+
+    public static void ShowFoliConStore(this IDialogService dialogService, Action<IDialogResult> callBack, string tab = "themes")
+    {
+        Logger.Trace("ShowFoliConStore called with tab: {Tab}", tab);
+        var p = new DialogParameters { { "tab", tab } };
+        dialogService.ShowDialog("FoliConStore", p, callBack);
     }
 
     /// <summary>

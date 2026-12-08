@@ -7,10 +7,13 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
+using System.CodeDom.Compiler;
+using System.Resources;
+using System.Runtime.CompilerServices;
+
 namespace FoliCon.Properties.Langs {
-    using System;
-    
-    
+
+
     /// <summary>
     ///   A strongly-typed resource class, for looking up localized strings, etc.
     /// </summary>
@@ -18,27 +21,27 @@ namespace FoliCon.Properties.Langs {
     // class via a tool like ResGen or Visual Studio.
     // To add or remove a member, edit your .ResX file then rerun ResGen
     // with the /str option, or rebuild your VS project.
-    [global::System.CodeDom.Compiler.GeneratedCodeAttribute("System.Resources.Tools.StronglyTypedResourceBuilder", "4.0.0.0")]
-    [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
-    [global::System.Runtime.CompilerServices.CompilerGeneratedAttribute()]
+    [GeneratedCode("System.Resources.Tools.StronglyTypedResourceBuilder", "4.0.0.0")]
+    [DebuggerNonUserCode()]
+    [CompilerGenerated()]
     public class Lang {
         
-        private static global::System.Resources.ResourceManager resourceMan;
+        private static ResourceManager resourceMan;
         
-        private static global::System.Globalization.CultureInfo resourceCulture;
+        private static CultureInfo resourceCulture;
         
-        [global::System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
+        [SuppressMessage("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
         internal Lang() {
         }
         
         /// <summary>
         ///   Returns the cached ResourceManager instance used by this class.
         /// </summary>
-        [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Advanced)]
-        public static global::System.Resources.ResourceManager ResourceManager {
+        [EditorBrowsable(EditorBrowsableState.Advanced)]
+        public static ResourceManager ResourceManager {
             get {
-                if (object.ReferenceEquals(resourceMan, null)) {
-                    global::System.Resources.ResourceManager temp = new global::System.Resources.ResourceManager("FoliCon.Properties.Langs.Lang", typeof(Lang).Assembly);
+                if (ReferenceEquals(resourceMan, null)) {
+                    ResourceManager temp = new ResourceManager("FoliCon.Properties.Langs.Lang", typeof(Lang).Assembly);
                     resourceMan = temp;
                 }
                 return resourceMan;
@@ -49,8 +52,8 @@ namespace FoliCon.Properties.Langs {
         ///   Overrides the current thread's CurrentUICulture property for all
         ///   resource lookups using this strongly typed resource class.
         /// </summary>
-        [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Advanced)]
-        public static global::System.Globalization.CultureInfo Culture {
+        [EditorBrowsable(EditorBrowsableState.Advanced)]
+        public static CultureInfo Culture {
             get {
                 return resourceCulture;
             }
@@ -1981,6 +1984,15 @@ namespace FoliCon.Properties.Langs {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The Butterfly.
+        /// </summary>
+        public static string ThemeTheButterfly {
+            get {
+                return ResourceManager.GetString("ThemeTheButterfly", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Great! you are using the latest version..
         /// </summary>
         public static string ThisIsLatestVersion {
@@ -3703,6 +3715,40 @@ namespace FoliCon.Properties.Langs {
         /// <summary>
         ///   Looks up a localized string similar to Update all.
         /// </summary>
+        public static string ThemeStoreTitle => ResourceManager.GetString("ThemeStoreTitle", resourceCulture);
+        public static string ThemeStoreThemesAvailable => ResourceManager.GetString("ThemeStoreThemesAvailable", resourceCulture);
+        public static string ThemeStoreInstallToPreview => ResourceManager.GetString("ThemeStoreInstallToPreview", resourceCulture);
+        public static string ThemeStoreInstallToPreviewTooltip => ResourceManager.GetString("ThemeStoreInstallToPreviewTooltip", resourceCulture);
+        public static string ThemeStoreInstalling => ResourceManager.GetString("ThemeStoreInstalling", resourceCulture);
+        public static string ThemeStoreInstalled => ResourceManager.GetString("ThemeStoreInstalled", resourceCulture);
+        public static string ThemeStoreUpdating => ResourceManager.GetString("ThemeStoreUpdating", resourceCulture);
+        public static string ThemeStoreUpdated => ResourceManager.GetString("ThemeStoreUpdated", resourceCulture);
+        public static string ThemeStoreErrorFormat => ResourceManager.GetString("ThemeStoreErrorFormat", resourceCulture);
+        public static string ThemeStoreUninstalled => ResourceManager.GetString("ThemeStoreUninstalled", resourceCulture);
+        public static string ThemeStoreExported => ResourceManager.GetString("ThemeStoreExported", resourceCulture);
+        public static string ThemeStoreExportFailed => ResourceManager.GetString("ThemeStoreExportFailed", resourceCulture);
+        public static string ThemeStoreByAuthorFormat => ResourceManager.GetString("ThemeStoreByAuthorFormat", resourceCulture);
+        public static string ThemeStoreByAuthorSizeFormat => ResourceManager.GetString("ThemeStoreByAuthorSizeFormat", resourceCulture);
+        public static string ThemeStorePreview => ResourceManager.GetString("ThemeStorePreview", resourceCulture);
+        public static string ThemeStorePreviewing => ResourceManager.GetString("ThemeStorePreviewing", resourceCulture);
+        public static string ThemeStoreApply => ResourceManager.GetString("ThemeStoreApply", resourceCulture);
+        public static string ThemeStoreApplied => ResourceManager.GetString("ThemeStoreApplied", resourceCulture);
+        public static string ThemeStoreInstall => ResourceManager.GetString("ThemeStoreInstall", resourceCulture);
+        public static string ThemeStoreUpdate => ResourceManager.GetString("ThemeStoreUpdate", resourceCulture);
+        public static string ThemeStoreExportPackage => ResourceManager.GetString("ThemeStoreExportPackage", resourceCulture);
+        public static string ThemeStoreUninstall => ResourceManager.GetString("ThemeStoreUninstall", resourceCulture);
+        public static string ThemeStoreSearchPlaceholder => ResourceManager.GetString("ThemeStoreSearchPlaceholder", resourceCulture);
+        public static string ThemeStoreRefresh => ResourceManager.GetString("ThemeStoreRefresh", resourceCulture);
+        public static string ThemeStoreRefreshTooltip => ResourceManager.GetString("ThemeStoreRefreshTooltip", resourceCulture);
+        public static string ThemeStoreRevertToOriginal => ResourceManager.GetString("ThemeStoreRevertToOriginal", resourceCulture);
+        public static string ThemeStoreOpenThemesFolder => ResourceManager.GetString("ThemeStoreOpenThemesFolder", resourceCulture);
+        public static string ThemeStoreClose => ResourceManager.GetString("ThemeStoreClose", resourceCulture);
+        public static string ThemeStoreSwatchBackground => ResourceManager.GetString("ThemeStoreSwatchBackground", resourceCulture);
+        public static string ThemeStoreSwatchCard => ResourceManager.GetString("ThemeStoreSwatchCard", resourceCulture);
+        public static string ThemeStoreSwatchPrimary => ResourceManager.GetString("ThemeStoreSwatchPrimary", resourceCulture);
+        public static string ThemeStoreSwatchAccent => ResourceManager.GetString("ThemeStoreSwatchAccent", resourceCulture);
+        public static string ThemeStoreSwatchText => ResourceManager.GetString("ThemeStoreSwatchText", resourceCulture);
+
         public static string OverlayStoreUpdateAll {
             get {
                 return ResourceManager.GetString("OverlayStoreUpdateAll", resourceCulture);
@@ -5158,7 +5204,7 @@ namespace FoliCon.Properties.Langs {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Smart Media Folder Icon Generator &amp; Organizer.
+        ///   Looks up a localized string similar to YOUR MEDIA. YOUR LIBRARY. REIMAGINED..
         /// </summary>
         public static string AboutTagline {
             get {

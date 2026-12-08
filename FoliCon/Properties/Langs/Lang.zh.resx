@@ -621,6 +621,9 @@ and refresh Icon Cache?</value>
   <data name="ThemeSystem" xml:space="preserve">
     <value>System</value>
   </data>
+  <data name="ThemeTheButterfly" xml:space="preserve">
+    <value>蝴蝶</value>
+  </data>
   <data name="Portuguese(PT)" xml:space="preserve">
       <value>Português (PT)</value>
     </data>
@@ -1822,7 +1825,7 @@ and refresh Icon Cache?</value>
     <value>浏览图标模板与叠加层</value>
   </data>
   <data name="AboutTagline" xml:space="preserve">
-    <value>智能媒体文件夹图标生成与整理工具</value>
+    <value>你的媒体。你的媒体库。全新构想。</value>
   </data>
   <data name="AboutVersionTooltip" xml:space="preserve">
     <value>版本 {0} (点击复制)</value>
@@ -2043,4 +2046,63 @@ and refresh Icon Cache?</value>
   <data name="UndoApplyTooltip" xml:space="preserve">
     <value>撤消上次图标应用</value>
   </data>
+  <data name="PackageInstallTheme" xml:space="preserve"><value>安装主题</value></data>
+  <data name="PackageInstallOverlay" xml:space="preserve"><value>安装叠加层</value></data>
+  <data name="PackageReviewSource" xml:space="preserve"><value>安装前请检查软件包及其来源。</value></data>
+  <data name="PackagePreviewUnavailable" xml:space="preserve"><value>预览不可用</value></data>
+  <data name="PackageEnlargePreview" xml:space="preserve"><value>放大预览</value></data>
+  <data name="PackageOpenRepository" xml:space="preserve"><value>打开 GitHub 仓库</value></data>
+  <data name="PackageSizeFormat" xml:space="preserve"><value>下载大小：{0}</value></data>
+  <data name="PackageTypeFormat" xml:space="preserve"><value>类型：{0}</value></data>
+  <data name="PackageThirdPartyWarning" xml:space="preserve"><value>这是第三方仓库。请仅在信任发布者时安装。</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>是否从 GitHub 仓库安装此软件包？</value></data>
+  <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>应用已安装的主题</value></data>
+  <data name="PackagePreviewTitle" xml:space="preserve"><value>软件包预览</value></data>
+  <data name="PackageUnavailable" xml:space="preserve"><value>不可用</value></data>
+  <data name="PackageLoading" xml:space="preserve"><value>正在加载软件包信息...</value></data>
+  <data name="PackageReview" xml:space="preserve"><value>安装前请检查软件包。</value></data>
+  <data name="PackageNotFound" xml:space="preserve"><value>未找到软件包，或仓库不可用。</value></data>
+  <data name="PackageLoadFailed" xml:space="preserve"><value>无法加载软件包：{0}</value></data>
+  <data name="PackageInstalling" xml:space="preserve"><value>正在安装软件包...</value></data>
+  <data name="PackageThemeInstalled" xml:space="preserve"><value>主题已安装。请在主题设置中选择使用。</value></data>
+  <data name="PackageOverlayInstalled" xml:space="preserve"><value>叠加层已安装。请在海报图标配置中选择使用。</value></data>
+  <data name="PackageInstallFailed" xml:space="preserve"><value>安装失败：{0}</value></data>
+  <data name="PackageOpenRepositoryFailed" xml:space="preserve"><value>无法在浏览器中打开仓库。</value></data>
+  <data name="PackageInstalledThemeUnavailable" xml:space="preserve"><value>已安装的主题不再可用。</value></data>
+  <data name="PackageIpcFailed" xml:space="preserve"><value>无法连接到正在运行的 FoliCon。请关闭 FoliCon 后重试。</value></data>
+  <data name="PackageInvalidLink" xml:space="preserve"><value>FoliCon 链接无效或无法打开。</value></data>
+  <data name="PackageOpenLinkFailed" xml:space="preserve"><value>无法打开 FoliCon 链接。详情请查看应用日志。</value></data>
+  <data name="ThemeStoreTitle" xml:space="preserve"><value>FoliCon 社区商店</value></data>
+  <data name="ThemeStoreThemesAvailable" xml:space="preserve"><value>共 {0} 个主题</value></data>
+  <data name="ThemeStoreInstallToPreview" xml:space="preserve"><value>安装主题后即可预览</value></data>
+  <data name="ThemeStoreInstallToPreviewTooltip" xml:space="preserve"><value>安装此主题以进行预览</value></data>
+  <data name="ThemeStoreInstalling" xml:space="preserve"><value>正在安装...</value></data>
+  <data name="ThemeStoreInstalled" xml:space="preserve"><value>已安装</value></data>
+  <data name="ThemeStoreUpdating" xml:space="preserve"><value>正在更新...</value></data>
+  <data name="ThemeStoreUpdated" xml:space="preserve"><value>已更新</value></data>
+  <data name="ThemeStoreErrorFormat" xml:space="preserve"><value>错误：{0}</value></data>
+  <data name="ThemeStoreUninstalled" xml:space="preserve"><value>已卸载</value></data>
+  <data name="ThemeStoreExported" xml:space="preserve"><value>已导出包</value></data>
+  <data name="ThemeStoreExportFailed" xml:space="preserve"><value>导出失败</value></data>
+  <data name="ThemeStoreByAuthorFormat" xml:space="preserve"><value>作者：{0}</value></data>
+  <data name="ThemeStoreByAuthorSizeFormat" xml:space="preserve"><value>作者：{0} · {1}</value></data>
+  <data name="ThemeStorePreview" xml:space="preserve"><value>预览</value></data>
+  <data name="ThemeStorePreviewing" xml:space="preserve"><value>预览中</value></data>
+  <data name="ThemeStoreApply" xml:space="preserve"><value>应用</value></data>
+  <data name="ThemeStoreApplied" xml:space="preserve"><value>已应用</value></data>
+  <data name="ThemeStoreInstall" xml:space="preserve"><value>安装</value></data>
+  <data name="ThemeStoreUpdate" xml:space="preserve"><value>更新</value></data>
+  <data name="ThemeStoreExportPackage" xml:space="preserve"><value>导出为 .folicontheme</value></data>
+  <data name="ThemeStoreUninstall" xml:space="preserve"><value>卸载</value></data>
+  <data name="ThemeStoreSearchPlaceholder" xml:space="preserve"><value>按名称、作者或描述搜索主题...</value></data>
+  <data name="ThemeStoreRefresh" xml:space="preserve"><value>刷新</value></data>
+  <data name="ThemeStoreRefreshTooltip" xml:space="preserve"><value>刷新目录</value></data>
+  <data name="ThemeStoreRevertToOriginal" xml:space="preserve"><value>恢复原主题</value></data>
+  <data name="ThemeStoreOpenThemesFolder" xml:space="preserve"><value>打开主题文件夹</value></data>
+  <data name="ThemeStoreClose" xml:space="preserve"><value>关闭</value></data>
+  <data name="ThemeStoreSwatchBackground" xml:space="preserve"><value>背景色</value></data>
+  <data name="ThemeStoreSwatchCard" xml:space="preserve"><value>卡片 / 区域颜色</value></data>
+  <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>主强调色</value></data>
+  <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>次强调色</value></data>
+  <data name="ThemeStoreSwatchText" xml:space="preserve"><value>前景文字</value></data>
 </root>

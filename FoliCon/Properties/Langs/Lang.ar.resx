@@ -621,6 +621,9 @@
   <data name="ThemeSystem" xml:space="preserve">
     <value>نظام</value>
   </data>
+  <data name="ThemeTheButterfly" xml:space="preserve">
+    <value>الفراشة</value>
+  </data>
   <data name="Portuguese(PT)" xml:space="preserve">
       <value>Português (PT)</value>
     </data>
@@ -1822,7 +1825,7 @@
     <value>استعراض قوالب الأيقونات والتراكبات</value>
   </data>
   <data name="AboutTagline" xml:space="preserve">
-    <value>منشئ ومنظم ذكي لأيقونات مجلدات الوسائط</value>
+    <value>وسائطك. مكتبتك. برؤية جديدة.</value>
   </data>
   <data name="AboutVersionTooltip" xml:space="preserve">
     <value>الإصدار {0} (انقر للنسخ)</value>
@@ -2043,4 +2046,63 @@
   <data name="UndoApplyTooltip" xml:space="preserve">
     <value>التراجع عن تطبيق الأيقونة السابق</value>
   </data>
+  <data name="PackageInstallTheme" xml:space="preserve"><value>تثبيت السمة</value></data>
+  <data name="PackageInstallOverlay" xml:space="preserve"><value>تثبيت التراكب</value></data>
+  <data name="PackageReviewSource" xml:space="preserve"><value>راجع الحزمة ومصدرها قبل التثبيت.</value></data>
+  <data name="PackagePreviewUnavailable" xml:space="preserve"><value>المعاينة غير متاحة</value></data>
+  <data name="PackageEnlargePreview" xml:space="preserve"><value>تكبير المعاينة</value></data>
+  <data name="PackageOpenRepository" xml:space="preserve"><value>فتح مستودع GitHub</value></data>
+  <data name="PackageSizeFormat" xml:space="preserve"><value>حجم التنزيل: {0}</value></data>
+  <data name="PackageTypeFormat" xml:space="preserve"><value>النوع: {0}</value></data>
+  <data name="PackageThirdPartyWarning" xml:space="preserve"><value>هذا مستودع تابع لجهة خارجية. ثبّت الحزمة فقط إذا كنت تثق بالناشر.</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>هل تريد تثبيت هذه الحزمة من مستودع GitHub؟</value></data>
+  <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>تطبيق السمة المثبتة</value></data>
+  <data name="PackagePreviewTitle" xml:space="preserve"><value>معاينة الحزمة</value></data>
+  <data name="PackageUnavailable" xml:space="preserve"><value>غير متاح</value></data>
+  <data name="PackageLoading" xml:space="preserve"><value>جارٍ تحميل معلومات الحزمة...</value></data>
+  <data name="PackageReview" xml:space="preserve"><value>راجع الحزمة قبل التثبيت.</value></data>
+  <data name="PackageNotFound" xml:space="preserve"><value>لم يتم العثور على الحزمة أو المستودع غير متاح.</value></data>
+  <data name="PackageLoadFailed" xml:space="preserve"><value>تعذر تحميل الحزمة: {0}</value></data>
+  <data name="PackageInstalling" xml:space="preserve"><value>جارٍ تثبيت الحزمة...</value></data>
+  <data name="PackageThemeInstalled" xml:space="preserve"><value>تم تثبيت السمة. اخترها من إعدادات السمات لاستخدامها.</value></data>
+  <data name="PackageOverlayInstalled" xml:space="preserve"><value>تم تثبيت التراكب. اختره من إعدادات أيقونة الملصق لاستخدامه.</value></data>
+  <data name="PackageInstallFailed" xml:space="preserve"><value>فشل التثبيت: {0}</value></data>
+  <data name="PackageOpenRepositoryFailed" xml:space="preserve"><value>تعذر فتح المستودع في المتصفح.</value></data>
+  <data name="PackageInstalledThemeUnavailable" xml:space="preserve"><value>السمة المثبتة لم تعد متاحة.</value></data>
+  <data name="PackageIpcFailed" xml:space="preserve"><value>تعذر الاتصال بنسخة FoliCon قيد التشغيل. أغلقها وحاول مجددًا.</value></data>
+  <data name="PackageInvalidLink" xml:space="preserve"><value>رابط FoliCon غير صالح أو تعذر فتحه.</value></data>
+  <data name="PackageOpenLinkFailed" xml:space="preserve"><value>تعذر فتح رابط FoliCon. راجع سجل التطبيق للتفاصيل.</value></data>
+  <data name="ThemeStoreTitle" xml:space="preserve"><value>متجر مجتمع FoliCon</value></data>
+  <data name="ThemeStoreThemesAvailable" xml:space="preserve"><value>{0} سمة متاحة</value></data>
+  <data name="ThemeStoreInstallToPreview" xml:space="preserve"><value>ثبّت السمة لمعاينتها</value></data>
+  <data name="ThemeStoreInstallToPreviewTooltip" xml:space="preserve"><value>ثبّت هذه السمة لمعاينتها</value></data>
+  <data name="ThemeStoreInstalling" xml:space="preserve"><value>جارٍ التثبيت...</value></data>
+  <data name="ThemeStoreInstalled" xml:space="preserve"><value>مثبّتة</value></data>
+  <data name="ThemeStoreUpdating" xml:space="preserve"><value>جارٍ التحديث...</value></data>
+  <data name="ThemeStoreUpdated" xml:space="preserve"><value>تم التحديث</value></data>
+  <data name="ThemeStoreErrorFormat" xml:space="preserve"><value>خطأ: {0}</value></data>
+  <data name="ThemeStoreUninstalled" xml:space="preserve"><value>تمت إزالة التثبيت</value></data>
+  <data name="ThemeStoreExported" xml:space="preserve"><value>تم تصدير الحزمة</value></data>
+  <data name="ThemeStoreExportFailed" xml:space="preserve"><value>فشل التصدير</value></data>
+  <data name="ThemeStoreByAuthorFormat" xml:space="preserve"><value>بواسطة {0}</value></data>
+  <data name="ThemeStoreByAuthorSizeFormat" xml:space="preserve"><value>بواسطة {0} · {1}</value></data>
+  <data name="ThemeStorePreview" xml:space="preserve"><value>معاينة</value></data>
+  <data name="ThemeStorePreviewing" xml:space="preserve"><value>قيد المعاينة</value></data>
+  <data name="ThemeStoreApply" xml:space="preserve"><value>تطبيق</value></data>
+  <data name="ThemeStoreApplied" xml:space="preserve"><value>مطبّقة</value></data>
+  <data name="ThemeStoreInstall" xml:space="preserve"><value>تثبيت</value></data>
+  <data name="ThemeStoreUpdate" xml:space="preserve"><value>تحديث</value></data>
+  <data name="ThemeStoreExportPackage" xml:space="preserve"><value>تصدير كملف .folicontheme</value></data>
+  <data name="ThemeStoreUninstall" xml:space="preserve"><value>إزالة التثبيت</value></data>
+  <data name="ThemeStoreSearchPlaceholder" xml:space="preserve"><value>ابحث عن السمات بالاسم أو المؤلف أو الوصف...</value></data>
+  <data name="ThemeStoreRefresh" xml:space="preserve"><value>تحديث</value></data>
+  <data name="ThemeStoreRefreshTooltip" xml:space="preserve"><value>تحديث الكتالوجات</value></data>
+  <data name="ThemeStoreRevertToOriginal" xml:space="preserve"><value>الرجوع إلى الأصل</value></data>
+  <data name="ThemeStoreOpenThemesFolder" xml:space="preserve"><value>فتح مجلد السمات</value></data>
+  <data name="ThemeStoreClose" xml:space="preserve"><value>إغلاق</value></data>
+  <data name="ThemeStoreSwatchBackground" xml:space="preserve"><value>لون الخلفية</value></data>
+  <data name="ThemeStoreSwatchCard" xml:space="preserve"><value>لون البطاقة / المنطقة</value></data>
+  <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>اللون المميز الأساسي</value></data>
+  <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>اللون المميز الثانوي</value></data>
+  <data name="ThemeStoreSwatchText" xml:space="preserve"><value>لون النص</value></data>
 </root>

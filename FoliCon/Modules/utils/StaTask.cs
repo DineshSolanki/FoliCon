@@ -29,24 +29,4 @@ public static class StaTask
         Logger.Debug("STA task started");
         return tcs.Task;
     }
-
-    public static Task StartStaTask(Action func)
-    {
-        var tcs = new TaskCompletionSource<object>();
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                func();
-                tcs.SetResult(null);
-            }
-            catch (Exception e)
-            {
-                tcs.SetException(e);
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return tcs.Task;
-    }
 }

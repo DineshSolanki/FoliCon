@@ -621,6 +621,9 @@ and refresh Icon Cache?</value>
   <data name="ThemeSystem" xml:space="preserve">
     <value>System</value>
   </data>
+  <data name="ThemeTheButterfly" xml:space="preserve">
+    <value>バタフライ</value>
+  </data>
   <data name="Portuguese(PT)" xml:space="preserve">
       <value>Português (PT)</value>
     </data>
@@ -1822,7 +1825,7 @@ and refresh Icon Cache?</value>
     <value>アイコンテンプレートとオーバーレイを参照</value>
   </data>
   <data name="AboutTagline" xml:space="preserve">
-    <value>スマートなメディアフォルダーアイコン生成＆整理ツール</value>
+    <value>あなたのメディア。あなたのライブラリ。新しく生まれ変わる。</value>
   </data>
   <data name="AboutVersionTooltip" xml:space="preserve">
     <value>バージョン {0} (クリックしてコピー)</value>
@@ -2043,4 +2046,63 @@ and refresh Icon Cache?</value>
   <data name="UndoApplyTooltip" xml:space="preserve">
     <value>直前のアイコン適用を取り消す</value>
   </data>
+  <data name="PackageInstallTheme" xml:space="preserve"><value>テーマをインストール</value></data>
+  <data name="PackageInstallOverlay" xml:space="preserve"><value>オーバーレイをインストール</value></data>
+  <data name="PackageReviewSource" xml:space="preserve"><value>インストール前にパッケージと提供元を確認してください。</value></data>
+  <data name="PackagePreviewUnavailable" xml:space="preserve"><value>プレビューを表示できません</value></data>
+  <data name="PackageEnlargePreview" xml:space="preserve"><value>プレビューを拡大</value></data>
+  <data name="PackageOpenRepository" xml:space="preserve"><value>GitHub リポジトリを開く</value></data>
+  <data name="PackageSizeFormat" xml:space="preserve"><value>ダウンロードサイズ: {0}</value></data>
+  <data name="PackageTypeFormat" xml:space="preserve"><value>種類: {0}</value></data>
+  <data name="PackageThirdPartyWarning" xml:space="preserve"><value>サードパーティのリポジトリです。発行元を信頼できる場合のみインストールしてください。</value></data>
+  <data name="PackageConfirmInstall" xml:space="preserve"><value>GitHub リポジトリからこのパッケージをインストールしますか？</value></data>
+  <data name="PackageApplyInstalledTheme" xml:space="preserve"><value>インストール済みテーマを適用</value></data>
+  <data name="PackagePreviewTitle" xml:space="preserve"><value>パッケージのプレビュー</value></data>
+  <data name="PackageUnavailable" xml:space="preserve"><value>利用不可</value></data>
+  <data name="PackageLoading" xml:space="preserve"><value>パッケージ情報を読み込み中...</value></data>
+  <data name="PackageReview" xml:space="preserve"><value>インストール前にパッケージを確認してください。</value></data>
+  <data name="PackageNotFound" xml:space="preserve"><value>パッケージが見つからないか、リポジトリを利用できません。</value></data>
+  <data name="PackageLoadFailed" xml:space="preserve"><value>パッケージを読み込めません: {0}</value></data>
+  <data name="PackageInstalling" xml:space="preserve"><value>パッケージをインストール中...</value></data>
+  <data name="PackageThemeInstalled" xml:space="preserve"><value>テーマをインストールしました。テーマ設定で選択してください。</value></data>
+  <data name="PackageOverlayInstalled" xml:space="preserve"><value>オーバーレイをインストールしました。ポスターアイコン設定で選択してください。</value></data>
+  <data name="PackageInstallFailed" xml:space="preserve"><value>インストールに失敗しました: {0}</value></data>
+  <data name="PackageOpenRepositoryFailed" xml:space="preserve"><value>ブラウザーでリポジトリを開けませんでした。</value></data>
+  <data name="PackageInstalledThemeUnavailable" xml:space="preserve"><value>インストール済みテーマは利用できなくなりました。</value></data>
+  <data name="PackageIpcFailed" xml:space="preserve"><value>実行中の FoliCon に接続できません。終了して再試行してください。</value></data>
+  <data name="PackageInvalidLink" xml:space="preserve"><value>FoliCon リンクが無効か、開けませんでした。</value></data>
+  <data name="PackageOpenLinkFailed" xml:space="preserve"><value>FoliCon リンクを開けませんでした。詳細はログを確認してください。</value></data>
+  <data name="ThemeStoreTitle" xml:space="preserve"><value>FoliCon コミュニティストア</value></data>
+  <data name="ThemeStoreThemesAvailable" xml:space="preserve"><value>{0} 件のテーマ</value></data>
+  <data name="ThemeStoreInstallToPreview" xml:space="preserve"><value>プレビューするにはテーマをインストールしてください</value></data>
+  <data name="ThemeStoreInstallToPreviewTooltip" xml:space="preserve"><value>このテーマをインストールするとプレビューできます</value></data>
+  <data name="ThemeStoreInstalling" xml:space="preserve"><value>インストール中...</value></data>
+  <data name="ThemeStoreInstalled" xml:space="preserve"><value>インストール済み</value></data>
+  <data name="ThemeStoreUpdating" xml:space="preserve"><value>更新中...</value></data>
+  <data name="ThemeStoreUpdated" xml:space="preserve"><value>更新済み</value></data>
+  <data name="ThemeStoreErrorFormat" xml:space="preserve"><value>エラー: {0}</value></data>
+  <data name="ThemeStoreUninstalled" xml:space="preserve"><value>アンインストール済み</value></data>
+  <data name="ThemeStoreExported" xml:space="preserve"><value>パッケージをエクスポートしました</value></data>
+  <data name="ThemeStoreExportFailed" xml:space="preserve"><value>エクスポートに失敗しました</value></data>
+  <data name="ThemeStoreByAuthorFormat" xml:space="preserve"><value>作者: {0}</value></data>
+  <data name="ThemeStoreByAuthorSizeFormat" xml:space="preserve"><value>作者: {0} · {1}</value></data>
+  <data name="ThemeStorePreview" xml:space="preserve"><value>プレビュー</value></data>
+  <data name="ThemeStorePreviewing" xml:space="preserve"><value>プレビュー中</value></data>
+  <data name="ThemeStoreApply" xml:space="preserve"><value>適用</value></data>
+  <data name="ThemeStoreApplied" xml:space="preserve"><value>適用済み</value></data>
+  <data name="ThemeStoreInstall" xml:space="preserve"><value>インストール</value></data>
+  <data name="ThemeStoreUpdate" xml:space="preserve"><value>更新</value></data>
+  <data name="ThemeStoreExportPackage" xml:space="preserve"><value>.folicontheme としてエクスポート</value></data>
+  <data name="ThemeStoreUninstall" xml:space="preserve"><value>アンインストール</value></data>
+  <data name="ThemeStoreSearchPlaceholder" xml:space="preserve"><value>名前、作者、説明でテーマを検索...</value></data>
+  <data name="ThemeStoreRefresh" xml:space="preserve"><value>再読み込み</value></data>
+  <data name="ThemeStoreRefreshTooltip" xml:space="preserve"><value>カタログを再読み込み</value></data>
+  <data name="ThemeStoreRevertToOriginal" xml:space="preserve"><value>元に戻す</value></data>
+  <data name="ThemeStoreOpenThemesFolder" xml:space="preserve"><value>テーマフォルダーを開く</value></data>
+  <data name="ThemeStoreClose" xml:space="preserve"><value>閉じる</value></data>
+  <data name="ThemeStoreSwatchBackground" xml:space="preserve"><value>背景色</value></data>
+  <data name="ThemeStoreSwatchCard" xml:space="preserve"><value>カード / 領域の色</value></data>
+  <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>メインアクセント</value></data>
+  <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>サブアクセント</value></data>
+  <data name="ThemeStoreSwatchText" xml:space="preserve"><value>文字色</value></data>
 </root>
