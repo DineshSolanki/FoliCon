@@ -5,13 +5,6 @@ public static class DialogServiceExtensions
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-    public static void ShowMessageBox(this IDialogService dialogService, string message,
-        Action<IDialogResult> callBack)
-    {
-        Logger.Debug(message: "ShowMessageBox called with message: {Message}", message);
-        dialogService.ShowDialog("MessageBox", new DialogParameters($"message={message}"), callBack);
-    }
-
     public static void ShowSearchResult(this IDialogService dialogService, SearchResultDialogParams searchResultDialogParams)
     {
         Logger.Trace("ShowSearchResult called with query: {Query} and result: {@Result}", searchResultDialogParams.Query, searchResultDialogParams.Result);
