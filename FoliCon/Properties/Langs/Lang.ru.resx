@@ -2085,4 +2085,37 @@
   <data name="PackageIpcFailed" xml:space="preserve"><value>Не удалось связаться с запущенным FoliCon. Закройте его и повторите попытку.</value></data>
   <data name="PackageInvalidLink" xml:space="preserve"><value>Ссылка FoliCon недействительна или не может быть открыта.</value></data>
   <data name="PackageOpenLinkFailed" xml:space="preserve"><value>Не удалось открыть ссылку FoliCon. Подробности см. в журнале приложения.</value></data>
+  <data name="ThemeStoreTitle" xml:space="preserve"><value>Магазин сообщества FoliCon</value></data>
+  <data name="ThemeStoreThemesAvailable" xml:space="preserve"><value>Доступно тем: {0}</value></data>
+  <data name="ThemeStoreInstallToPreview" xml:space="preserve"><value>Установите тему для предпросмотра</value></data>
+  <data name="ThemeStoreInstallToPreviewTooltip" xml:space="preserve"><value>Установите эту тему, чтобы просмотреть её</value></data>
+  <data name="ThemeStoreInstalling" xml:space="preserve"><value>Установка...</value></data>
+  <data name="ThemeStoreInstalled" xml:space="preserve"><value>Установлено</value></data>
+  <data name="ThemeStoreUpdating" xml:space="preserve"><value>Обновление...</value></data>
+  <data name="ThemeStoreUpdated" xml:space="preserve"><value>Обновлено</value></data>
+  <data name="ThemeStoreErrorFormat" xml:space="preserve"><value>Ошибка: {0}</value></data>
+  <data name="ThemeStoreUninstalled" xml:space="preserve"><value>Удалено</value></data>
+  <data name="ThemeStoreExported" xml:space="preserve"><value>Пакет экспортирован</value></data>
+  <data name="ThemeStoreExportFailed" xml:space="preserve"><value>Ошибка экспорта</value></data>
+  <data name="ThemeStoreByAuthorFormat" xml:space="preserve"><value>автор: {0}</value></data>
+  <data name="ThemeStoreByAuthorSizeFormat" xml:space="preserve"><value>автор: {0} · {1}</value></data>
+  <data name="ThemeStorePreview" xml:space="preserve"><value>Предпросмотр</value></data>
+  <data name="ThemeStorePreviewing" xml:space="preserve"><value>Просмотр</value></data>
+  <data name="ThemeStoreApply" xml:space="preserve"><value>Применить</value></data>
+  <data name="ThemeStoreApplied" xml:space="preserve"><value>Применено</value></data>
+  <data name="ThemeStoreInstall" xml:space="preserve"><value>Установить</value></data>
+  <data name="ThemeStoreUpdate" xml:space="preserve"><value>Обновить</value></data>
+  <data name="ThemeStoreExportPackage" xml:space="preserve"><value>Экспорт в .folicontheme</value></data>
+  <data name="ThemeStoreUninstall" xml:space="preserve"><value>Удалить</value></data>
+  <data name="ThemeStoreSearchPlaceholder" xml:space="preserve"><value>Поиск тем по названию, автору или описанию...</value></data>
+  <data name="ThemeStoreRefresh" xml:space="preserve"><value>Обновить</value></data>
+  <data name="ThemeStoreRefreshTooltip" xml:space="preserve"><value>Обновить каталоги</value></data>
+  <data name="ThemeStoreRevertToOriginal" xml:space="preserve"><value>Вернуть исходную</value></data>
+  <data name="ThemeStoreOpenThemesFolder" xml:space="preserve"><value>Открыть папку тем</value></data>
+  <data name="ThemeStoreClose" xml:space="preserve"><value>Закрыть</value></data>
+  <data name="ThemeStoreSwatchBackground" xml:space="preserve"><value>Цвет фона</value></data>
+  <data name="ThemeStoreSwatchCard" xml:space="preserve"><value>Цвет карточки / области</value></data>
+  <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>Основной акцент</value></data>
+  <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>Дополнительный акцент</value></data>
+  <data name="ThemeStoreSwatchText" xml:space="preserve"><value>Цвет текста</value></data>
 </root>

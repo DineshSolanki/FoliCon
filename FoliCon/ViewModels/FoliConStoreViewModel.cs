@@ -112,7 +112,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
                 return OverlaysViewModel.StatusMessage;
             }
             return string.IsNullOrEmpty(field)
-                ? $"{Themes.Count} themes available"
+                ? string.Format(Lang.ThemeStoreThemesAvailable, Themes.Count)
                 : field;
         }
         set => SetProperty(ref field, value);
@@ -151,7 +151,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
                 if (!value.IsInstalled)
                 {
                     ClearPreviewHintMessages(value);
-                    value.OperationMessage = "Install theme to preview";
+                    value.OperationMessage = Lang.ThemeStoreInstallToPreview;
                 }
                 else if (value.IsActive)
                 {
@@ -204,7 +204,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
     public DelegateCommand CloseCommand { get; }
     public DialogCloseListener RequestClose { get; }
 
-    public string Title { get; private set; } = "FoliCon Community Store";
+    public string Title { get; private set; } = Lang.ThemeStoreTitle;
 
     public bool CanCloseDialog() => true;
 
@@ -214,7 +214,8 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         if (IsPreviewing && _previewSnapshot != null)
         {
             Logger.Info("Reverting live theme preview on FoliConStore dialog close.");
-            MainWindowViewModel.RestoreThemeSnapshot(_previewSnapshot, _themeParser);
+            var snapshot = _previewSnapshot;
+            ApplyTransient(() => MainWindowViewModel.RestoreThemeSnapshot(snapshot, _themeParser));
             _previewSnapshot = null;
             IsPreviewing = false;
             PreviewingThemeName = null;
@@ -340,6 +341,13 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         // Process remote themes: update existing cards or insert new ones at top
         foreach (var entry in remoteCatalog.Themes)
         {
+            // Resolve relative preview URLs against the catalog source so uninstalled themes show thumbnails.
+            var resolvedPreview = ThemeRepositoryService.ResolveCatalogUrl(_themeRepositoryService.BaseUrl, entry.PreviewUrl);
+            if (resolvedPreview != null)
+            {
+                entry.PreviewUrl = resolvedPreview;
+            }
+
             var isInstalled = installedDict.TryGetValue(entry.Id, out var localManifest);
             var isUpdate = _themeRepositoryService.IsUpdateAvailable(entry.Id);
 
@@ -377,7 +385,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         if (!card.IsInstalled)
         {
             ClearPreviewHintMessages(card);
-            card.OperationMessage = "Install theme to preview";
+            card.OperationMessage = Lang.ThemeStoreInstallToPreview;
             return;
         }
         if (card.IsActive)
@@ -400,7 +408,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         // Capture snapshot if this is the start of a preview session
         _previewSnapshot ??= MainWindowViewModel.CaptureThemeSnapshot();
 
-        MainWindowViewModel.ApplyThemeManifest(manifest, _themeParser);
+        ApplyTransient(() => MainWindowViewModel.ApplyThemeManifest(manifest, _themeParser));
         IsPreviewing = true;
         PreviewingThemeName = card.Name;
 
@@ -419,9 +427,26 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         Logger.Info("Live previewing theme '{Id}'", card.Id);
     }
 
+    /// <summary>
+    /// Runs a theme change without persisting it to user settings (live preview / rollback).
+    /// </summary>
+    private static void ApplyTransient(Action action)
+    {
+        var previous = MainWindowViewModel.SuppressThemePersistence;
+        MainWindowViewModel.SuppressThemePersistence = true;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            MainWindowViewModel.SuppressThemePersistence = previous;
+        }
+    }
+
     private void ClearPreviewHintMessages(ThemeCardViewModel? except = null)
     {
-        const string previewHint = "Install theme to preview";
+        var previewHint = Lang.ThemeStoreInstallToPreview;
         foreach (var t in Themes.Where(t => !ReferenceEquals(t, except) && string.Equals(t.OperationMessage, previewHint, StringComparison.Ordinal)))
         {
             t.OperationMessage = string.Empty;
@@ -432,7 +457,8 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
     {
         if (_previewSnapshot != null)
         {
-            MainWindowViewModel.RestoreThemeSnapshot(_previewSnapshot, _themeParser);
+            var snapshot = _previewSnapshot;
+            ApplyTransient(() => MainWindowViewModel.RestoreThemeSnapshot(snapshot, _themeParser));
             _previewSnapshot = null;
         }
         IsPreviewing = false;
@@ -496,7 +522,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         }
 
         card.IsLoading = true;
-        card.OperationMessage = "Installing...";
+        card.OperationMessage = Lang.ThemeStoreInstalling;
 
         var progress = new Progress<(int Percent, string Status)>(p =>
         {
@@ -511,14 +537,14 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
             card.IsInstalled = true;
             card.IsUpdateAvailable = false;
             card.InstalledVersion = manifest.Version;
-            card.OperationMessage = "Installed";
+            card.OperationMessage = Lang.ThemeStoreInstalled;
             PreviewThemeCommand.RaiseCanExecuteChanged();
             UninstallThemeCommand.RaiseCanExecuteChanged();
         }
         catch (Exception ex)
         {
             Logger.Error(ex, "Failed to install theme '{Id}'", card.Id);
-            card.OperationMessage = $"Error: {ex.Message}";
+            card.OperationMessage = string.Format(Lang.ThemeStoreErrorFormat, ex.Message);
         }
         finally
         {
@@ -534,7 +560,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         }
 
         card.IsLoading = true;
-        card.OperationMessage = "Updating...";
+        card.OperationMessage = Lang.ThemeStoreUpdating;
 
         var progress = new Progress<(int Percent, string Status)>(p =>
         {
@@ -545,14 +571,16 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         try
         {
             var manifest = await _themeRepositoryService.UpdateThemeAsync(card.Id, progress);
+            // Replace the cached manifest so preview/apply use the new version.
+            card.InstalledManifest = manifest;
             card.IsUpdateAvailable = false;
             card.InstalledVersion = manifest.Version;
-            card.OperationMessage = "Updated";
+            card.OperationMessage = Lang.ThemeStoreUpdated;
         }
         catch (Exception ex)
         {
             Logger.Error(ex, "Failed to update theme '{Id}'", card.Id);
-            card.OperationMessage = $"Error: {ex.Message}";
+            card.OperationMessage = string.Format(Lang.ThemeStoreErrorFormat, ex.Message);
         }
         finally
         {
@@ -578,7 +606,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
             card.IsActive = false;
             card.IsPreviewing = false;
             card.IsUpdateAvailable = false;
-            card.OperationMessage = "Uninstalled";
+            card.OperationMessage = Lang.ThemeStoreUninstalled;
 
             if (wasPreviewing)
             {
@@ -628,12 +656,12 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
             try
             {
                 await _themeStorageService.ExportThemePackageAsync(card.Id, saveDialog.FileName);
-                card.OperationMessage = "Exported package";
+                card.OperationMessage = Lang.ThemeStoreExported;
             }
             catch (Exception ex)
             {
                 Logger.Error(ex, "Failed to export theme {Id}", card.Id);
-                card.OperationMessage = "Export failed";
+                card.OperationMessage = Lang.ThemeStoreExportFailed;
             }
         }
     }

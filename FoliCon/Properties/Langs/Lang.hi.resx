@@ -2085,4 +2085,37 @@
   <data name="PackageIpcFailed" xml:space="preserve"><value>चल रहे FoliCon से संपर्क नहीं हो सका। FoliCon बंद करके फिर कोशिश करें।</value></data>
   <data name="PackageInvalidLink" xml:space="preserve"><value>FoliCon लिंक अमान्य है या नहीं खुल सका।</value></data>
   <data name="PackageOpenLinkFailed" xml:space="preserve"><value>FoliCon लिंक नहीं खुल सका। विवरण के लिए एप्लिकेशन लॉग देखें।</value></data>
+  <data name="ThemeStoreTitle" xml:space="preserve"><value>FoliCon कम्युनिटी स्टोर</value></data>
+  <data name="ThemeStoreThemesAvailable" xml:space="preserve"><value>{0} थीम उपलब्ध</value></data>
+  <data name="ThemeStoreInstallToPreview" xml:space="preserve"><value>पूर्वावलोकन के लिए थीम इंस्टॉल करें</value></data>
+  <data name="ThemeStoreInstallToPreviewTooltip" xml:space="preserve"><value>पूर्वावलोकन करने के लिए यह थीम इंस्टॉल करें</value></data>
+  <data name="ThemeStoreInstalling" xml:space="preserve"><value>इंस्टॉल हो रहा है...</value></data>
+  <data name="ThemeStoreInstalled" xml:space="preserve"><value>इंस्टॉल हो गया</value></data>
+  <data name="ThemeStoreUpdating" xml:space="preserve"><value>अपडेट हो रहा है...</value></data>
+  <data name="ThemeStoreUpdated" xml:space="preserve"><value>अपडेट हो गया</value></data>
+  <data name="ThemeStoreErrorFormat" xml:space="preserve"><value>त्रुटि: {0}</value></data>
+  <data name="ThemeStoreUninstalled" xml:space="preserve"><value>अनइंस्टॉल हो गया</value></data>
+  <data name="ThemeStoreExported" xml:space="preserve"><value>पैकेज निर्यात हुआ</value></data>
+  <data name="ThemeStoreExportFailed" xml:space="preserve"><value>निर्यात विफल</value></data>
+  <data name="ThemeStoreByAuthorFormat" xml:space="preserve"><value>{0} द्वारा</value></data>
+  <data name="ThemeStoreByAuthorSizeFormat" xml:space="preserve"><value>{0} द्वारा · {1}</value></data>
+  <data name="ThemeStorePreview" xml:space="preserve"><value>पूर्वावलोकन</value></data>
+  <data name="ThemeStorePreviewing" xml:space="preserve"><value>पूर्वावलोकन जारी</value></data>
+  <data name="ThemeStoreApply" xml:space="preserve"><value>लागू करें</value></data>
+  <data name="ThemeStoreApplied" xml:space="preserve"><value>लागू</value></data>
+  <data name="ThemeStoreInstall" xml:space="preserve"><value>इंस्टॉल करें</value></data>
+  <data name="ThemeStoreUpdate" xml:space="preserve"><value>अपडेट करें</value></data>
+  <data name="ThemeStoreExportPackage" xml:space="preserve"><value>.folicontheme के रूप में निर्यात करें</value></data>
+  <data name="ThemeStoreUninstall" xml:space="preserve"><value>अनइंस्टॉल करें</value></data>
+  <data name="ThemeStoreSearchPlaceholder" xml:space="preserve"><value>नाम, लेखक या विवरण से थीम खोजें...</value></data>
+  <data name="ThemeStoreRefresh" xml:space="preserve"><value>रीफ़्रेश</value></data>
+  <data name="ThemeStoreRefreshTooltip" xml:space="preserve"><value>कैटलॉग रीफ़्रेश करें</value></data>
+  <data name="ThemeStoreRevertToOriginal" xml:space="preserve"><value>मूल पर लौटें</value></data>
+  <data name="ThemeStoreOpenThemesFolder" xml:space="preserve"><value>थीम फ़ोल्डर खोलें</value></data>
+  <data name="ThemeStoreClose" xml:space="preserve"><value>बंद करें</value></data>
+  <data name="ThemeStoreSwatchBackground" xml:space="preserve"><value>पृष्ठभूमि रंग</value></data>
+  <data name="ThemeStoreSwatchCard" xml:space="preserve"><value>कार्ड / क्षेत्र रंग</value></data>
+  <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>मुख्य एक्सेंट</value></data>
+  <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>द्वितीयक एक्सेंट</value></data>
+  <data name="ThemeStoreSwatchText" xml:space="preserve"><value>मुख्य टेक्स्ट</value></data>
 </root>

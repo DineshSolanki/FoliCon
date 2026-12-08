@@ -2013,9 +2013,15 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
     }
 
+    /// <summary>
+    /// When true, theme changes are transient (e.g. Store live preview) and must not update
+    /// tracked/persisted theme settings. Only an explicit Apply should persist.
+    /// </summary>
+    public static bool SuppressThemePersistence { get; set; }
+
     private void OnActiveThemeChanged(string? activeId)
     {
-        if (string.IsNullOrEmpty(activeId) || _isSynchronizingTheme)
+        if (string.IsNullOrEmpty(activeId) || _isSynchronizingTheme || SuppressThemePersistence)
         {
             return;
         }

@@ -148,9 +148,14 @@ public partial class MainWindow
             e.Handled = true;
             MoveThemeSelection(combo, delta: -1);
         }
-        else if (e.Key is Key.Enter or Key.Tab)
+        else if (e.Key == Key.Enter)
         {
             e.Handled = true;
+            CommitThemeSelection(combo);
+        }
+        else if (e.Key == Key.Tab && combo.IsDropDownOpen)
+        {
+            // Commit the previewed choice but let Tab/Shift+Tab continue normal focus traversal.
             CommitThemeSelection(combo);
         }
         else if (e.Key == Key.Escape)

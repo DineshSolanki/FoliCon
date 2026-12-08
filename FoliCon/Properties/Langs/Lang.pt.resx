@@ -2084,4 +2084,37 @@ e renovar o cache dos Ícones?</value>
   <data name="PackageIpcFailed" xml:space="preserve"><value>Não foi possível contatar o FoliCon em execução. Feche-o e tente novamente.</value></data>
   <data name="PackageInvalidLink" xml:space="preserve"><value>O link do FoliCon é inválido ou não pôde ser aberto.</value></data>
   <data name="PackageOpenLinkFailed" xml:space="preserve"><value>Não foi possível abrir o link do FoliCon. Consulte o log para detalhes.</value></data>
+  <data name="ThemeStoreTitle" xml:space="preserve"><value>Loja da comunidade FoliCon</value></data>
+  <data name="ThemeStoreThemesAvailable" xml:space="preserve"><value>{0} temas disponíveis</value></data>
+  <data name="ThemeStoreInstallToPreview" xml:space="preserve"><value>Instale o tema para pré-visualizar</value></data>
+  <data name="ThemeStoreInstallToPreviewTooltip" xml:space="preserve"><value>Instale este tema para pré-visualizá-lo</value></data>
+  <data name="ThemeStoreInstalling" xml:space="preserve"><value>Instalando...</value></data>
+  <data name="ThemeStoreInstalled" xml:space="preserve"><value>Instalado</value></data>
+  <data name="ThemeStoreUpdating" xml:space="preserve"><value>Atualizando...</value></data>
+  <data name="ThemeStoreUpdated" xml:space="preserve"><value>Atualizado</value></data>
+  <data name="ThemeStoreErrorFormat" xml:space="preserve"><value>Erro: {0}</value></data>
+  <data name="ThemeStoreUninstalled" xml:space="preserve"><value>Desinstalado</value></data>
+  <data name="ThemeStoreExported" xml:space="preserve"><value>Pacote exportado</value></data>
+  <data name="ThemeStoreExportFailed" xml:space="preserve"><value>Falha ao exportar</value></data>
+  <data name="ThemeStoreByAuthorFormat" xml:space="preserve"><value>por {0}</value></data>
+  <data name="ThemeStoreByAuthorSizeFormat" xml:space="preserve"><value>por {0} · {1}</value></data>
+  <data name="ThemeStorePreview" xml:space="preserve"><value>Pré-visualizar</value></data>
+  <data name="ThemeStorePreviewing" xml:space="preserve"><value>Pré-visualizando</value></data>
+  <data name="ThemeStoreApply" xml:space="preserve"><value>Aplicar</value></data>
+  <data name="ThemeStoreApplied" xml:space="preserve"><value>Aplicado</value></data>
+  <data name="ThemeStoreInstall" xml:space="preserve"><value>Instalar</value></data>
+  <data name="ThemeStoreUpdate" xml:space="preserve"><value>Atualizar</value></data>
+  <data name="ThemeStoreExportPackage" xml:space="preserve"><value>Exportar como .folicontheme</value></data>
+  <data name="ThemeStoreUninstall" xml:space="preserve"><value>Desinstalar</value></data>
+  <data name="ThemeStoreSearchPlaceholder" xml:space="preserve"><value>Pesquisar temas por nome, autor ou descrição...</value></data>
+  <data name="ThemeStoreRefresh" xml:space="preserve"><value>Recarregar</value></data>
+  <data name="ThemeStoreRefreshTooltip" xml:space="preserve"><value>Recarregar catálogos</value></data>
+  <data name="ThemeStoreRevertToOriginal" xml:space="preserve"><value>Restaurar original</value></data>
+  <data name="ThemeStoreOpenThemesFolder" xml:space="preserve"><value>Abrir pasta de temas</value></data>
+  <data name="ThemeStoreClose" xml:space="preserve"><value>Fechar</value></data>
+  <data name="ThemeStoreSwatchBackground" xml:space="preserve"><value>Cor de fundo</value></data>
+  <data name="ThemeStoreSwatchCard" xml:space="preserve"><value>Cor do cartão / região</value></data>
+  <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>Destaque principal</value></data>
+  <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>Destaque secundário</value></data>
+  <data name="ThemeStoreSwatchText" xml:space="preserve"><value>Texto principal</value></data>
 </root>

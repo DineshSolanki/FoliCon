@@ -3751,6 +3751,40 @@ namespace FoliCon.Properties.Langs {
         /// <summary>
         ///   Looks up a localized string similar to Update all.
         /// </summary>
+        public static string ThemeStoreTitle => ResourceManager.GetString("ThemeStoreTitle", resourceCulture);
+        public static string ThemeStoreThemesAvailable => ResourceManager.GetString("ThemeStoreThemesAvailable", resourceCulture);
+        public static string ThemeStoreInstallToPreview => ResourceManager.GetString("ThemeStoreInstallToPreview", resourceCulture);
+        public static string ThemeStoreInstallToPreviewTooltip => ResourceManager.GetString("ThemeStoreInstallToPreviewTooltip", resourceCulture);
+        public static string ThemeStoreInstalling => ResourceManager.GetString("ThemeStoreInstalling", resourceCulture);
+        public static string ThemeStoreInstalled => ResourceManager.GetString("ThemeStoreInstalled", resourceCulture);
+        public static string ThemeStoreUpdating => ResourceManager.GetString("ThemeStoreUpdating", resourceCulture);
+        public static string ThemeStoreUpdated => ResourceManager.GetString("ThemeStoreUpdated", resourceCulture);
+        public static string ThemeStoreErrorFormat => ResourceManager.GetString("ThemeStoreErrorFormat", resourceCulture);
+        public static string ThemeStoreUninstalled => ResourceManager.GetString("ThemeStoreUninstalled", resourceCulture);
+        public static string ThemeStoreExported => ResourceManager.GetString("ThemeStoreExported", resourceCulture);
+        public static string ThemeStoreExportFailed => ResourceManager.GetString("ThemeStoreExportFailed", resourceCulture);
+        public static string ThemeStoreByAuthorFormat => ResourceManager.GetString("ThemeStoreByAuthorFormat", resourceCulture);
+        public static string ThemeStoreByAuthorSizeFormat => ResourceManager.GetString("ThemeStoreByAuthorSizeFormat", resourceCulture);
+        public static string ThemeStorePreview => ResourceManager.GetString("ThemeStorePreview", resourceCulture);
+        public static string ThemeStorePreviewing => ResourceManager.GetString("ThemeStorePreviewing", resourceCulture);
+        public static string ThemeStoreApply => ResourceManager.GetString("ThemeStoreApply", resourceCulture);
+        public static string ThemeStoreApplied => ResourceManager.GetString("ThemeStoreApplied", resourceCulture);
+        public static string ThemeStoreInstall => ResourceManager.GetString("ThemeStoreInstall", resourceCulture);
+        public static string ThemeStoreUpdate => ResourceManager.GetString("ThemeStoreUpdate", resourceCulture);
+        public static string ThemeStoreExportPackage => ResourceManager.GetString("ThemeStoreExportPackage", resourceCulture);
+        public static string ThemeStoreUninstall => ResourceManager.GetString("ThemeStoreUninstall", resourceCulture);
+        public static string ThemeStoreSearchPlaceholder => ResourceManager.GetString("ThemeStoreSearchPlaceholder", resourceCulture);
+        public static string ThemeStoreRefresh => ResourceManager.GetString("ThemeStoreRefresh", resourceCulture);
+        public static string ThemeStoreRefreshTooltip => ResourceManager.GetString("ThemeStoreRefreshTooltip", resourceCulture);
+        public static string ThemeStoreRevertToOriginal => ResourceManager.GetString("ThemeStoreRevertToOriginal", resourceCulture);
+        public static string ThemeStoreOpenThemesFolder => ResourceManager.GetString("ThemeStoreOpenThemesFolder", resourceCulture);
+        public static string ThemeStoreClose => ResourceManager.GetString("ThemeStoreClose", resourceCulture);
+        public static string ThemeStoreSwatchBackground => ResourceManager.GetString("ThemeStoreSwatchBackground", resourceCulture);
+        public static string ThemeStoreSwatchCard => ResourceManager.GetString("ThemeStoreSwatchCard", resourceCulture);
+        public static string ThemeStoreSwatchPrimary => ResourceManager.GetString("ThemeStoreSwatchPrimary", resourceCulture);
+        public static string ThemeStoreSwatchAccent => ResourceManager.GetString("ThemeStoreSwatchAccent", resourceCulture);
+        public static string ThemeStoreSwatchText => ResourceManager.GetString("ThemeStoreSwatchText", resourceCulture);
+
         public static string OverlayStoreUpdateAll {
             get {
                 return ResourceManager.GetString("OverlayStoreUpdateAll", resourceCulture);

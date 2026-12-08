@@ -112,7 +112,7 @@ public class ThemeCardViewModel : BindableBase
     }
 
     public string FormattedSize => FormatSize(SizeBytes);
-    public string AuthorWithSize => string.IsNullOrEmpty(FormattedSize) ? $"by {Author}" : $"by {Author} · {FormattedSize}";
+    public string AuthorWithSize => string.IsNullOrEmpty(FormattedSize) ? string.Format(Lang.ThemeStoreByAuthorFormat, Author) : string.Format(Lang.ThemeStoreByAuthorSizeFormat, Author, FormattedSize);
 
     private static string FormatSize(long bytes)
     {
@@ -299,7 +299,11 @@ public class ThemeCardViewModel : BindableBase
         bitmap.CacheOption = BitmapCacheOption.OnLoad;
         bitmap.UriSource = uri;
         bitmap.EndInit();
-        bitmap.Freeze();
+        // Remote images download asynchronously and cannot be frozen until complete.
+        if (bitmap.CanFreeze)
+        {
+            bitmap.Freeze();
+        }
         return bitmap;
     }
 
