@@ -284,6 +284,7 @@
 
                         <!-- Preview Button -->
                         <Button Grid.Column="0" Margin="0,0,4,0" Height="28" FontSize="11"
+                                AutomationProperties.AutomationId="ThemeCardPreviewBtn"
                                 Visibility="{Binding CanPreview, Converter={StaticResource BoolToVis}}"
                                 Command="{Binding DataContext.PreviewThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                 CommandParameter="{Binding}">
@@ -303,6 +304,7 @@
 
                         <!-- Apply / Install Button -->
                         <Button Height="28" FontSize="11"
+                                AutomationProperties.AutomationId="ThemeCardApplyBtn"
                                 CommandParameter="{Binding}">
                             <Button.Style>
                                 <Style TargetType="Button" BasedOn="{StaticResource ButtonPrimary}">
@@ -337,13 +339,13 @@
                         <!-- More Options (Export / Delete) -->
                         <Menu Grid.Column="2" Margin="6,0,0,0" Background="Transparent" VerticalAlignment="Center"
                               Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}">
-                            <MenuItem Header="···" FontWeight="Bold" FontSize="14" Padding="6,2"
+                            <MenuItem AutomationProperties.AutomationId="ThemeCardMoreMenu" Header="···" FontWeight="Bold" FontSize="14" Padding="6,2"
                                       Foreground="{DynamicResource PrimaryTextBrush}">
-                                <MenuItem Header="{extension:Lang Key={x:Static langs:LangKeys.ThemeStoreExportPackage}}"
+                                <MenuItem AutomationProperties.AutomationId="ThemeCardExportMenuItem" Header="{extension:Lang Key={x:Static langs:LangKeys.ThemeStoreExportPackage}}"
                                           Command="{Binding DataContext.ExportThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                           CommandParameter="{Binding}"
                                           Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}" />
-                                <MenuItem Header="{extension:Lang Key={x:Static langs:LangKeys.ThemeStoreUninstall}}"
+                                <MenuItem AutomationProperties.AutomationId="ThemeCardUninstallMenuItem" Header="{extension:Lang Key={x:Static langs:LangKeys.ThemeStoreUninstall}}"
                                           Command="{Binding DataContext.UninstallThemeCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                           CommandParameter="{Binding}"
                                           Visibility="{Binding CanUninstall, Converter={StaticResource BoolToVis}}" />
@@ -407,21 +409,24 @@
                     <Grid>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Stretch"
                                     Visibility="{Binding IsLoading, Converter={StaticResource InvertedBoolToVis}}">
-                            <Button Content="{extension:Lang Key={x:Static langs:LangKeys.OverlayStoreInstall}}"
+                            <Button AutomationProperties.AutomationId="OverlayCardInstallBtn"
+                                    Content="{extension:Lang Key={x:Static langs:LangKeys.OverlayStoreInstall}}"
                                     Command="{Binding DataContext.InstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                     CommandParameter="{Binding}"
                                     Visibility="{Binding IsInstalled, Converter={StaticResource InvertedBoolToVis}}"
                                     Style="{StaticResource ButtonPrimary}"
                                     Height="28" Padding="14,0" FontSize="11.5"
                                     HorizontalAlignment="Left" />
-                            <Button Content="{extension:Lang Key={x:Static langs:LangKeys.OverlayStoreUpdate}}"
+                            <Button AutomationProperties.AutomationId="OverlayCardUpdateBtn"
+                                    Content="{extension:Lang Key={x:Static langs:LangKeys.OverlayStoreUpdate}}"
                                     Command="{Binding DataContext.UpdateCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                     CommandParameter="{Binding}"
                                     Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVis}}"
                                     Style="{StaticResource ButtonPrimary}"
                                     Height="28" Padding="14,0" FontSize="11.5"
                                     HorizontalAlignment="Left" />
-                            <Button Content="{extension:Lang Key={x:Static langs:LangKeys.OverlayStoreRemove}}"
+                            <Button AutomationProperties.AutomationId="OverlayCardRemoveBtn"
+                                    Content="{extension:Lang Key={x:Static langs:LangKeys.OverlayStoreRemove}}"
                                     Command="{Binding DataContext.UninstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                     CommandParameter="{Binding}"
                                     Visibility="{Binding IsInstalled, Converter={StaticResource BoolToVis}}"
@@ -494,13 +499,15 @@
                     <StackPanel Grid.Row="0" Grid.Column="3" Orientation="Horizontal"
                                 VerticalAlignment="Center"
                                 Visibility="{Binding IsLoading, Converter={StaticResource InvertedBoolToVis}}">
-                        <Button Content="{extension:Lang Key={x:Static langs:LangKeys.OverlayStoreUpdate}}"
+                        <Button AutomationProperties.AutomationId="OverlayRowUpdateBtn"
+                                Content="{extension:Lang Key={x:Static langs:LangKeys.OverlayStoreUpdate}}"
                                 Command="{Binding DataContext.UpdateCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                 CommandParameter="{Binding}"
                                 Visibility="{Binding IsUpdateAvailable, Converter={StaticResource BoolToVis}}"
                                 Style="{StaticResource ButtonPrimary}"
                                 Height="28" Padding="14,0" FontSize="11.5" />
-                        <Button Content="{extension:Lang Key={x:Static langs:LangKeys.OverlayStoreRemove}}"
+                        <Button AutomationProperties.AutomationId="OverlayRowRemoveBtn"
+                                Content="{extension:Lang Key={x:Static langs:LangKeys.OverlayStoreRemove}}"
                                 Command="{Binding DataContext.UninstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                 CommandParameter="{Binding}"
                                 Style="{StaticResource ButtonDefault}"
@@ -570,7 +577,7 @@
                               Visibility="{Binding IsThemesTabSelected, Converter={StaticResource BoolToVis}}" />
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{DynamicResource ButtonDefault}" Height="30" Padding="12,0"
+                    <Button AutomationProperties.AutomationId="StoreRefreshBtn" Style="{DynamicResource ButtonDefault}" Height="30" Padding="12,0"
                             Command="{Binding RefreshCommand}" ToolTip="{extension:Lang Key={x:Static langs:LangKeys.ThemeStoreRefreshTooltip}}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Data="{StaticResource RefreshGeometry}" Width="12" Height="12" Stretch="Uniform"
@@ -599,7 +606,8 @@
 
                 <Button Grid.Column="1" Content="{extension:Lang Key={x:Static langs:LangKeys.ThemeStoreRevertToOriginal}}" Height="26" Padding="12,0" FontSize="11.5"
                         Style="{DynamicResource ButtonDefault}"
-                        Command="{Binding RevertPreviewCommand}" />
+                        Command="{Binding RevertPreviewCommand}"
+                        AutomationProperties.AutomationId="StoreRevertPreviewBtn" />
             </Grid>
         </Border>
 
@@ -847,6 +855,7 @@
 
                                     <!-- Update All Button -->
                                     <Button Grid.Row="0"
+                                            AutomationProperties.AutomationId="StoreUpdateAllBtn"
                                             Command="{Binding UpdateAllCommand}"
                                             Style="{StaticResource ButtonPrimary}"
                                             Height="30"
@@ -894,7 +903,7 @@
 
                 <!-- Left Action: Open Themes Folder (available on Themes tab) -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal">
-                    <Button Style="{DynamicResource ButtonDefault}" Height="28" Padding="10,0"
+                    <Button AutomationProperties.AutomationId="StoreOpenThemesFolderBtn" Style="{DynamicResource ButtonDefault}" Height="28" Padding="10,0"
                             Command="{Binding OpenThemesFolderCommand}"
                             Visibility="{Binding IsThemesTabSelected, Converter={StaticResource BoolToVis}}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -916,7 +925,8 @@
                 <Button Grid.Column="2" Content="{extension:Lang Key={x:Static langs:LangKeys.ThemeStoreClose}}" Height="28" Padding="20,0" FontSize="11.5"
                         Style="{DynamicResource ButtonDefault}"
                         IsDefault="True" IsCancel="True"
-                        Command="{Binding CloseCommand}" />
+                        Command="{Binding CloseCommand}"
+                        AutomationProperties.AutomationId="StoreCloseBtn" />
             </Grid>
         </Border>
     </Grid>

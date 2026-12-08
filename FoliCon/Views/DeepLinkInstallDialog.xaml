@@ -172,7 +172,7 @@
                                             </Style>
                                         </Border.Style>
                                     </Border>
-                                    <Button Click="Preview_Click" Padding="0" BorderBrush="Transparent" Background="Transparent"
+                                    <Button AutomationProperties.AutomationId="DeepLinkEnlargeBtn" Click="Preview_Click" Padding="0" BorderBrush="Transparent" Background="Transparent"
                                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
                                             ToolTip="{Binding Source={StaticResource FoliConLangs}, Path=[PackageEnlargePreview]}"
                                             AutomationProperties.Name="{Binding Source={StaticResource FoliConLangs}, Path=[PackageEnlargePreview]}">
@@ -322,15 +322,15 @@
                         </DockPanel>
                         <WrapPanel Grid.Column="1" x:Name="DialogActions" HorizontalAlignment="Right" VerticalAlignment="Center"
                                    MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
-                            <Button Style="{StaticResource DialogButton}" Command="{Binding ApplyPreviewCommand}" Margin="0,0,8,0"
+                            <Button AutomationProperties.AutomationId="DeepLinkApplyPreviewBtn" Style="{StaticResource DialogButton}" Command="{Binding ApplyPreviewCommand}" Margin="0,0,8,0"
                                     Visibility="{Binding CanApplyPreview, Converter={StaticResource BoolVisibility}}">
                                 <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackageApplyInstalledTheme]}" TextWrapping="Wrap" />
                             </Button>
-                            <Button Style="{StaticResource DialogButton}" Command="{Binding CancelCommand}" IsCancel="True" IsDefault="True"
+                            <Button AutomationProperties.AutomationId="DeepLinkCancelBtn" Style="{StaticResource DialogButton}" Command="{Binding CancelCommand}" IsCancel="True" IsDefault="True"
                                     MinWidth="114" Margin="0,0,8,0">
                                 <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=Cancel}" TextWrapping="Wrap" />
                             </Button>
-                            <Button Style="{StaticResource DialogButton}" Command="{Binding InstallCommand}"
+                            <Button AutomationProperties.AutomationId="DeepLinkInstallBtn" Style="{StaticResource DialogButton}" Command="{Binding InstallCommand}"
                                     Background="{DynamicResource PrimaryActionGradientBrush}" BorderBrush="{DynamicResource PrimaryBrush}"
                                     Foreground="White" MinWidth="144">
                                 <DockPanel>

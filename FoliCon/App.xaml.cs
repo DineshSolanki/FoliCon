@@ -101,6 +101,23 @@ public partial class App
         try
         {
             var cmdArgs = ProcessUtils.GetCmdArgs();
+            if (cmdArgs.TryGetValue("capture", out var captureDir))
+            {
+                if (cmdArgs.TryGetValue("capture-scale", out var scaleText)
+                    && double.TryParse(scaleText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var scale)
+                    && scale is > 0 and <= 4)
+                {
+                    Modules.Capture.ScreenCaptureService.Scale = scale;
+                }
+                if (cmdArgs.TryGetValue("capture-folder", out var captureFolder) && Directory.Exists(captureFolder))
+                {
+                    Modules.Capture.ScreenCaptureService.CaptureFolder = captureFolder;
+                }
+                Modules.Capture.ScreenCaptureService.CapturePro = cmdArgs.ContainsKey("capture-pro");
+                Modules.Capture.ScreenCaptureService.CaptureThemes = cmdArgs.ContainsKey("capture-themes");
+                StartScreenCapture(captureDir);
+                return;
+            }
             if (cmdArgs.TryGetValue("deeplink", out var deeplink))
             {
                 QueueDeepLink(deeplink);
@@ -110,6 +127,29 @@ public partial class App
         {
             Logger.Warn(ex, "Failed to process initial deeplink argument");
         }
+    }
+
+    private void StartScreenCapture(string captureDir)
+    {
+        var outputDir = captureDir == "true"
+            ? Path.Combine(Environment.CurrentDirectory, "docs", "screenshots")
+            : Path.GetFullPath(captureDir);
+
+        _ = Dispatcher.BeginInvoke(async () =>
+        {
+            var exitCode = 0;
+            try
+            {
+                var shell = MainWindow ?? throw new InvalidOperationException("Shell window not created");
+                await Container.Resolve<Modules.Capture.ScreenCaptureService>().RunAsync(shell, outputDir);
+            }
+            catch (Exception ex)
+            {
+                Logger.Error(ex, "Screen capture failed");
+                exitCode = 1;
+            }
+            Shutdown(exitCode);
+        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     private void ReceiveForwardedArguments(string jsonArgs)
