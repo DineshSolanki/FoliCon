@@ -12,17 +12,5 @@ public enum FoliconThemes
     //[LocalizedDescription("ThemeSystem", typeof(Lang))]
     System,
 
-    TheButterfly,
-
-    TokyoNeon,
-
-    MicaDarkObsidian,
-
-    NordicPine,
-
-    Cinema35mm,
-
-    Love,
-
-    Corporate
+    TheButterfly
 }

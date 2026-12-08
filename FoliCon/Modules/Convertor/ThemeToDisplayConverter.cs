@@ -13,12 +13,6 @@ public sealed class ThemeToDisplayConverter : IValueConverter
             FoliconThemes.Dark => Lang.ThemeDark,
             FoliconThemes.System => Lang.ThemeSystem,
             FoliconThemes.TheButterfly => Lang.ThemeTheButterfly,
-            FoliconThemes.TokyoNeon => Lang.ThemeTokyoNeon,
-            FoliconThemes.MicaDarkObsidian => Lang.ThemeMicaDarkObsidian,
-            FoliconThemes.NordicPine => Lang.ThemeNordicPine,
-            FoliconThemes.Cinema35mm => Lang.ThemeCinema35mm,
-            FoliconThemes.Love => Lang.ThemeLove,
-            FoliconThemes.Corporate => "Corporate Modern",
             _ => theme.ToString()
         };
     }

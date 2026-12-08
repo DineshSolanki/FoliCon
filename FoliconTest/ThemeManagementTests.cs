@@ -186,26 +186,6 @@ public class ThemeManagementTests
             Assert.Equal(ApplicationTheme.Dark, ThemeManager.Current.ApplicationTheme);
             Assert.False(ThemeManager.Current.UsingSystemTheme);
 
-            // Apply Tokyo Neon theme
-            MainWindowViewModel.ApplyAppTheme(FoliconThemes.TokyoNeon);
-            Assert.Equal(ApplicationTheme.Dark, ThemeManager.Current.ApplicationTheme);
-            Assert.False(ThemeManager.Current.UsingSystemTheme);
-
-            // Apply Nordic Pine theme
-            MainWindowViewModel.ApplyAppTheme(FoliconThemes.NordicPine);
-            Assert.Equal(ApplicationTheme.Dark, ThemeManager.Current.ApplicationTheme);
-            Assert.False(ThemeManager.Current.UsingSystemTheme);
-
-            // Apply Cinema 35mm theme
-            MainWindowViewModel.ApplyAppTheme(FoliconThemes.Cinema35mm);
-            Assert.Equal(ApplicationTheme.Dark, ThemeManager.Current.ApplicationTheme);
-            Assert.False(ThemeManager.Current.UsingSystemTheme);
-
-            // Apply Mica Dark Obsidian theme
-            MainWindowViewModel.ApplyAppTheme(FoliconThemes.MicaDarkObsidian);
-            Assert.Equal(ApplicationTheme.Dark, ThemeManager.Current.ApplicationTheme);
-            Assert.False(ThemeManager.Current.UsingSystemTheme);
-
             // Revert to System theme
             MainWindowViewModel.ApplyAppTheme(FoliconThemes.System);
             Assert.True(ThemeManager.Current.UsingSystemTheme);
@@ -226,10 +206,6 @@ public class ThemeManagementTests
     [InlineData(FoliconThemes.Light, false)]
     [InlineData(FoliconThemes.Dark, true)]
     [InlineData(FoliconThemes.TheButterfly, true)]
-    [InlineData(FoliconThemes.TokyoNeon, true)]
-    [InlineData(FoliconThemes.MicaDarkObsidian, true)]
-    [InlineData(FoliconThemes.NordicPine, true)]
-    [InlineData(FoliconThemes.Cinema35mm, true)]
     public void IsDarkTheme_ReturnsExpectedValueForExplicitThemes(FoliconThemes theme, bool expected)
     {
         using var host = new WpfTestHost();
@@ -268,21 +244,21 @@ public class ThemeManagementTests
             Assert.Equal(Color.FromArgb(0xD9, 0x1C, 0x1C, 0x1C), darkBrush.Color);
 
             // 3. Custom Cinema 35mm Theme
-            MainWindowViewModel.ApplyAppTheme(FoliconThemes.Cinema35mm);
+            MainWindowViewModel.ApplyThemeManifest(store.Storage.GetThemeById("cinema-35mm")!, new HybridThemeParser());
             Assert.True(MainWindowViewModel.IsCurrentThemeDark());
             var cinemaBrush = Application.Current.Resources["WindowBackdropBrush"] as SolidColorBrush;
             Assert.NotNull(cinemaBrush);
             Assert.Equal(Color.FromArgb(0xD9, 0x14, 0x12, 0x10), cinemaBrush.Color);
 
             // 4. Custom Tokyo Neon Theme
-            MainWindowViewModel.ApplyAppTheme(FoliconThemes.TokyoNeon);
+            MainWindowViewModel.ApplyThemeManifest(store.Storage.GetThemeById("tokyo-neon")!, new HybridThemeParser());
             Assert.True(MainWindowViewModel.IsCurrentThemeDark());
             var tokyoBrush = Application.Current.Resources["WindowBackdropBrush"] as SolidColorBrush;
             Assert.NotNull(tokyoBrush);
             Assert.Equal(Color.FromArgb(0xD9, 0x0B, 0x0E, 0x17), tokyoBrush.Color);
 
             // 5. Custom Mica Dark Obsidian Theme
-            MainWindowViewModel.ApplyAppTheme(FoliconThemes.MicaDarkObsidian);
+            MainWindowViewModel.ApplyThemeManifest(store.Storage.GetThemeById("mica-dark-obsidian")!, new HybridThemeParser());
             Assert.True(MainWindowViewModel.IsCurrentThemeDark());
             var obsidianBrush = Application.Current.Resources["WindowBackdropBrush"] as SolidColorBrush;
             Assert.NotNull(obsidianBrush);
@@ -311,8 +287,8 @@ public class ThemeManagementTests
             var initialSnapshot = MainWindowViewModel.CaptureThemeSnapshot();
             try
             {
-                MainWindowViewModel.ApplyAppTheme(FoliconThemes.TokyoNeon);
-                Assert.Equal("tokyo-neon", MainWindowViewModel.ActiveThemeId);
+                MainWindowViewModel.ApplyAppTheme(FoliconThemes.TheButterfly);
+                Assert.Equal("the-butterfly", MainWindowViewModel.ActiveThemeId);
 
                 // Live preview simulation: rollback snapshot
                 MainWindowViewModel.RestoreThemeSnapshot(initialSnapshot);

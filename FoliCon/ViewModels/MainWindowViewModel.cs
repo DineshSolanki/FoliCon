@@ -1760,12 +1760,6 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     private const string ThemeIdDark = "dark";
     private const string ThemeIdSystem = "system";
     private const string ThemeIdTheButterfly = "the-butterfly";
-    private const string ThemeIdTokyoNeon = "tokyo-neon";
-    private const string ThemeIdMicaDarkObsidian = "mica-dark-obsidian";
-    private const string ThemeIdNordicPine = "nordic-pine";
-    private const string ThemeIdCinema35mm = "cinema-35mm";
-    private const string ThemeIdLove = "love";
-    private const string ThemeIdCorporate = "corporate";
 
     private static void SetActiveThemeStorageService(IThemeStorageService? service) =>
         _activeThemeStorageService = service;
@@ -1798,12 +1792,6 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             FoliconThemes.Dark => ThemeIdDark,
             FoliconThemes.System => ThemeIdSystem,
             FoliconThemes.TheButterfly => ThemeIdTheButterfly,
-            FoliconThemes.TokyoNeon => ThemeIdTokyoNeon,
-            FoliconThemes.MicaDarkObsidian => ThemeIdMicaDarkObsidian,
-            FoliconThemes.NordicPine => ThemeIdNordicPine,
-            FoliconThemes.Cinema35mm => ThemeIdCinema35mm,
-            FoliconThemes.Love => ThemeIdLove,
-            FoliconThemes.Corporate => ThemeIdCorporate,
             _ => ThemeIdSystem
         };
         ActiveThemeManifest = BuiltInThemes.GetAll().FirstOrDefault(t => string.Equals(t.Id, ActiveThemeId, StringComparison.OrdinalIgnoreCase));
@@ -1832,35 +1820,6 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                 ThemeManager.Current.ApplicationTheme = ApplicationTheme.Dark;
                 ThemeManager.Current.UsingSystemTheme = false;
                 customThemeDict = ApplyCustomThemeOverride("ThemeTheButterfly.xaml");
-                break;
-            case FoliconThemes.TokyoNeon:
-            case FoliconThemes.MicaDarkObsidian:
-            case FoliconThemes.NordicPine:
-            case FoliconThemes.Cinema35mm:
-            case FoliconThemes.Love:
-            case FoliconThemes.Corporate:
-                var communityId = theme switch
-                {
-                    FoliconThemes.TokyoNeon => ThemeIdTokyoNeon,
-                    FoliconThemes.MicaDarkObsidian => ThemeIdMicaDarkObsidian,
-                    FoliconThemes.NordicPine => ThemeIdNordicPine,
-                    FoliconThemes.Cinema35mm => ThemeIdCinema35mm,
-                    FoliconThemes.Love => ThemeIdLove,
-                    FoliconThemes.Corporate => ThemeIdCorporate,
-                    _ => ThemeIdDark
-                };
-                var manifest = _activeThemeStorageService?.GetThemeById(communityId)
-                    ?? new ThemeStorageService().GetThemeById(communityId);
-                if (manifest != null)
-                {
-                    var parser = new HybridThemeParser();
-                    var dict = parser.SynthesizeResourceDictionary(manifest, _activeThemeStorageService?.GetUserCustomization(manifest.Id));
-                    ApplyCommunityTheme(manifest, dict);
-                    return;
-                }
-                ThemeManager.Current.ApplicationTheme = ApplicationTheme.Dark;
-                ThemeManager.Current.UsingSystemTheme = false;
-                ApplyCustomThemeOverride(null);
                 break;
             default:
                 ThemeManager.Current.UsingSystemTheme = true;
@@ -1926,12 +1885,6 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                 ThemeIdLight => FoliconThemes.Light,
                 ThemeIdDark => FoliconThemes.Dark,
                 ThemeIdTheButterfly => FoliconThemes.TheButterfly,
-                ThemeIdTokyoNeon => FoliconThemes.TokyoNeon,
-                ThemeIdMicaDarkObsidian => FoliconThemes.MicaDarkObsidian,
-                ThemeIdNordicPine => FoliconThemes.NordicPine,
-                ThemeIdCinema35mm => FoliconThemes.Cinema35mm,
-                ThemeIdLove => FoliconThemes.Love,
-                ThemeIdCorporate => FoliconThemes.Corporate,
                 ThemeIdSystem => FoliconThemes.System,
                 _ => null
             };
@@ -2061,17 +2014,9 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         {
             var builtInEnum = manifest.Id.ToLowerInvariant() switch
             {
-                "light" => FoliconThemes.Light,
-                "dark" => FoliconThemes.Dark,
-                "the-butterfly" => FoliconThemes.TheButterfly,
-                "tokyo-neon" => FoliconThemes.TokyoNeon,
-                "mica-dark-obsidian" => FoliconThemes.MicaDarkObsidian,
-                "nordic-pine" => FoliconThemes.NordicPine,
-                "cinema-35mm" => FoliconThemes.Cinema35mm,
-
-                "love" => FoliconThemes.Love,
-                "corporate" => FoliconThemes.Corporate,
-
+                ThemeIdLight => FoliconThemes.Light,
+                ThemeIdDark => FoliconThemes.Dark,
+                ThemeIdTheButterfly => FoliconThemes.TheButterfly,
                 _ => FoliconThemes.System
             };
             ApplyAppTheme(builtInEnum);
@@ -2130,13 +2075,6 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             FoliconThemes.Light => false,
             FoliconThemes.Dark => true,
             FoliconThemes.TheButterfly => true,
-            FoliconThemes.TokyoNeon => true,
-            FoliconThemes.MicaDarkObsidian => true,
-            FoliconThemes.NordicPine => true,
-            FoliconThemes.Cinema35mm => true,
-
-            FoliconThemes.Love => true,
-            FoliconThemes.Corporate => true,
             FoliconThemes.System => IsSystemThemeDark(),
             _ => IsSystemThemeDark()
         };
@@ -2267,15 +2205,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             for (var i = merged.Count - 1; i >= 0; i--)
             {
                 var dict = merged[i];
-                if (dict.Source != null && (
-                    dict.Source.OriginalString.Contains("ThemeTheButterfly", StringComparison.OrdinalIgnoreCase) ||
-                    dict.Source.OriginalString.Contains("ThemeTokyoNeon", StringComparison.OrdinalIgnoreCase) ||
-                    dict.Source.OriginalString.Contains("ThemeMicaDarkObsidian", StringComparison.OrdinalIgnoreCase) ||
-                    dict.Source.OriginalString.Contains("ThemeNordicPine", StringComparison.OrdinalIgnoreCase) ||
-                    dict.Source.OriginalString.Contains("ThemeCinema35mm", StringComparison.OrdinalIgnoreCase) ||
-
-                    dict.Source.OriginalString.Contains("ThemeLove", StringComparison.OrdinalIgnoreCase) ||
-                    dict.Source.OriginalString.Contains("ThemeCorporate", StringComparison.OrdinalIgnoreCase)))
+                if (dict.Source != null &&
+                    dict.Source.OriginalString.Contains("ThemeTheButterfly", StringComparison.OrdinalIgnoreCase))
                 {
                     merged.RemoveAt(i);
                 }

@@ -278,7 +278,7 @@ public class ComposableThemeEngineTests
             try
             {
             // 1. Switch to Corporate Modern
-            MainWindowViewModel.ApplyAppTheme(FoliconThemes.Corporate);
+            MainWindowViewModel.ApplyThemeManifest(store.Storage.GetThemeById("corporate")!, new HybridThemeParser());
             Assert.Equal("corporate", MainWindowViewModel.ActiveThemeId);
             Assert.True(MainWindowViewModel.IsCurrentThemeDark());
 
@@ -295,7 +295,7 @@ public class ComposableThemeEngineTests
             }
 
             // 2. Switch to Love Living Theme
-            MainWindowViewModel.ApplyAppTheme(FoliconThemes.Love);
+            MainWindowViewModel.ApplyThemeManifest(store.Storage.GetThemeById("love")!, new HybridThemeParser());
             Assert.Equal("love", MainWindowViewModel.ActiveThemeId);
 
             if (Application.Current != null)

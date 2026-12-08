@@ -23,11 +23,6 @@ public class ThemeToDisplayConverterTests
     [InlineData(FoliconThemes.Dark, "Dark")]
     [InlineData(FoliconThemes.System, "System")]
     [InlineData(FoliconThemes.TheButterfly, "The Butterfly")]
-    [InlineData(FoliconThemes.TokyoNeon, "Tokyo Neon")]
-    [InlineData(FoliconThemes.MicaDarkObsidian, "Mica Dark Obsidian")]
-    [InlineData(FoliconThemes.NordicPine, "Nordic Pine")]
-    [InlineData(FoliconThemes.Cinema35mm, "Cinema 35mm")]
-    [InlineData(FoliconThemes.Love, "Love")]
     public void ThemeToDisplayConverter_ConvertsAllThemesAccurately(FoliconThemes theme, string expected)
     {
         var converter = new ThemeToDisplayConverter();

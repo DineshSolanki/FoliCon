@@ -1993,42 +1993,6 @@ namespace FoliCon.Properties.Langs {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tokyo Neon.
-        /// </summary>
-        public static string ThemeTokyoNeon {
-            get {
-                return ResourceManager.GetString("ThemeTokyoNeon", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Mica Dark Obsidian.
-        /// </summary>
-        public static string ThemeMicaDarkObsidian {
-            get {
-                return ResourceManager.GetString("ThemeMicaDarkObsidian", resourceCulture);
-            }
-        }
-
-        public static string ThemeNordicPine {
-            get {
-                return ResourceManager.GetString("ThemeNordicPine", resourceCulture);
-            }
-        }
-
-        public static string ThemeCinema35mm {
-            get {
-                return ResourceManager.GetString("ThemeCinema35mm", resourceCulture);
-            }
-        }
-
-        public static string ThemeLove {
-            get {
-                return ResourceManager.GetString("ThemeLove", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Great! you are using the latest version..
         /// </summary>
         public static string ThisIsLatestVersion {

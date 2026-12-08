@@ -1,5 +1,6 @@
 using System.Windows.Interop;
 using FoliCon.Models.Enums;
+using FoliCon.Modules.Themes;
 using FoliCon.Modules.UI;
 using FoliCon.ViewModels;
 using HandyControl.Tools.Interop;
@@ -122,7 +123,7 @@ public class WindowBackdropHelperTests
             TempThemeStore.UseForMainWindow(store.Storage);
             try
             {
-                MainWindowViewModel.ApplyAppTheme(FoliconThemes.NordicPine);
+                MainWindowViewModel.ApplyThemeManifest(store.Storage.GetThemeById("nordic-pine")!, new HybridThemeParser());
 
                 var handy = new HandyWindow();
                 handy.ApplyTemplate();
