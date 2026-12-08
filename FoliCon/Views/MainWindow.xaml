@@ -588,57 +588,6 @@
                             </MenuItem>
                         </MenuItem>
 
-                        <MenuItem Header="{extension:Lang Key={x:Static langs:LangKeys.Theme}}">
-                            <MenuItem.Icon>
-                                <Path Data="{StaticResource PaletteGeometry}" Style="{StaticResource MenuIconPathStyle}" />
-                            </MenuItem.Icon>
-                            <Border Background="{DynamicResource RegionBrush}"
-                                    BorderBrush="{DynamicResource BorderBrush}"
-                                    BorderThickness="1" CornerRadius="6"
-                                    Padding="14,12" Margin="4">
-                                <StackPanel Width="220">
-                                    <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.Theme}}"
-                                               FontWeight="SemiBold" FontSize="12"
-                                               Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6" />
-                                    <hc:ComboBox x:Name="CmbTheme" AutoComplete="True"
-                                                 ItemsSource="{Binding AvailableThemes}"
-                                                 IsEditable="False" SelectedItem="{Binding Path=SelectedThemeOption}"
-                                                 DropDownOpened="CmbTheme_OnDropDownOpened"
-                                                 DropDownClosed="CmbTheme_OnDropDownClosed"
-                                                 SelectionChanged="CmbTheme_OnSelectionChanged"
-                                                 PreviewKeyDown="CmbTheme_OnPreviewKeyDown"
-                                                 PreviewMouseMove="CmbTheme_OnPreviewMouseMove"
-                                                 Margin="0,0,0,12">
-                                        <hc:ComboBox.ItemContainerStyle>
-                                            <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
-                                                <EventSetter Event="PreviewMouseLeftButtonDown" Handler="ComboBoxItem_OnPreviewMouseLeftButtonDown" />
-                                                <EventSetter Event="MouseEnter" Handler="ComboBoxItem_OnMouseEnter" />
-                                                <EventSetter Event="PreviewMouseMove" Handler="ComboBoxItem_OnPreviewMouseMove" />
-                                            </Style>
-                                        </hc:ComboBox.ItemContainerStyle>
-                                        <hc:ComboBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Background="Transparent" HorizontalAlignment="Stretch"
-                                                        MouseEnter="ThemeItem_OnMouseEnter"
-                                                        PreviewMouseMove="ThemeItem_OnPreviewMouseMove">
-                                                    <TextBlock Text="{Binding Converter={StaticResource ThemeToDisplayConverter}}" />
-                                                </Border>
-                                            </DataTemplate>
-                                        </hc:ComboBox.ItemTemplate>
-                                    </hc:ComboBox>
-
-                                    <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.ChangeLanguage}}"
-                                               FontWeight="SemiBold" FontSize="12"
-                                               Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,6" />
-                                    <hc:ComboBox x:Name="CmbLanguage" AutoComplete="True"
-                                                 ItemsSource="{Binding AvailableLanguages}"
-                                                 ItemTemplate="{StaticResource LanguageOptionTemplate}"
-                                                 IsEditable="False" SelectedItem="{Binding Path=SelectedLanguageOption}"
-                                                 SelectionChanged="CmbLanguage_OnSelectionChanged" />
-                                </StackPanel>
-                            </Border>
-                        </MenuItem>
-
                         <Separator />
 
                         <MenuItem Header="{extension:Lang Key={x:Static langs:LangKeys.EnableErrorReporting}}"
@@ -721,7 +670,7 @@
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Path Data="{DynamicResource ThemeBrandingGeometry}" Width="12" Height="12" Stretch="Uniform"
                               Fill="{DynamicResource PrimaryBrush}" Margin="4,0,6,0" VerticalAlignment="Center" />
-                        <TextBlock Text="Theme:" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                        <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.Theme}}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="0,0,4,0" />
                         <ComboBox x:Name="TopThemeComboBox"
                                   ItemsSource="{Binding AvailableThemes}"
                                   SelectedItem="{Binding SelectedThemeOption}"

@@ -244,46 +244,6 @@ public partial class MainWindow
         _isCommitted = false;
     }
 
-    private void CmbLanguage_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (CmbLanguage.SelectedItem is null)
-        {
-            return;
-        }
-
-        Languages selectedLanguage;
-        if (CmbLanguage.SelectedItem is LanguageOption opt)
-        {
-            selectedLanguage = opt.Language;
-            if (DataContext is MainWindowViewModel vm && vm.AppLanguage != selectedLanguage)
-            {
-                vm.AppLanguage = selectedLanguage;
-            }
-        }
-        else if (CmbLanguage.SelectedItem is Languages lang)
-        {
-            selectedLanguage = lang;
-            if (DataContext is MainWindowViewModel vm && vm.AppLanguage != selectedLanguage)
-            {
-                vm.AppLanguage = selectedLanguage;
-            }
-        }
-        else
-        {
-            return;
-        }
-
-        var cultureInfo = CultureUtils.GetCultureInfoByLanguage(selectedLanguage);
-        LangProvider.Culture = cultureInfo;
-        Thread.CurrentThread.CurrentCulture = cultureInfo;
-        Thread.CurrentThread.CurrentUICulture = cultureInfo;
-        Kernel32.SetThreadUILanguage((ushort)Thread.CurrentThread.CurrentUICulture.LCID);
-        if (FinalList is not null)
-        {
-            UiUtils.SetColumnWidth(FinalList);
-        }
-    }
-
     private void TopLanguageComboBox_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (sender is not WpfComboBox { SelectedItem: LanguageOption option })
