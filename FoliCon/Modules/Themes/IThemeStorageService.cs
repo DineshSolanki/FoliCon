@@ -41,13 +41,15 @@ public interface IThemeStorageService
 
     /// <summary>
     /// Installs a theme from raw JSON manifest content and optional preview image bytes.
+    /// When <paramref name="expectedThemeId"/> is supplied, the manifest ID must match it before anything is written.
+    /// The previous install is preserved if staging, validation, or the swap fails.
     /// </summary>
-    Task<ThemeManifest> InstallThemeFromJsonAsync(string json, byte[]? previewImageBytes = null, CancellationToken ct = default);
+    Task<ThemeManifest> InstallThemeFromJsonAsync(string json, byte[]? previewImageBytes = null, CancellationToken ct = default, string? expectedThemeId = null);
 
     /// <summary>
     /// Installs a theme from a .folicontheme ZIP package stream, enforcing zip-slip prevention and manifest verification.
     /// </summary>
-    Task<ThemeManifest> InstallThemeFromPackageAsync(Stream packageStream, CancellationToken ct = default);
+    Task<ThemeManifest> InstallThemeFromPackageAsync(Stream packageStream, CancellationToken ct = default, string? expectedThemeId = null);
 
     /// <summary>
     /// Exports an installed theme directory to a .folicontheme zip package archive.

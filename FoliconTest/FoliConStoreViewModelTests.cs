@@ -289,8 +289,8 @@ public class FoliConStoreViewModelTests : IDisposable
         public ThemeManifest? GetThemeById(string themeId) => InstalledThemes.Find(t => t.Id == themeId);
         public bool IsThemeInstalled(string themeId) => InstalledThemes.Exists(t => t.Id == themeId);
         public string GetThemeFolderPath(string themeId) => Path.Combine(dir, themeId);
-        public Task<ThemeManifest> InstallThemeFromJsonAsync(string json, byte[]? previewImageBytes = null, CancellationToken ct = default) => throw new NotImplementedException();
-        public Task<ThemeManifest> InstallThemeFromPackageAsync(Stream packageStream, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<ThemeManifest> InstallThemeFromJsonAsync(string json, byte[]? previewImageBytes = null, CancellationToken ct = default, string? expectedThemeId = null) => throw new NotImplementedException();
+        public Task<ThemeManifest> InstallThemeFromPackageAsync(Stream packageStream, CancellationToken ct = default, string? expectedThemeId = null) => throw new NotImplementedException();
         public Task<string> ExportThemePackageAsync(string themeId, string destinationZipPath, CancellationToken ct = default) => Task.FromResult(destinationZipPath);
         public Task<string> ExportThemeVariantAsync(string baseThemeId, UserThemeCustomization customization, string variantId, string variantName, string destinationZipPath, CancellationToken ct = default) => Task.FromResult(destinationZipPath);
         public UserThemeCustomization? GetUserCustomization(string themeId) => null;

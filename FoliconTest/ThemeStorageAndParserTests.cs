@@ -493,6 +493,75 @@ public class ThemeStorageAndParserTests
         }
     }
 
+    [Fact]
+    public async Task InstallThemeFromJsonAsync_ManifestIdMismatch_ThrowsAndInstallsNothing()
+    {
+        var tempFolder = Path.Combine(Path.GetTempPath(), $"FoliCon_Themes_Test_{Guid.NewGuid():N}");
+
+        try
+        {
+            var storage = new ThemeStorageService(new HybridThemeParser(), tempFolder);
+
+            await Assert.ThrowsAsync<SecurityException>(() =>
+                storage.InstallThemeFromJsonAsync(sampleCyberpunkJson, expectedThemeId: "approved-other-theme"));
+
+            Assert.False(storage.IsThemeInstalled("cyberpunk-2077"));
+            Assert.False(Directory.Exists(storage.GetThemeFolderPath("cyberpunk-2077")));
+        }
+        finally
+        {
+            if (Directory.Exists(tempFolder))
+            {
+                Directory.Delete(tempFolder, true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task InstallThemeFromPackageAsync_ManifestIdMismatch_PreservesExistingInstall()
+    {
+        var tempFolder = Path.Combine(Path.GetTempPath(), $"FoliCon_Themes_Test_{Guid.NewGuid():N}");
+        var packagePath = Path.Combine(Path.GetTempPath(), $"mismatch_{Guid.NewGuid():N}.folicontheme");
+
+        try
+        {
+            var storage = new ThemeStorageService(new HybridThemeParser(), tempFolder);
+            await storage.InstallThemeFromJsonAsync(sampleCyberpunkJson, expectedThemeId: "cyberpunk-2077");
+            var targetFolder = storage.GetThemeFolderPath("cyberpunk-2077");
+            var manifestPath = Path.Combine(targetFolder, ThemeConstants.ThemeJsonFileName);
+            var originalContent = await File.ReadAllTextAsync(manifestPath);
+
+            using (var zipStream = new FileStream(packagePath, FileMode.Create))
+            using (var archive = new ZipArchive(zipStream, ZipArchiveMode.Create))
+            {
+                var entry = archive.CreateEntry(ThemeConstants.ThemeJsonFileName);
+                using var writer = new StreamWriter(entry.Open());
+                writer.Write(sampleCyberpunkJson);
+            }
+
+            await using (var packageStream = File.OpenRead(packagePath))
+            {
+                await Assert.ThrowsAsync<SecurityException>(() =>
+                    storage.InstallThemeFromPackageAsync(packageStream, expectedThemeId: "approved-other-theme"));
+            }
+
+            Assert.True(storage.IsThemeInstalled("cyberpunk-2077"));
+            Assert.Equal(originalContent, await File.ReadAllTextAsync(manifestPath));
+            Assert.Empty(Directory.GetDirectories(tempFolder, ThemeConstants.TransientFolderPrefix + "*"));
+        }
+        finally
+        {
+            if (Directory.Exists(tempFolder))
+            {
+                Directory.Delete(tempFolder, true);
+            }
+            if (File.Exists(packagePath))
+            {
+                File.Delete(packagePath);
+            }
+        }
+    }
+
     #endregion
 
     #region MainWindowViewModel Community Integration Tests

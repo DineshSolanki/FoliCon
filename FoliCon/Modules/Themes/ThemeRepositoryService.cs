@@ -199,7 +199,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
 
             progress?.Report((80, "Extracting theme package..."));
             using var stream = new MemoryStream(packageBytes);
-            var installedManifest = await _storageService.InstallThemeFromPackageAsync(stream, ct);
+            var installedManifest = await _storageService.InstallThemeFromPackageAsync(stream, ct, entry.Id);
 
             _availableUpdates.Remove(entry.Id);
             progress?.Report((100, $"Successfully installed {entry.Name}."));
@@ -212,7 +212,8 @@ public class ThemeRepositoryService : IThemeRepositoryService
             ? ResolveUrl(entry.ManifestUrl)
             : $"{BaseUrl}/{entry.Id}/{ThemeConstants.ThemeJsonFileName}";
 
-        var manifestJson = await _httpClient.GetStringAsync(manifestUrl, ct);
+        var manifestBytes = await DownloadBytesSafelyAsync(manifestUrl, ThemeConstants.MaxThemeManifestSizeBytes, ct);
+        var manifestJson = System.Text.Encoding.UTF8.GetString(manifestBytes);
 
         byte[]? previewBytes = null;
         if (!string.IsNullOrEmpty(entry.PreviewUrl))
@@ -221,7 +222,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
             {
                 progress?.Report((50, "Fetching preview image..."));
                 var previewUrl = ResolveUrl(entry.PreviewUrl);
-                previewBytes = await DownloadBytesSafelyAsync(previewUrl, 2 * 1024 * 1024, ct);
+                previewBytes = await DownloadBytesSafelyAsync(previewUrl, ThemeConstants.MaxThemePreviewSizeBytes, ct);
             }
             catch (Exception ex)
             {
@@ -230,7 +231,7 @@ public class ThemeRepositoryService : IThemeRepositoryService
         }
 
         progress?.Report((80, "Installing declarative theme..."));
-        var manifest = await _storageService.InstallThemeFromJsonAsync(manifestJson, previewBytes, ct);
+        var manifest = await _storageService.InstallThemeFromJsonAsync(manifestJson, previewBytes, ct, entry.Id);
 
         _availableUpdates.Remove(entry.Id);
         progress?.Report((100, $"Successfully installed {entry.Name}."));
@@ -326,13 +327,39 @@ public class ThemeRepositoryService : IThemeRepositoryService
             throw new InvalidOperationException($"Resource at '{url}' exceeds maximum allowed size of {maxBytes} bytes.");
         }
 
-        var bytes = await response.Content.ReadAsByteArrayAsync(ct);
-        if (bytes.Length > maxBytes)
+        // Content-Length may be absent or wrong, so enforce the cap while streaming.
+        await using var source = await response.Content.ReadAsStreamAsync(ct);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        long total = 0;
+        int read;
+        while ((read = await source.ReadAsync(chunk, ct)) > 0)
         {
-            throw new InvalidOperationException($"Downloaded resource at '{url}' exceeded limit ({bytes.Length} > {maxBytes}).");
+            total += read;
+            if (total > maxBytes)
+            {
+                throw new InvalidOperationException($"Downloaded resource at '{url}' exceeded limit of {maxBytes} bytes.");
+            }
+            buffer.Write(chunk, 0, read);
         }
 
-        return bytes;
+        return buffer.ToArray();
+    }
+
+    /// <summary>
+    /// Resolves a catalog-relative or absolute http(s) URL against the catalog base URL.
+    /// </summary>
+    public static string? ResolveCatalogUrl(string baseUrl, string? relativeOrAbsolute)
+    {
+        if (string.IsNullOrWhiteSpace(relativeOrAbsolute))
+        {
+            return null;
+        }
+        if (Uri.TryCreate(relativeOrAbsolute, UriKind.Absolute, out var abs))
+        {
+            return abs.Scheme == Uri.UriSchemeHttp || abs.Scheme == Uri.UriSchemeHttps ? abs.ToString() : null;
+        }
+        return $"{baseUrl.TrimEnd('/')}/{relativeOrAbsolute.TrimStart('/')}";
     }
 
     private static void VerifySha256(byte[] data, string expectedHex, string resourceId)

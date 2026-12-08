@@ -47,6 +47,31 @@ public static partial class ThemeConstants
     public static long MaxThemePackageSizeBytes => 10 * 1024 * 1024;
 
     /// <summary>
+    /// Maximum allowed total uncompressed size of a theme package (50 MB).
+    /// </summary>
+    public static long MaxThemeExtractedSizeBytes => 50 * 1024 * 1024;
+
+    /// <summary>
+    /// Maximum number of entries allowed in a theme package archive.
+    /// </summary>
+    public static int MaxThemePackageEntries => 512;
+
+    /// <summary>
+    /// Maximum allowed size of a downloaded theme manifest (1 MB).
+    /// </summary>
+    public static long MaxThemeManifestSizeBytes => 1024 * 1024;
+
+    /// <summary>
+    /// Maximum allowed size of a downloaded preview image (2 MB).
+    /// </summary>
+    public static long MaxThemePreviewSizeBytes => 2 * 1024 * 1024;
+
+    /// <summary>
+    /// Prefix for transient staging/backup folders inside the themes directory; such folders are never treated as installed themes.
+    /// </summary>
+    public static string TransientFolderPrefix => ".staging-";
+
+    /// <summary>
     /// Regex verifying valid hex color strings: #RGB, #ARGB, #RRGGBB, #AARRGGBB.
     /// </summary>
     [GeneratedRegex(@"^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$", RegexOptions.CultureInvariant)]
