@@ -1,4 +1,4 @@
-﻿// Global using directives
+// Global using directives
 
 global using FoliCon.Models.Api;
 global using FoliCon.Models.Constants;
@@ -75,7 +75,9 @@ global using System.Windows.Media.Imaging;
 global using System.Windows.Threading;
 
 global using TMDbLib.Client;
+global using TMDbLib.Objects.Exceptions;
 global using TMDbLib.Objects.General;
+global using TMDbLib.Objects.General.Schema;
 global using TMDbLib.Objects.Movies;
 global using TMDbLib.Objects.Search;
 global using TMDbLib.Objects.TvShows;

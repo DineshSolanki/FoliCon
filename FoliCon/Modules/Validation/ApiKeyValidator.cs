@@ -31,7 +31,7 @@ public static class ApiKeyValidator
         try
         {
             using var client = new TMDbClient(key);
-            await client.GetConfigAsync();
+            await client.GetConfigAsync().WaitAsync(ct);
             Logger.Info("TMDB API key validated successfully.");
             return ApiKeyValidationResult.Success();
         }
@@ -39,6 +39,11 @@ public static class ApiKeyValidator
         {
             Logger.Warn(ex, "TMDB validation timed out.");
             return ApiKeyValidationResult.NetworkError(Lang.RequestTimedOut);
+        }
+        catch (TMDbAuthenticationException ex)
+        {
+            Logger.Warn(ex, "TMDB API key is invalid: {Message}", ex.Message);
+            return ApiKeyValidationResult.Fail(Lang.InvalidApiKey);
         }
         catch (HttpRequestException ex) when (IsUnauthorized(ex))
         {
@@ -48,6 +53,11 @@ public static class ApiKeyValidator
         catch (HttpRequestException ex)
         {
             Logger.Warn(ex, "TMDB validation network error: {Message}", ex.Message);
+            return ApiKeyValidationResult.NetworkError(string.Format(Lang.CouldNotReachService, "TMDB", ex.Message));
+        }
+        catch (TMDbException ex)
+        {
+            Logger.Warn(ex, "TMDB validation service error: {Message}", ex.Message);
             return ApiKeyValidationResult.NetworkError(string.Format(Lang.CouldNotReachService, "TMDB", ex.Message));
         }
         catch (Exception ex)

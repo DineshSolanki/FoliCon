@@ -457,7 +457,7 @@ public static class FileUtils
 
     private static ObservableCollection<ListItem> FetchMtvDetails(ResultResponse result)
     {
-        var ob = (SearchContainer<SearchBase>)result.Result;
+        var ob = (SearchContainer<TmdbEntity>)result.Result;
         return Tmdb.ExtractResourceDetailsIntoListItem(ob);
     }
 

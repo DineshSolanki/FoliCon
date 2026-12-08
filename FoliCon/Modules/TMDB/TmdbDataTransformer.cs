@@ -108,7 +108,7 @@ internal class TmdbDataTransformer(
     }
     
     public static ObservableCollection<ListItem> ExtractResourceDetailsIntoListItem(
-        SearchContainer<SearchBase> result)
+        SearchContainer<TmdbEntity> result)
     {
         Logger.Debug("Extracting Resource Details into List Item");
         var items = new ObservableCollection<ListItem>();
@@ -276,7 +276,7 @@ internal class TmdbDataTransformer(
         {
             MediaType.Tv => MediaTypes.tv,
             MediaType.Movie => MediaTypes.movie,
-            _ => mediaType
+            _ => mediaType.ToString()
         };
         return PickResult(details, out id);
     }

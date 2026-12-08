@@ -1,4 +1,4 @@
-﻿namespace FoliCon.Modules.TMDB;
+namespace FoliCon.Modules.TMDB;
 
 public class Tmdb
 {
@@ -31,7 +31,7 @@ public class Tmdb
 
 
     public static ObservableCollection<ListItem> ExtractResourceDetailsIntoListItem(
-        SearchContainer<SearchBase> result) =>
+        SearchContainer<TmdbEntity> result) =>
         TmdbDataTransformer.ExtractResourceDetailsIntoListItem(result);
 
     public static ObservableCollection<ListItem> ExtractCollectionDetailsIntoListItem(

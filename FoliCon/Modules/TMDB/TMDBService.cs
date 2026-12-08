@@ -1,7 +1,6 @@
 #nullable enable
 
 using System.Net.Sockets;
-using System.Windows.Documents;
 using Polly;
 using Polly.Retry;
 using TMDbLib.Objects.Find;
@@ -298,9 +297,7 @@ internal class TmdbService
         var query = parsedTitle.Title;
         if (parsedTitle.IdType == IdType.None || parsedTitle.Id == "0")
         {
-            return parsedTitle.Year != 0
-                ? await _serviceClient.SearchMultiAsync(query: query, year: parsedTitle.Year)
-                : await _serviceClient.SearchMultiAsync(query);
+            return await _serviceClient.SearchMultiAsync(query);
         }
 
         var container = parsedTitle.IdType switch
@@ -318,9 +315,7 @@ internal class TmdbService
         Logger.Warn("Search by {IdType} ID {Id} yielded no multi results; falling back to title search for '{Title}'",
             parsedTitle.IdType, parsedTitle.Id, query);
 
-        return parsedTitle.Year != 0
-            ? await _serviceClient.SearchMultiAsync(query: query, year: parsedTitle.Year)
-            : await _serviceClient.SearchMultiAsync(query);
+        return await _serviceClient.SearchMultiAsync(query);
     }
 
     private static SearchContainer<SearchMovie> GetMovieSearchContainer(FindContainer? findContainer)
@@ -368,28 +363,18 @@ internal class TmdbService
         };
     }
 
-    private static SearchContainer<dynamic> GetMultiSearchContainer(FindContainer? findContainer)
+    internal static SearchContainer<TmdbEntity> GetMultiSearchContainer(FindContainer? findContainer)
     {
-        var movieResults = findContainer?.MovieResults;
-        var tvResults = findContainer?.TvResults;
+        List<TmdbEntity> results =
+        [
+            .. findContainer?.MovieResults ?? [],
+            .. findContainer?.TvResults ?? []
+        ];
 
-        dynamic result;
-        if (movieResults is { Count: > 0 })
+        return new SearchContainer<TmdbEntity>
         {
-            result = movieResults;
-        }
-        else if (tvResults is { Count: > 0 })
-        {
-            result = tvResults;
-        }
-        else
-        {
-            result = new List();
-        }
-        return new SearchContainer<dynamic>
-        {
-            TotalResults = (movieResults?.Count ?? 0) + (tvResults?.Count ?? 0),
-            Results = result
+            TotalResults = results.Count,
+            Results = results
         };
     }
 
