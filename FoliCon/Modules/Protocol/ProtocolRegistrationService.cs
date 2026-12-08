@@ -28,12 +28,8 @@ public class ProtocolRegistrationService : IProtocolRegistrationService
         {
             var appPath = customAppPath ?? GetCurrentAppPath();
             using var baseKey = GetRootKey().OpenSubKey(ProtocolClassesSubKey);
-            if (baseKey == null)
-            {
-                return false;
-            }
 
-            var urlProtocol = baseKey.GetValue("URL Protocol");
+            var urlProtocol = baseKey?.GetValue("URL Protocol");
             if (urlProtocol == null)
             {
                 return false;
@@ -46,12 +42,8 @@ public class ProtocolRegistrationService : IProtocolRegistrationService
             }
 
             var commandValue = commandKey.GetValue(string.Empty) as string;
-            if (string.IsNullOrEmpty(commandValue))
-            {
-                return false;
-            }
+            return !string.IsNullOrEmpty(commandValue) && commandValue.Contains(appPath, StringComparison.OrdinalIgnoreCase);
 
-            return commandValue.Contains(appPath, StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception ex)
         {
