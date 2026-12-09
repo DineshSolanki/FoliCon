@@ -3,7 +3,6 @@ using FoliCon.Modules.IPC;
 using FoliCon.Modules.Protocol;
 using FoliCon.Modules.Themes;
 using Prism.Ioc;
-using Sentry;
 using JsonException = System.Text.Json.JsonException;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 using Window = System.Windows.Window;
@@ -203,6 +202,8 @@ public partial class App
     protected override void OnExit(ExitEventArgs e)
     {
         _ipcService?.Dispose();
+        LogManager.Shutdown();
+        LogUtils.ShutdownSentry();
         base.OnExit(e);
     }
 
@@ -245,7 +246,6 @@ public partial class App
     private static void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         Logger.Fatal(e.Exception, "Unhandled exception caught by DispatcherUnhandledException handler");
-        SentrySdk.CaptureException(e.Exception);
 
         // If you want to avoid the application from crashing:
         e.Handled = true;

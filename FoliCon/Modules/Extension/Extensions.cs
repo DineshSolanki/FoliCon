@@ -1,4 +1,4 @@
-﻿namespace FoliCon.Modules.Extension;
+namespace FoliCon.Modules.Extension;
 
 [Localizable(false)]
 public static class Extensions
@@ -40,23 +40,33 @@ public static class Extensions
     public static void SentryConfig(this LoggingConfiguration config, bool enableSentry)
     {
         var target = config.AllTargets.FirstOrDefault(t => t.Name.Equals("sentry", StringComparison.OrdinalIgnoreCase));
-        if (enableSentry && target is null)
+        if (enableSentry)
         {
-            var sentryTarget = LogUtils.GetSentryTarget();
-            config.AddTarget(sentryTarget);
-            config.AddRuleForAllLevels(sentryTarget);
-            LogManager.Configuration = config;
+            LogUtils.InitializeSentry();
+            if (target is null)
+            {
+                var sentryTarget = LogUtils.GetSentryTarget();
+                config.AddTarget(sentryTarget);
+                config.AddRuleForAllLevels(sentryTarget);
+                LogManager.Configuration = config;
+            }
+
             Logger.Debug("Sentry enabled");
         }
         else
         {
-            if (target == null)
+            if (target == null && !LogUtils.IsSentryInitialized)
             {
                 return;
             }
 
-            config.RemoveTarget("sentry");
-            LogManager.Configuration = config;
+            if (target != null)
+            {
+                config.RemoveTarget("sentry");
+                LogManager.Configuration = config;
+            }
+
+            LogUtils.ShutdownSentry();
             Logger.Debug("Sentry disabled");
         }
     }

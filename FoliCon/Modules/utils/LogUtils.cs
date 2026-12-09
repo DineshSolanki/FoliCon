@@ -1,4 +1,6 @@
-﻿using NLog.Targets;
+#nullable enable annotations
+using NLog.Targets;
+using Sentry;
 using Sentry.NLog;
 
 namespace FoliCon.Modules.utils;
@@ -6,6 +8,20 @@ namespace FoliCon.Modules.utils;
 public static class LogUtils
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+    private static readonly Lock SentrySync = new();
+    private static IDisposable? _sentrySdkHandle;
+
+    internal static bool IsSentryInitialized
+    {
+        get
+        {
+            lock (SentrySync)
+            {
+                return _sentrySdkHandle != null;
+            }
+        }
+    }
+
     public static LoggingConfiguration GetNLogConfig()
     {
         Logger.Info("Getting NLog Configuration");
@@ -81,30 +97,60 @@ public static class LogUtils
         return "unknown";
     }
 
+    internal static void InitializeSentry()
+    {
+        lock (SentrySync)
+        {
+            if (_sentrySdkHandle != null)
+            {
+                return;
+            }
+
+            var release = GetAppRelease();
+            Logger.Debug($"Configuring Sentry with release: {release}");
+            _sentrySdkHandle = SentrySdk.Init(options =>
+            {
+                options.Dsn = Environment.GetEnvironmentVariable("SENTRY_DSN") ?? string.Empty;
+                options.Environment = "Development";
+                options.Release = release;
+                options.SendDefaultPii = true;
+                options.ShutdownTimeout = TimeSpan.FromSeconds(5);
+                options.FlushTimeout = TimeSpan.FromSeconds(5);
+                options.Debug = false;
+                options.IsGlobalModeEnabled = true;
+                options.AutoSessionTracking = true;
+                options.AddExceptionFilterForType<UnauthorizedAccessException>();
+            });
+
+            SentrySdk.ConfigureScope(scope =>
+            {
+                scope.User = new SentryUser { Username = Environment.MachineName };
+            });
+        }
+    }
+
+    internal static void ShutdownSentry()
+    {
+        lock (SentrySync)
+        {
+            _sentrySdkHandle?.Dispose();
+            _sentrySdkHandle = null;
+        }
+    }
 
     internal static SentryTarget GetSentryTarget()
     {
-        var release = GetAppRelease();
-        Logger.Debug($"Configuring Sentry with release: {release}");
         var sentryTarget = new SentryTarget
         {
             Name = "sentry",
-            Dsn = Environment.GetEnvironmentVariable("SENTRY_DSN"),
             Layout = "${message} ${exception:format=tostring}",
             BreadcrumbLayout = "${message}",
-            Environment = "Development",
             MinimumBreadcrumbLevel = LogLevel.Debug.ToString()!,
             MinimumEventLevel = LogLevel.Error.ToString()!,
-            Options =
-            {
-                SendDefaultPii = true, ShutdownTimeoutSeconds = 5, Debug = false, IsGlobalModeEnabled = true,
-                AutoSessionTracking = true,
-                User = new SentryNLogUser { Username = Environment.MachineName },
-                Release = release
-            },
+            MinimumLogLevel = LogLevel.Off.ToString()!,
             IncludeEventDataOnBreadcrumbs = true
         };
-        sentryTarget.Options.AddExceptionFilterForType<UnauthorizedAccessException>();
+        sentryTarget.Options.User = new SentryNLogUser { Username = Environment.MachineName };
         sentryTarget.Tags.Add(new TargetPropertyWithContext("exception", "${exception:format=shorttype}"));
         return sentryTarget;
     }
