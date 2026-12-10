@@ -1,7 +1,15 @@
+using FoliCon.Modules.Connectors;
+
 namespace FoliCon.Models.Data;
 
 public class ListItem : BindableBase
 {
+    internal ConnectorMedia ConnectorMedia { get; init; }
+    internal string SelectedArtworkUrl { get; set; }
+    internal string ConnectorMediaKindLabel { get; init; }
+    public string MediaKindLabel => ConnectorMediaKindLabel ?? MediaType.ToString();
+    public string SourceUrl => ConnectorMedia?.SourceUrl;
+    public string SourceName => ConnectorMedia?.SourceName;
     private string _title;
     private string _year;
     private string _rating;
@@ -110,6 +118,7 @@ public class ListItem : BindableBase
         }
 
         Poster = _initialPoster;
+        SelectedArtworkUrl = null;
         CanResetPoster = false;
     }
     public void SetInitialPoster()

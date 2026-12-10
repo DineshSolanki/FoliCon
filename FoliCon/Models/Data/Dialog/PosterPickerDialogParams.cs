@@ -1,7 +1,9 @@
-﻿namespace FoliCon.Models.Data.Dialog;
+﻿using FoliCon.Modules.Connectors;
+
+namespace FoliCon.Models.Data.Dialog;
 
 public class PosterPickerDialogParams : DialogParamContainer
 {
-    public int PickedIndex { get; set; }
-    public ObservableCollection<ListItem> ResultData { get; set; }
+    internal ListItem Item { get; init; }
+    internal ConnectorRegistry Connectors { get; init; }
 }

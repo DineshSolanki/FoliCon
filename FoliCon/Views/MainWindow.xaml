@@ -43,6 +43,7 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <hc:Boolean2VisibilityReConverter x:Key="InvertedBoolToVis" />
         <convertor:ThemeToDisplayConverter x:Key="ThemeToDisplayConverter" />
+        <convertor:SearchModeMatchConverter x:Key="SearchModeMatchConverter" />
 
         <!-- Language Option Template with Native Language Names (Endonyms) -->
         <DataTemplate x:Key="LanguageOptionTemplate" DataType="{x:Type langModels:LanguageOption}">
@@ -598,6 +599,9 @@
                             </MenuItem.Icon>
                         </MenuItem>
 
+                        <MenuItem Header="Connector credentials…" Command="{Binding ConnectorCredentialsCommand}"
+                                  Visibility="{Binding HasConnectorCredentials, Converter={StaticResource BoolToVisibilityConverter}}" />
+
                         <MenuItem x:Name="MenuSetupWizardBtn" Header="{extension:Lang Key={x:Static langs:LangKeys.SetupWizard}}"
                                   Command="{Binding SetupWizardCommand}">
                             <MenuItem.Icon>
@@ -950,7 +954,7 @@
                                                Margin="0" />
                                 </StackPanel>
 
-                                <TextBlock Grid.Column="1" Text="Matched Providers: TMDb, IGDB"
+                                <TextBlock Grid.Column="1" Text="{Binding PosterProviderNames, StringFormat={}Matched Providers: {0}}"
                                            FontSize="11" FontWeight="SemiBold"
                                            Foreground="{DynamicResource SecondaryTextBrush}"
                                            VerticalAlignment="Center" />
@@ -960,21 +964,21 @@
                             <UniformGrid Columns="4" Rows="1">
                                 <RadioButton x:Name="RMovie" Style="{StaticResource MediaSourceRadioCardStyle}" Background="{DynamicResource ThemeCardMovieBrush}"
                                              Command="{Binding SearchModeChangedCommand}" CommandParameter="Movie"
-                                             GroupName="SearchMode" IsChecked="True"
+                                             GroupName="SearchMode" IsChecked="{Binding IsMovieSearchMode, Mode=OneWay}"
                                              Tag="{StaticResource FilmGeometry}">
                                     <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.Movie}}" FontSize="13" />
                                 </RadioButton>
 
                                 <RadioButton x:Name="RTv" Style="{StaticResource MediaSourceRadioCardStyle}" Background="{DynamicResource ThemeCardTvBrush}"
                                              Command="{Binding SearchModeChangedCommand}" CommandParameter="TV"
-                                             GroupName="SearchMode"
+                                             GroupName="SearchMode" IsChecked="{Binding IsTvSearchMode, Mode=OneWay}"
                                              Tag="{StaticResource TvGeometry}">
                                     <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.TV}}" FontSize="13" />
                                 </RadioButton>
 
                                 <RadioButton x:Name="RGame" Style="{StaticResource MediaSourceRadioCardStyle}" Background="{DynamicResource ThemeCardGameBrush}"
                                              Command="{Binding SearchModeChangedCommand}" CommandParameter="Game"
-                                             GroupName="SearchMode"
+                                             GroupName="SearchMode" IsChecked="{Binding IsGameSearchMode, Mode=OneWay}"
                                              Tag="{StaticResource GamepadGeometry}">
                                     <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.Game}}" FontSize="13" />
                                 </RadioButton>
@@ -982,11 +986,34 @@
                                 <RadioButton x:Name="RAuto" Style="{StaticResource MediaSourceRadioCardStyle}" Background="{DynamicResource ThemeCardAutoBrush}"
                                              Command="{Binding SearchModeChangedCommand}"
                                              CommandParameter="Auto (Movies &amp; TV Shows)"
-                                             GroupName="SearchMode"
+                                             GroupName="SearchMode" IsChecked="{Binding IsAutoSearchMode, Mode=OneWay}"
                                              Tag="{StaticResource AutoSparklesGeometry}">
                                     <TextBlock Text="Auto (Movies &amp; TV)" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" />
                                 </RadioButton>
                             </UniformGrid>
+                            <ItemsControl ItemsSource="{Binding CommunitySearchModes}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <RadioButton Style="{StaticResource MediaSourceRadioCardStyle}"
+                                                     Background="{DynamicResource ThemeCardMovieBrush}"
+                                                     Width="128" Margin="0,6,8,0" GroupName="SearchMode"
+                                                     Tag="{StaticResource SearchFilterGeometry}"
+                                                     Command="{Binding DataContext.SearchModeChangedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                     CommandParameter="{Binding Id}">
+                                            <RadioButton.IsChecked>
+                                                <MultiBinding Converter="{StaticResource SearchModeMatchConverter}" Mode="OneWay">
+                                                    <Binding Path="DataContext.SearchMode" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                                                    <Binding Path="Id" />
+                                                </MultiBinding>
+                                            </RadioButton.IsChecked>
+                                            <TextBlock Text="{Binding DisplayName}" FontSize="13" />
+                                        </RadioButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
 
                         <!-- Section: Professional Mode Overview (Shown when Professional mode is selected) -->

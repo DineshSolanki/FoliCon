@@ -1,8 +1,11 @@
-﻿namespace FoliCon.Models.Data;
+﻿using FoliCon.Modules.Connectors;
+
+namespace FoliCon.Models.Data;
 
 public class PickedListItem: ListItem
 {
     private string _folderName;
+    internal MediaReference MediaReference { get; set; }
     
     public string FolderName
     {

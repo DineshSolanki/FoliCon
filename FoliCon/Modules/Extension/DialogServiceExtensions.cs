@@ -7,13 +7,16 @@ public static class DialogServiceExtensions
 
     public static void ShowSearchResult(this IDialogService dialogService, SearchResultDialogParams searchResultDialogParams)
     {
-        Logger.Trace("ShowSearchResult called with query: {Query} and result: {@Result}", searchResultDialogParams.Query, searchResultDialogParams.Result);
+        Logger.Trace("ShowSearchResult called with query: {Query} and result: {@Result}", searchResultDialogParams.Query, searchResultDialogParams.SearchResult);
         var p = new DialogParameters
         {
-            {"query", searchResultDialogParams.Query}, {"result", searchResultDialogParams.Result}, {"searchmode", searchResultDialogParams.SearchMode}, {"tmdbObject", searchResultDialogParams.TmdbObject},
-            {"igdbObject", searchResultDialogParams.IgdbObject},
+            {"query", searchResultDialogParams.Query},
+            {"result", searchResultDialogParams.SearchResult},
+            {"searchmode", searchResultDialogParams.SearchMode},
             {"folderpath", searchResultDialogParams.FolderPath},
-            {"isPickedById" , searchResultDialogParams.IsPickedById}
+            {"connectors", searchResultDialogParams.Connectors},
+            {"allowAutomaticRetry", searchResultDialogParams.AllowAutomaticRetry},
+            {"pickPoster", searchResultDialogParams.PickPoster}
         };
         dialogService.ShowDialog("SearchResult", p, searchResultDialogParams.CallBack);
     }
@@ -77,9 +80,8 @@ public static class DialogServiceExtensions
         Logger.Trace("ShowPosterPicker called with dialogParams: {@DialogParams}", dialogParams);
         var p = new DialogParameters
         {
-            {"pickedIndex", dialogParams.PickedIndex}, {"result", dialogParams.Result}, {"tmdbObject", dialogParams.TmdbObject},
-            {"igdbObject", dialogParams.IgdbObject}, {"resultList", dialogParams.ResultData},
-            {"isPickedById" , dialogParams.IsPickedById}
+            {"item", dialogParams.Item},
+            {"connectors", dialogParams.Connectors}
         };
         dialogService.ShowDialog("PosterPicker", p, dialogParams.CallBack);
     }

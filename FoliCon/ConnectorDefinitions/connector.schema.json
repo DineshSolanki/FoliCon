@@ -1,0 +1,511 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "FoliCon declarative connector schema v1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "displayName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "mediaKinds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "maxLength": 64
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "id",
+          "displayName"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "apiOrigin": {
+      "type": "string",
+      "pattern": "^https://[^/?#]+/?$"
+    },
+    "artworkOrigins": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "pattern": "^https://[^/?#]+/?$"
+      }
+    },
+    "artworkRedirects": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "host": {
+                "type": "string",
+                "maxLength": 253
+              },
+              "path": {
+                "type": "string",
+                "pattern": "^/[a-zA-Z0-9/._-]+$"
+              }
+            },
+            "required": [
+              "host",
+              "path"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "host": {
+                "type": "string",
+                "maxLength": 253
+              },
+              "pathPrefix": {
+                "type": "string",
+                "pattern": "^/[a-zA-Z0-9/._-]+/$"
+              }
+            },
+            "required": [
+              "host",
+              "pathPrefix"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "auth": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "none"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "apiKey"
+            },
+            "placement": {
+              "const": "query"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "portalUrl": {
+              "type": "string",
+              "pattern": "^https://"
+            }
+          },
+          "required": [
+            "type",
+            "placement",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "apiKey"
+            },
+            "placement": {
+              "const": "header"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 64,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "portalUrl": {
+              "type": "string",
+              "pattern": "^https://"
+            },
+            "valuePrefix": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]+ $",
+              "maxLength": 24
+            }
+          },
+          "required": [
+            "type",
+            "placement",
+            "name"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "operations": {
+      "type": "object",
+      "properties": {
+        "search": {
+          "type": "object",
+          "properties": {
+            "method": {
+              "const": "GET"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^/(?!/)[^?#%\\\\]*$"
+            },
+            "query": {
+              "type": "object",
+              "maxProperties": 12,
+              "propertyNames": {
+                "pattern": "^(?:[a-zA-Z0-9_]+|[a-z0-9]+(?:-[a-z0-9]+)*)$",
+                "maxLength": 64
+              },
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "input": {
+                        "const": "title"
+                      }
+                    },
+                    "required": [
+                      "input"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "literal": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "literal"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "itemsPointer": {
+              "type": "string",
+              "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+              "maxLength": 200
+            },
+            "totalPointer": {
+              "type": "string",
+              "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+              "maxLength": 200
+            },
+            "mapping": {
+              "$ref": "#/$defs/mapping"
+            },
+            "requestsPerHour": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600
+            }
+          },
+          "required": [
+            "method",
+            "path",
+            "query",
+            "itemsPointer",
+            "mapping"
+          ],
+          "additionalProperties": false
+        },
+        "lookupById": {
+          "type": "object",
+          "properties": {
+            "method": {
+              "const": "GET"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^/(?!/)[^?#%\\\\]*$"
+            },
+            "query": {
+              "type": "object",
+              "maxProperties": 12,
+              "propertyNames": {
+                "pattern": "^(?:[a-zA-Z0-9_]+|[a-z0-9]+(?:-[a-z0-9]+)*)$",
+                "maxLength": 64
+              },
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "input": {
+                        "const": "title"
+                      }
+                    },
+                    "required": [
+                      "input"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "literal": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "literal"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "mapping": {
+              "$ref": "#/$defs/mapping"
+            },
+            "resultPointer": {
+              "type": "string",
+              "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+              "maxLength": 200
+            },
+            "requestsPerHour": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3600
+            }
+          },
+          "required": [
+            "method",
+            "path",
+            "mapping"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "search",
+        "lookupById"
+      ],
+      "additionalProperties": false
+    },
+    "responseStatus": {
+      "type": "object",
+      "properties": {
+        "pointer": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+          "maxLength": 200
+        },
+        "success": {
+          "type": "integer"
+        },
+        "authenticationErrors": {
+          "type": "array",
+          "maxItems": 24,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer"
+          }
+        },
+        "notFound": {
+          "type": "array",
+          "maxItems": 24,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer"
+          }
+        },
+        "rateLimited": {
+          "type": "array",
+          "maxItems": 24,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer"
+          }
+        }
+      },
+      "required": [
+        "pointer",
+        "success"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "version",
+    "displayName",
+    "mediaKinds",
+    "apiOrigin",
+    "artworkOrigins",
+    "auth",
+    "operations"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "mapping": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+          "maxLength": 200
+        },
+        "title": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+          "maxLength": 200
+        },
+        "idPrefix": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "year": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+          "maxLength": 200
+        },
+        "overview": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+          "maxLength": 200
+        },
+        "poster": {
+          "type": "object",
+          "properties": {
+            "valuePointer": {
+              "type": "string",
+              "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+              "maxLength": 200
+            },
+            "thumbnail": {
+              "type": "string",
+              "pattern": "^https://[^/]+/.*\\{value\\}"
+            },
+            "full": {
+              "type": "string",
+              "pattern": "^https://[^/]+/.*\\{value\\}"
+            }
+          },
+          "required": [
+            "valuePointer",
+            "thumbnail",
+            "full"
+          ],
+          "additionalProperties": false
+        },
+        "alternateArtwork": {
+          "type": "object",
+          "properties": {
+            "itemsPointer": {
+              "type": "string",
+              "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+              "maxLength": 200
+            },
+            "thumbnail": {
+              "type": "string",
+              "pattern": "^https://[^/]+/.*\\{value\\}"
+            },
+            "full": {
+              "type": "string",
+              "pattern": "^https://[^/]+/.*\\{value\\}"
+            }
+          },
+          "required": [
+            "itemsPointer",
+            "thumbnail",
+            "full"
+          ],
+          "additionalProperties": false
+        },
+        "seriesTitle": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+          "maxLength": 200
+        },
+        "issueNumber": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+          "maxLength": 200
+        },
+        "sourceUrl": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+          "maxLength": 200
+        },
+        "overviewFormat": {
+          "enum": [
+            "html"
+          ]
+        },
+        "posterUrl": {
+          "type": "object",
+          "properties": {
+            "thumbnail": {
+              "type": "string",
+              "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+              "maxLength": 200
+            },
+            "full": {
+              "type": "string",
+              "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+              "maxLength": 200
+            }
+          },
+          "required": [
+            "thumbnail",
+            "full"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

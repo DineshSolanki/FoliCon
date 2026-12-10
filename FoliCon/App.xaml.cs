@@ -204,6 +204,7 @@ public partial class App
         _ipcService?.Dispose();
         LogManager.Shutdown();
         LogUtils.ShutdownSentry();
+        Modules.Connectors.DeclarativeConnectorTransport.CleanUpPreviews();
         base.OnExit(e);
     }
 

@@ -20,6 +20,8 @@ dineshsolanki.github.io/folicon/</Description>
     <WarningLevel>0</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="ConnectorDefinitions\**\*.json" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="NLog.config">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
@@ -117,8 +119,3 @@ dineshsolanki.github.io/folicon/</Description>
     </None>
   </ItemGroup>
 </Project>
-
-
-
-
-

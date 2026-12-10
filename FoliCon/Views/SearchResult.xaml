@@ -136,7 +136,7 @@
                                         </Style.Triggers>
                                     </Style>
                                 </Border.Style>
-                                <TextBlock Text="{Binding MediaType}" FontSize="10" FontWeight="Bold"
+                                <TextBlock Text="{Binding MediaKindLabel}" FontSize="10" FontWeight="Bold"
                                            Foreground="White" />
                             </Border>
                         </WrapPanel>
@@ -558,7 +558,7 @@
                                                     </Style.Triggers>
                                                 </Style>
                                             </Border.Style>
-                                            <TextBlock Text="{Binding Path=SelectedItem.(data:ListItem.MediaType), ElementName=ListViewResult}"
+                                            <TextBlock Text="{Binding Path=SelectedItem.(data:ListItem.MediaKindLabel), ElementName=ListViewResult}"
                                                        FontSize="10" FontWeight="Bold" Foreground="White" />
                                         </Border>
                                     </WrapPanel>
@@ -610,6 +610,13 @@
                                                    FontSize="11.5" LineHeight="17"
                                                    TextWrapping="Wrap" />
                                     </ScrollViewer>
+                                    <TextBlock Margin="0,6,0,0" FontSize="11"
+                                               Visibility="{Binding ResultListViewData.SelectedItem.SourceUrl, Converter={StaticResource TextToVisibilityConverter}}">
+                                        <Hyperlink Command="hc:ControlCommands.OpenLink"
+                                                   CommandParameter="{Binding ResultListViewData.SelectedItem.SourceUrl}">
+                                            <Run Text="{Binding ResultListViewData.SelectedItem.SourceName, Mode=OneWay}" />
+                                        </Hyperlink>
+                                    </TextBlock>
                                 </StackPanel>
                             </Grid>
                         </Grid>

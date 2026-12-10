@@ -1,0 +1,288 @@
+#nullable enable
+
+using System.Text.Json.Serialization;
+using JsonSerializer = System.Text.Json.JsonSerializer;
+using JsonException = System.Text.Json.JsonException;
+
+namespace FoliCon.Modules.Connectors;
+
+public sealed record ConnectorMode(string Id, string DisplayName);
+
+internal sealed record DeclarativeConnectorDefinition(
+    int SchemaVersion, string Id, string Version, string DisplayName, ConnectorMode[] MediaKinds,
+    string ApiOrigin, string[] ArtworkOrigins, ConnectorAuthentication Auth, ConnectorOperations Operations,
+    ConnectorArtworkRedirect[]? ArtworkRedirects = null, ConnectorResponseStatus? ResponseStatus = null)
+{
+    private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        AllowDuplicateProperties = false,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        MaxDepth = 20
+    };
+
+    public bool RequiresApiKey => Auth.Type == "apiKey";
+
+    public static DeclarativeConnectorDefinition Load(string filename)
+    {
+        using var file = File.OpenRead(filename);
+        if (file.Length > 64 * 1024)
+        {
+            throw new InvalidDataException("The connector definition exceeds 64 KiB.");
+        }
+
+        var definition = JsonSerializer.Deserialize<DeclarativeConnectorDefinition>(file, JsonOptions)
+            ?? throw new JsonException("The connector definition is empty.");
+        definition.Validate();
+        return definition;
+    }
+
+    private void Validate()
+    {
+        Require(SchemaVersion == 1 && IsSlug(Id) && Id is not ("tmdb" or "igdb" or "deviantart" or "professional"),
+            "Invalid connector schema version or reserved connector ID.");
+        Require(System.Version.TryParse(Version, out var version) && version.Build >= 0 && version.Revision < 0,
+            "Use a three-part connector version.");
+        Require(IsLabel(DisplayName) && MediaKinds.Length is > 0 and <= 8,
+            "A display name and at least one media kind are required.");
+        Require(MediaKinds.All(mode => mode != null && IsSlug(mode.Id) && IsLabel(mode.DisplayName) &&
+            mode.Id is not ("game" or "movie" or "tv" or "auto" or "collection" or "professional")) &&
+            MediaKinds.Select(mode => mode.Id).Distinct().Count() == MediaKinds.Length,
+            "Invalid or duplicate media kind.");
+        Require(IsOrigin(ApiOrigin) && ArtworkOrigins.Length <= 8 && ArtworkOrigins.All(IsOrigin),
+            "Use explicit public HTTPS origins.");
+        Require(ArtworkRedirects == null || ArtworkRedirects.Length <= 8 &&
+            ArtworkRedirects.All(rule => rule != null && rule.IsValid()), "Invalid artwork redirect rule.");
+        Require(Auth.IsValid(), "Invalid API-key authentication declaration.");
+        if (ResponseStatus is { } response)
+        {
+            var errors = (response.AuthenticationErrors ?? []).Concat(response.NotFound ?? [])
+                .Concat(response.RateLimited ?? []).ToArray();
+            Require(IsPointer(response.Pointer) && errors.Length <= 24 && !errors.Contains(response.Success) &&
+                errors.Distinct().Count() == errors.Length, "Invalid response status mapping.");
+        }
+        ValidateOperation(Operations.Search, isSearch: true);
+        ValidateOperation(Operations.LookupById, isSearch: false);
+    }
+
+    private void ValidateOperation(ConnectorOperation operation, bool isSearch)
+    {
+        Require(operation.Method == "GET" && operation.Path.StartsWith("/", StringComparison.Ordinal) &&
+            !operation.Path.StartsWith("//", StringComparison.Ordinal) &&
+            !operation.Path.Any(char.IsControl) && !operation.Path.Contains('\\') &&
+            !operation.Path.Contains('?') && !operation.Path.Contains('#') && !operation.Path.Contains('%') &&
+            !operation.Path.Split('/').Any(segment => segment is "." or ".."),
+            "Use a relative HTTPS GET endpoint path.");
+        const string placeholder = "{id}";
+        var hasId = operation.Path.Contains(placeholder, StringComparison.Ordinal);
+        Require(isSearch != hasId && !operation.Path.Replace(placeholder, "").ContainsAnyBrace(),
+            "Lookup endpoints require an {id} placeholder and search endpoints use title bindings.");
+        Require(operation.Query == null || operation.Query.Count <= 12 &&
+            operation.Query.All(pair => IsSlug(pair.Key) || IsQueryName(pair.Key)) &&
+            operation.Query.Values.All(binding => binding != null &&
+                (binding.Literal is { Length: <= 200 } && binding.Input == null ||
+                 isSearch && binding.Literal == null && binding.Input == "title")),
+            "Invalid query binding.");
+        Require(operation.RequestsPerHour is null or (>= 1 and <= 3600), "Invalid connector request quota.");
+        Require(Auth.Placement != "query" ||
+            operation.Query?.Keys.Any(key => key.Equals(Auth.Name, StringComparison.OrdinalIgnoreCase)) != true,
+            "API keys are injected by FoliCon and must not also appear in query bindings.");        Require(!isSearch || operation.Query?.Values.Any(binding => binding.Input == "title") == true,
+            "Search requires a title query binding.");
+        Require(isSearch ? IsPointer(operation.ItemsPointer) : operation.ItemsPointer == null,
+            "Only search has an items selector.");
+        Require(operation.TotalPointer == null || isSearch && IsPointer(operation.TotalPointer),
+            "Invalid total count selector.");
+        Require(operation.ResultPointer == null || !isSearch && IsPointer(operation.ResultPointer),
+            "Only lookup supports a result object selector.");
+        var mapping = operation.Mapping;
+        Require(IsPointer(mapping.Id) && IsPointer(mapping.Title) &&
+            (mapping.IdPrefix == null || mapping.IdPrefix.Length <= 64 && !mapping.IdPrefix.Any(char.IsControl)) &&
+            (mapping.Year == null || IsPointer(mapping.Year)) &&
+            (mapping.Overview == null || IsPointer(mapping.Overview)) &&
+            (mapping.SeriesTitle == null || IsPointer(mapping.SeriesTitle)) &&
+            (mapping.IssueNumber == null || IsPointer(mapping.IssueNumber)) &&
+            (mapping.SourceUrl == null || IsPointer(mapping.SourceUrl)) &&
+            mapping.OverviewFormat is null or "html" &&
+            (mapping.PosterUrl == null || mapping.Poster == null && IsPointer(mapping.PosterUrl.Thumbnail) &&
+             IsPointer(mapping.PosterUrl.Full) && ArtworkOrigins.Length > 0),
+            "Invalid result mapping.");
+        if (mapping.Poster is { } poster)
+        {
+            Require(IsPointer(poster.ValuePointer), "Invalid cover selector.");
+            ValidateTemplates(poster.Thumbnail, poster.Full);
+        }
+
+        if (mapping.AlternateArtwork is { } artwork)
+        {
+            Require(!isSearch && IsPointer(artwork.ItemsPointer), "Invalid alternate artwork selector.");
+            ValidateTemplates(artwork.Thumbnail, artwork.Full);
+        }
+    }
+
+    private void ValidateTemplates(string thumbnail, string full)
+    {
+        Require(IsArtworkTemplate(thumbnail) && IsArtworkTemplate(full), "Artwork URLs must use a declared origin.");
+    }
+
+    private bool IsArtworkTemplate(string template)
+    {
+        const string placeholder = "{value}";
+        var marker = template.IndexOf(placeholder, StringComparison.Ordinal);
+        if (marker < 0 || marker != template.LastIndexOf(placeholder, StringComparison.Ordinal) ||
+            template.Replace(placeholder, "").ContainsAnyBrace() ||
+            template.Any(char.IsControl) || template.Contains('\\'))
+        {
+            return false;
+        }
+
+        var expanded = template.Replace(placeholder, "folicon-artwork-value");
+        return Uri.TryCreate(expanded, UriKind.Absolute, out var uri) &&
+            uri.AbsolutePath.Contains("folicon-artwork-value", StringComparison.Ordinal) &&
+            ArtworkOrigins.Any(origin => DeclarativeConnectorTransport.IsOnOrigin(uri, new Uri(origin)));
+    }
+
+    private static bool IsOrigin(string? origin) =>
+        Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
+        DeclarativeConnectorTransport.IsPublicHttpsUri(uri) && uri.AbsolutePath == "/" && uri.Query.Length == 0;
+
+    private static bool IsPointer(string? value) => value is { Length: > 0 and <= 200 } && value[0] == '/' &&
+        System.Text.RegularExpressions.Regex.IsMatch(value, @"\A(?:[^~\p{Cc}]|~[01])+\z");
+
+    private static bool IsSlug(string? value) => value is { Length: > 0 and <= 64 } &&
+        System.Text.RegularExpressions.Regex.IsMatch(value, @"\A[a-z0-9]+(?:-[a-z0-9]+)*\z");
+
+    private static bool IsQueryName(string value) => value is { Length: > 0 and <= 64 } &&
+        value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
+
+    private static bool IsLabel(string? value) => !string.IsNullOrWhiteSpace(value) &&
+        value.Length <= 60 && !value.Any(char.IsControl);
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+        {
+            throw new InvalidDataException(message);
+        }
+    }
+}
+
+internal sealed record ConnectorAuthentication(string Type, string? Placement = null, string? Name = null,
+    string? ValuePrefix = null, string? PortalUrl = null)
+{
+    public bool IsValid()
+    {
+        if (Type == "none")
+        {
+            return Placement == null && Name == null && ValuePrefix == null && PortalUrl == null;
+        }
+
+        if (Type != "apiKey" || Name is not { Length: > 0 and <= 64 } ||
+            !Name.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ||
+            PortalUrl != null && (!Uri.TryCreate(PortalUrl, UriKind.Absolute, out var portal) ||
+                                  !DeclarativeConnectorTransport.IsPublicHttpsUri(portal)))
+        {
+            return false;
+        }
+
+        return Placement switch
+        {
+            "query" => ValuePrefix == null,
+            "header" => IsCredentialHeader(Name) &&
+                (ValuePrefix == null || ValuePrefix is { Length: > 1 and <= 24 } &&
+                 ValuePrefix.EndsWith(' ') && ValuePrefix[..^1].All(char.IsAsciiLetterOrDigit)),
+            _ => false
+        };
+    }
+
+    private static bool IsCredentialHeader(string name)
+    {
+        var lower = name.ToLowerInvariant();
+        return lower is not ("host" or "cookie" or "set-cookie" or "authorization-info" or "origin" or "referer" or
+            "range" or "connection" or "upgrade" or "expect" or "te" or "trailer" or "user-agent" or
+            "transfer-encoding" or "forwarded" or "keep-alive" or "via" or "accept" or "accept-encoding") &&
+            !lower.StartsWith("content-", StringComparison.Ordinal) &&
+            !lower.StartsWith("proxy-", StringComparison.Ordinal) &&
+            !lower.StartsWith("sec-", StringComparison.Ordinal) &&
+            !lower.StartsWith("x-forwarded-", StringComparison.Ordinal);
+    }
+}
+
+internal sealed record ConnectorResponseStatus(string Pointer, int Success, int[]? AuthenticationErrors = null,
+    int[]? NotFound = null, int[]? RateLimited = null);
+internal sealed record ConnectorOperations(ConnectorOperation Search, ConnectorOperation LookupById);
+internal sealed record ConnectorOperation(string Method, string Path, ConnectorResultMapping Mapping,
+    Dictionary<string, ConnectorQueryBinding>? Query = null, string? ItemsPointer = null, string? TotalPointer = null,
+    string? ResultPointer = null, int? RequestsPerHour = null);
+internal sealed record ConnectorQueryBinding(string? Input = null, string? Literal = null);
+internal sealed record ConnectorResultMapping(string Id, string Title, string? IdPrefix = null, string? Year = null,
+    string? Overview = null, ConnectorCoverMapping? Poster = null, ConnectorArtworkMapping? AlternateArtwork = null,
+    ConnectorArtworkUrlMapping? PosterUrl = null, string? SeriesTitle = null, string? IssueNumber = null,
+    string? SourceUrl = null, string? OverviewFormat = null);
+internal sealed record ConnectorArtworkUrlMapping(string Thumbnail, string Full);
+internal sealed record ConnectorCoverMapping(string ValuePointer, string Thumbnail, string Full);
+internal sealed record ConnectorArtworkMapping(string ItemsPointer, string Thumbnail, string Full);
+
+internal sealed record ConnectorArtworkRedirect(string Host, string? Path = null, string? PathPrefix = null)
+{
+    private const string Digits = "{digits}";
+
+    public bool IsValid()
+    {
+        if (Host.Length is 0 or > 253 || (Path == null) == (PathPrefix == null))
+        {
+            return false;
+        }
+
+        var marker = Host.IndexOf(Digits, StringComparison.Ordinal);
+        if (marker >= 0 && (marker != Host.LastIndexOf(Digits, StringComparison.Ordinal) ||
+                            !Host[(marker + Digits.Length)..].StartsWith('.')))
+        {
+            return false;
+        }
+
+        var sampleHost = Host.Replace(Digits, "1", StringComparison.Ordinal);
+        var path = Path ?? PathPrefix!;
+        return sampleHost.Contains('.') && Uri.CheckHostName(sampleHost) == UriHostNameType.Dns &&
+            sampleHost.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-') &&
+            path.Length > 1 && path.StartsWith('/') &&
+            path.All(c => char.IsAsciiLetterOrDigit(c) || c is '/' or '.' or '-' or '_') &&
+            !path.Split('/').Any(segment => segment is "." or "..") &&
+            (PathPrefix == null || path.EndsWith('/'));
+    }
+
+    public bool Matches(Uri uri)
+    {
+        var marker = Host.IndexOf(Digits, StringComparison.Ordinal);
+        var host = uri.IdnHost;
+        if (marker < 0)
+        {
+            if (!host.Equals(Host, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+        else
+        {
+            var prefix = Host[..marker];
+            var suffix = Host[(marker + Digits.Length)..];
+            if (host.Length <= prefix.Length + suffix.Length ||
+                !host.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+                !host.EndsWith(suffix, StringComparison.OrdinalIgnoreCase) ||
+                !host[prefix.Length..^suffix.Length].All(char.IsAsciiDigit))
+            {
+                return false;
+            }
+        }
+
+        return Path != null
+            ? uri.AbsolutePath.Equals(Path, StringComparison.Ordinal)
+            : uri.AbsolutePath.StartsWith(PathPrefix!, StringComparison.Ordinal);
+    }
+}
+
+internal static class ConnectorTemplateExtensions
+{
+    public static bool ContainsAnyBrace(this string value) => value.Contains('{') || value.Contains('}');
+}

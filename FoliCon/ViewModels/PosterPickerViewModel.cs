@@ -1,5 +1,4 @@
-using FoliCon.Models.Data.Wrapper;
-using Artwork = IGDB.Models.Artwork;
+using FoliCon.Modules.Connectors;
 
 namespace FoliCon.ViewModels;
 
@@ -11,8 +10,12 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
     #region Variables
 
     public DialogCloseListener RequestClose { get; }
-    private ResultResponse _result;
-    private bool _isPickedById;
+    private ListItem _item;
+    private bool _closed;
+    private bool _isCommunity;
+    private ConnectorRegistry _connectors;
+    private CancellationTokenSource _previewCancellation;
+    private CancellationTokenSource _artworkCancellation;
     #endregion
 
     #region Properties
@@ -47,18 +50,13 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         set => SetProperty(ref field, value);
     }
 
-    public ResultResponse Result { get => _result; set => SetProperty(ref _result, value); }
-    public int PickedIndex { get; private set; }
-    public Tmdb TmdbObject { get; private set; }
-    public IgdbClass IgdbObject { get; private set; }
-
     public int TotalPosters
     {
         get;
         set => SetProperty(ref field, value);
     }
 
-    private ObservableCollection<ListItem> _resultList;
+
 
     public DArtImageList SelectedPoster
     {
@@ -86,7 +84,11 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
     public PosterPickerViewModel()
     {
         ImageUrl = [];
-        StopSearchCommand = new DelegateCommand(delegate { StopSearch = true; });
+        StopSearchCommand = new DelegateCommand(() =>
+        {
+            StopSearch = true;
+            _artworkCancellation?.Cancel();
+        });
         PickCommand = new DelegateCommand<DArtImageList>(PickMethod);
         OpenImageCommand = new DelegateCommand<DArtImageList>(OpenImageMethod);
         PickSelectedCommand = new DelegateCommand(() => PickMethod(SelectedPoster), () => SelectedPoster != null);
@@ -94,16 +96,40 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         CancelCommand = new DelegateCommand(() => CloseDialog("false"));
     }
 
-    private void OpenImageMethod(DArtImageList selectedImage)
+    private async void OpenImageMethod(DArtImageList selectedImage)
     {
-        Logger.Info("Open Image Method called with parameter: {Parameter}, MediaType: {MediaType}",selectedImage, Result.MediaType );
-        var link = selectedImage.Url;
-        link = Result.MediaType == MediaTypes.game
-            ? IgdbDataTransformer.GetPosterUrl(selectedImage.DeviationId, ImageSize.HD720)
-            : link;
-        UiUtils.ShowImageBrowser(link);
-    }
+        if (selectedImage == null || _previewCancellation != null)
+        {
+            return;
+        }
 
+        using var request = new CancellationTokenSource();
+        _previewCancellation = request;
+        try
+        {
+            var location = await _connectors.PreviewPosterAsync(_item.ConnectorMedia.Reference.ConnectorId,
+                selectedImage.Url, request.Token);
+            if (!_closed)
+            {
+                UiUtils.ShowImageBrowser(location);
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Could not preview the poster for {Title}", Title);
+            if (!_closed)
+            {
+                MessageBox.Show(CustomMessageBox.Warning(Lang.NoPosterFound, Title));
+            }
+        }
+        finally
+        {
+            _previewCancellation = null;
+        }
+    }
     protected virtual void CloseDialog(string parameter)
     {
         Logger.Info("Close Dialog called with parameter: {Parameter}", parameter);
@@ -121,217 +147,84 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
 
     public virtual void OnDialogClosed()
     {
+        _closed = true;
+        _artworkCancellation?.Cancel();
+        _previewCancellation?.Cancel();
     }
 
     public void OnDialogOpened(IDialogParameters parameters)
     {
-        Result = parameters.GetValue<ResultResponse>("result");
-        PickedIndex = parameters.GetValue<int>("pickedIndex");
-        TmdbObject = parameters.GetValue<Tmdb>("tmdbObject");
-        IgdbObject = parameters.GetValue<IgdbClass>("igdbObject");
-        _resultList = parameters.GetValue<ObservableCollection<ListItem>>("resultList");
-        _isPickedById = parameters.GetValue<bool>("isPickedById");
-        LoadData();
-
-    }
-
-    private async Task LoadData()
-    {
-        var resultType = _result.MediaType;
-        var response = GetResponse(resultType);
-
-        if (resultType == MediaTypes.game)
-        {
-            LoadGameData(response);
-        }
-        else
-        {
-            await LoadMediaData(resultType, response);
-        }
-    }
-
-    #region load data
-
-    private dynamic GetResponse(string resultType)
-    {
-        return (_isPickedById, resultType) switch
-        {
-            (true, MediaTypes.game) => Result.Result[0],
-            (true, _) => Result.Result,
-            (false, MediaTypes.game) => Result.Result[PickedIndex],
-            (false, _) => Result.Result.Results[PickedIndex]
-        };
-    }
-    private async Task LoadMediaData(string resultType, dynamic response)
-    {
-        ImagesWithId images = await GetTitleAndImages(resultType, response);
-
-        if (images != null)
-        {
-            var imageDataWrappers = images.Posters.Select(imageData => new ImageDataWrapper(images.Id, imageData, TmdbObject.GetClient()));
-            LoadImages(imageDataWrappers);
-        }
-    }
-
-    private async Task<ImagesWithId> GetTitleAndImages(string resultType, dynamic response)
-    {
-        (string title, ImagesWithId images) result = resultType switch
-        {
-            MediaTypes.tv => await GetTvData(response),
-            MediaTypes.movie => await GetMovieData(response),
-            MediaTypes.collection => await GetCollectionData(response),
-            MediaTypes.mtv => await GetMtvData(response),
-            _ => throw new ArgumentException($"Unexpected media type: {resultType}")
-        };
-
-        Title = result.title;
-        return result.images;
-    }
-
-    private async Task<(string title, ImagesWithId images)> GetTvData(dynamic response)
-    {
-        dynamic pickedResult = _isPickedById ? (TvShow)response : (SearchTv)response;
-        var images = await TmdbObject.SearchTvImages(pickedResult.Id);
-        return (pickedResult.Name, images);
-    }
-
-    private async Task<(string title, ImagesWithId images)> GetMovieData(dynamic response)
-    {
-        dynamic pickedResult = _isPickedById ? (Movie)response : (SearchMovie)response;
-        var images = await TmdbObject.SearchMovieImages(pickedResult.Id);
-        return (pickedResult.Title, images);
-    }
-
-    private async Task<(string title, ImagesWithId images)> GetCollectionData(dynamic response)
-    {
-        dynamic pickedResult = _isPickedById ? (Collection)response : (SearchCollection)response;
-        var images = await TmdbObject.SearchCollectionImages(pickedResult.Id);
-        return (pickedResult.Name, images);
-    }
-
-    private async Task<(string title, ImagesWithId images)> GetMtvData(dynamic response)
-    {
-        return response.MediaType switch
-        {
-            MediaType.Tv => await GetTvData(response),
-            MediaType.Movie => await GetMovieData(response),
-            _ => throw new ArgumentException($"Unexpected MTV media type: {response.MediaType}")
-        };
-    }
-
-    private void LoadGameData(dynamic response)
-    {
-        Logger.Debug("Media Type is Game, loading images from IGDB");
-        Artwork[] images = response.Artworks.Values;
-        var artworkWrappers = images.Select(artwork => new ArtworkWrapper(artwork));
-        LoadImages(artworkWrappers);
-    }
-
-    #endregion
-
-
-    private void LoadImages(IEnumerable<IImage> images)
-    {
-        ResetState();
-        IsBusy = true;
-        var imageList = images.ToList();
-        if (imageList.Count > 0)
-        {
-            ProcessImages(imageList);
-        }
-        else
-        {
-            HandleNoImagesFound();
-        }
-        IsBusy = false;
-    }
-
-    #region LoadImages
-
-    private void ResetState()
-    {
+        _item = parameters.GetValue<ListItem>("item");
+        Title = _item.Title;
+        _closed = false;
         StopSearch = false;
-        SelectedPoster = null;
-        ImageUrl.Clear();
+        _connectors = parameters.GetValue<ConnectorRegistry>("connectors");
+        _isCommunity = _connectors.IsCommunity(_item.ConnectorMedia.Reference.ConnectorId);
+        _ = LoadDataAsync(_connectors);
     }
 
-    private void ProcessImages(IEnumerable<IImage> images)
+    private async Task LoadDataAsync(ConnectorRegistry connectors)
     {
-        var imageList = images.ToList();
-        TotalPosters = imageList.Count;
-        Logger.Debug("Total Posters: {TotalPosters}", TotalPosters);
-
-        foreach (var item in imageList.GetEnumeratorWithIndex())
+        IsBusy = true;
+        using var request = new CancellationTokenSource();
+        _artworkCancellation = request;
+        try
         {
-            Index = item.Index + 1;
-            TryLoadImage(item.Value);
-            if (!StopSearch)
+            var images = await connectors.GetArtworkAsync(_item.ConnectorMedia, request.Token);
+            if (_closed || StopSearch)
             {
-                continue;
+                return;
             }
 
-            Logger.Trace("Stop Search is true, breaking loop");
-            break;
+            TotalPosters = images.Count;
+            if (TotalPosters == 0)
+            {
+                MessageBox.Show(CustomMessageBox.Warning(Lang.NoPosterFound, Title));
+                return;
+            }
+
+            foreach (var image in images)
+            {
+                if (StopSearch)
+                {
+                    break;
+                }
+
+                ImageUrl.Add(new DArtImageList(image.FullUrl, image.ThumbnailUrl));
+                Index++;
+            }
+
+            SelectedPoster = ImageUrl.FirstOrDefault();
         }
-    }
-
-    private void TryLoadImage(IImage image)
-    {
-        var thumbnailUrl = image.GetThumbnailUrl();
-        var qualityPath = image.GetPosterUrl();
-        Logger.Info(posterPathMessage, thumbnailUrl);
-        Logger.Trace("Quality Path: {QualityPath}", qualityPath);
-        AddImageToCollection(qualityPath,thumbnailUrl, image.Id);
-    }
-
-    private void AddImageToCollection(string qualityUrl, string thumbnailUrl, string id)
-    {
-        var item = new DArtImageList(qualityUrl, thumbnailUrl, id);
-        ImageUrl.Add(item);
-        if (SelectedPoster == null)
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
-            SelectedPoster = item;
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Could not load artwork for {Title}", Title);
+            if (!_closed)
+            {
+                MessageBox.Show(CustomMessageBox.Warning(Lang.NoPosterFound, Title));
+            }
+        }
+        finally
+        {
+            _artworkCancellation = null;
+            IsBusy = false;
         }
     }
-
-    private void HandleNoImagesFound()
-    {
-        Logger.Warn("No posters found for {Title}", Title);
-        MessageBox.Show(CustomMessageBox.Warning(Lang.NoPosterFound, Title));
-    }
-
-    #endregion
 
     private void PickMethod(DArtImageList pickedImage)
     {
-        Logger.Info("Pick Method called with parameter: {Parameter}", pickedImage);
-        var link = pickedImage.Url;
-        dynamic result;
-        if (_isPickedById)
+        if (pickedImage == null)
         {
-            result = Result.MediaType == MediaTypes.game ? Result.Result[0] : Result.Result;
-        }
-        else
-        {
-            result = Result.MediaType == MediaTypes.game
-                ? Result.Result[PickedIndex]
-                : Result.Result.Results[PickedIndex];
+            return;
         }
 
-        _resultList[PickedIndex].SetInitialPoster();
-        if (Result.MediaType == MediaTypes.game)
-        {
-            result.Cover.Value.ImageId = pickedImage.DeviationId;
-            _resultList[PickedIndex].Poster =IgdbDataTransformer.GetPosterUrl(pickedImage.DeviationId, ImageSize.HD720);
-        }
-        else
-        {
-            result.PosterPath = link;
-            _resultList[PickedIndex].Poster = link;
-        }
-
-        Logger.Trace(posterPathMessage, _resultList[PickedIndex].Poster);
+        _item.SetInitialPoster();
+        _item.SelectedArtworkUrl = pickedImage.Url;
+        _item.Poster = _isCommunity ? pickedImage.ThumbnailUrl : pickedImage.Url;
+        Logger.Trace(posterPathMessage, _item.Poster);
         CloseDialog("true");
     }
-
 }

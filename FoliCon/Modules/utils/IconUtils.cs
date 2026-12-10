@@ -1,4 +1,5 @@
 ﻿#nullable enable
+using FoliCon.Modules.Connectors;
 using FoliCon.Modules.Media;
 
 namespace FoliCon.Modules.utils;
@@ -12,7 +13,7 @@ public static class IconUtils
     public static string GetImageName() => imageName;
 
     public static async Task<int> MakeIco(string iconMode, string selectedFolder, List<PickedListItem> pickedListDataTable,
-         bool isRatingVisible, bool isMockupVisible, IProgress<ProgressBarData> progressCallback, bool forceOverwrite)
+         bool isRatingVisible, bool isMockupVisible, IProgress<ProgressBarData> progressCallback, bool forceOverwrite, IProgress<string>? metadataWriteFailures = null)
      {
          Logger.Debug(
              "Creating Icons from PNG, Icon Mode: {IconMode}, Selected Folder: {SelectedFolder}, isRatingVisible: {IsRatingVisible}, isMockupVisible: {IsMockupVisible}, ForceOverwrite: {ForceOverwrite}",
@@ -40,6 +41,11 @@ public static class IconUtils
                  iconMode, ratingVisibility, mockupVisibility, activeOverlay);
 
              ApplyFolderIcon(targetFile, folderName, parentFolder);
+             if (created && item.MediaReference is { } reference &&
+                 !ConnectorFolderMetadata.TrySave(item.Folder, reference))
+             {
+                 metadataWriteFailures?.Report(item.Folder);
+             }
 
              lock (lockObj)
              {

@@ -14,12 +14,15 @@ internal class TmdbService
     private readonly TMDbClient _serviceClient;
     private readonly Dictionary<string, Func<int, Task<object?>>> _mediaTypeHandlers;
 
-    private static readonly ResiliencePipeline RetryPipeline = new ResiliencePipelineBuilder()
+    private static readonly ResiliencePipeline ConfigurationRetryPipeline = CreateTransportRetryPipeline(TimeSpan.FromSeconds(1));
+    private static readonly ResiliencePipeline SearchRetryPipeline = CreateTransportRetryPipeline(TimeSpan.FromMilliseconds(200));
+
+    private static ResiliencePipeline CreateTransportRetryPipeline(TimeSpan delay) => new ResiliencePipelineBuilder()
         .AddRetry(new RetryStrategyOptions
         {
             MaxRetryAttempts = 2,
             BackoffType = DelayBackoffType.Exponential,
-            Delay = TimeSpan.FromSeconds(1),
+            Delay = delay,
             UseJitter = true,
             ShouldHandle = new PredicateBuilder()
                 .Handle<HttpRequestException>(ex =>
@@ -30,7 +33,7 @@ internal class TmdbService
             OnRetry = args =>
             {
                 Logger.Warn(args.Outcome.Exception,
-                    "GetConfigAsync attempt {Attempt} failed, retrying...", args.AttemptNumber + 1);
+                    "TMDB request attempt {Attempt} failed, retrying...", args.AttemptNumber + 1);
                 return ValueTask.CompletedTask;
             }
         })
@@ -39,10 +42,6 @@ internal class TmdbService
     public TmdbService(TMDbClient serviceClient)
     {
         _serviceClient = serviceClient;
-        // GetConfigAsync intermittently fails with transient SSL/connection-reset errors; retry before giving up.
-        // GetAwaiter().GetResult() (not .Result) so the original HttpRequestException isn't wrapped in an
-        // AggregateException, which would otherwise bypass the retry filter.
-        RetryPipeline.Execute(_ => _serviceClient.GetConfigAsync().GetAwaiter().GetResult());
         _mediaTypeHandlers = new Dictionary<string, Func<int, Task<object?>>>
         {
             { MediaTypes.movie, async id => await _serviceClient.GetMovieAsync(id) },
@@ -51,6 +50,12 @@ internal class TmdbService
         };
     }
 
+    internal static ValueTask<T> ExecuteWithTransportRetryAsync<T>(Func<Task<T>> request) =>
+        SearchRetryPipeline.ExecuteAsync(async _ => await request().ConfigureAwait(false));
+
+    public Task EnsureImageConfigurationAsync() =>
+        ConfigurationRetryPipeline.ExecuteAsync(
+            async _ => await _serviceClient.GetConfigAsync().ConfigureAwait(false)).AsTask();
     public TMDbClient GetClient() => _serviceClient;
 
     public Task<ImagesWithId?> SearchMovieImages(int tvId) => _serviceClient.GetMovieImagesAsync(tvId);
