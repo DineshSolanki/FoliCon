@@ -6,7 +6,10 @@ using JsonException = System.Text.Json.JsonException;
 
 namespace FoliCon.Modules.Connectors;
 
-public sealed record ConnectorMode(string Id, string DisplayName);
+public sealed record ConnectorMode(string Id, string DisplayName)
+{
+    public override string ToString() => DisplayName;
+}
 
 internal sealed record DeclarativeConnectorDefinition(
     int SchemaVersion, string Id, string Version, string DisplayName, ConnectorMode[] MediaKinds,

@@ -7,7 +7,7 @@ public partial class ConnectorCredentialsWindow
     internal ConnectorCredentialsWindow(IReadOnlyList<ConnectorCredentialOption> options, string connectorId)
     {
         InitializeComponent();
-        ConnectorPicker.ItemsSource = options;
+        ConnectorPicker.ItemsSource = options.OrderBy(option => option.DisplayName, StringComparer.CurrentCultureIgnoreCase).ToArray();
         ConnectorPicker.SelectedItem = options.FirstOrDefault(option => option.Scope.Id == connectorId) ?? options[0];
         Loaded += (_, _) => ApiKey.Focus();
     }
@@ -23,6 +23,9 @@ public partial class ConnectorCredentialsWindow
         Portal.Visibility = option.PortalUrl == null ? Visibility.Collapsed : Visibility.Visible;
         PortalLink.CommandParameter = option.PortalUrl;
         ApiKey.Password = Services.Settings.ReadConnectorKey(option.Scope) ?? "";
+        KeyStatus.Text = ApiKey.Password.Length == 0
+            ? "No API key saved."
+            : "Key saved. Clear the field and save to remove it.";
     }
 
     private void SaveKey(object sender, RoutedEventArgs args)

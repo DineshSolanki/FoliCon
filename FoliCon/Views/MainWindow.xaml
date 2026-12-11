@@ -43,7 +43,6 @@
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
         <hc:Boolean2VisibilityReConverter x:Key="InvertedBoolToVis" />
         <convertor:ThemeToDisplayConverter x:Key="ThemeToDisplayConverter" />
-        <convertor:SearchModeMatchConverter x:Key="SearchModeMatchConverter" />
 
         <!-- Language Option Template with Native Language Names (Endonyms) -->
         <DataTemplate x:Key="LanguageOptionTemplate" DataType="{x:Type langModels:LanguageOption}">
@@ -105,118 +104,6 @@
                                 <Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource PrimaryActionGradientBrush}" />
                                 <Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
                                 <Setter Property="Foreground" Value="White" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- Media Source Selection Card Style (Modern Dashboard Card with Badge) -->
-        <Style x:Key="MediaSourceRadioCardStyle" TargetType="RadioButton">
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Margin" Value="4,0" />
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="CardBorder"
-                                Background="{DynamicResource SecondaryRegionBrush}"
-                                BorderBrush="{DynamicResource BorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="12"
-                                SnapsToDevicePixels="True">
-                            <Grid>
-                                <!-- Theme Scenic Card Background Visual (Clear & inviting surface) -->
-                                <Border x:Name="CardArt"
-                                        CornerRadius="11"
-                                        Background="{TemplateBinding Background}"
-                                        Opacity="0.20"
-                                        SnapsToDevicePixels="True" />
-                                <Border x:Name="CardFrostOverlay"
-                                        CornerRadius="11"
-                                        Background="{DynamicResource RegionBrush}"
-                                        Opacity="0.25"
-                                        SnapsToDevicePixels="True" />
-
-                                <Grid HorizontalAlignment="Center" Margin="8,8">
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="18" />
-                                    </Grid.RowDefinitions>
-
-                                    <!-- Circular Icon Badge (Elevated surface with crisp high-visibility icon) -->
-                                    <Border x:Name="IconBadge" Grid.Row="0"
-                                            Width="40" Height="40"
-                                            CornerRadius="20"
-                                            Background="{DynamicResource ThirdRegionBrush}"
-                                            BorderBrush="Transparent"
-                                            BorderThickness="1"
-                                            HorizontalAlignment="Center"
-                                            Margin="0,0,0,6">
-                                        <Path x:Name="IconPath"
-                                              Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                              Width="20" Height="20" Stretch="Uniform"
-                                              Fill="{DynamicResource PrimaryTextBrush}"
-                                              Opacity="1.0"
-                                              HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    </Border>
-
-                                    <!-- Title (Sharp and readable on inactive cards) -->
-                                    <ContentPresenter Grid.Row="1"
-                                                      x:Name="TitlePresenter"
-                                                      Opacity="1.0"
-                                                      HorizontalAlignment="Center"
-                                                      VerticalAlignment="Center" />
-
-                                    <!-- Active Status Indicator (● Active) -->
-                                    <StackPanel x:Name="ActiveIndicator" Grid.Row="2"
-                                                Orientation="Horizontal"
-                                                HorizontalAlignment="Center"
-                                                VerticalAlignment="Center"
-                                                Margin="0,2,0,0"
-                                                Visibility="Hidden">
-                                        <Ellipse Width="6" Height="6"
-                                                 Fill="{DynamicResource PrimaryBrush}"
-                                                 Margin="0,0,5,0"
-                                                 VerticalAlignment="Center" />
-                                        <TextBlock Text="Active"
-                                                   FontSize="11"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource PrimaryBrush}"
-                                                   VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Grid>
-                            </Grid>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
-                                <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource ThirdRegionBrush}" />
-                                <Setter TargetName="CardArt" Property="Opacity" Value="0.35" />
-                                <Setter TargetName="CardFrostOverlay" Property="Opacity" Value="0.15" />
-                                <Setter TargetName="IconBadge" Property="Background" Value="{DynamicResource PrimaryBrush}" />
-                                <Setter TargetName="IconPath" Property="Fill" Value="White" />
-                                <Setter TargetName="IconPath" Property="Opacity" Value="1.0" />
-                                <Setter TargetName="TitlePresenter" Property="Opacity" Value="1.0" />
-                                <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
-                                <Setter TargetName="CardBorder" Property="BorderThickness" Value="2" />
-                                <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource ThirdRegionBrush}" />
-                                <Setter TargetName="CardArt" Property="Opacity" Value="0.55" />
-                                <Setter TargetName="CardFrostOverlay" Property="Opacity" Value="0.08" />
-                                <Setter TargetName="IconBadge" Property="Background" Value="{DynamicResource PrimaryActionGradientBrush}" />
-                                <Setter TargetName="IconBadge" Property="BorderBrush" Value="{DynamicResource PrimaryBrush}" />
-                                <Setter TargetName="IconPath" Property="Fill" Value="White" />
-                                <Setter TargetName="IconPath" Property="Opacity" Value="1.0" />
-                                <Setter TargetName="TitlePresenter" Property="Opacity" Value="1.0" />
-                                <Setter TargetName="ActiveIndicator" Property="Visibility" Value="Visible" />
-                                <Setter Property="FontWeight" Value="Bold" />
-                                <Setter Property="Foreground" Value="{DynamicResource PrimaryBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -764,21 +651,19 @@
             <Rectangle Grid.RowSpan="4" Fill="{DynamicResource ThemeWallpaperBrush}" IsHitTestVisible="False" />
             <Rectangle Grid.RowSpan="4" Fill="{DynamicResource ThemeVignetteBrush}" IsHitTestVisible="False" />
             <!-- ========================================================================= -->
-            <!-- ROW 0: FOLDER HERO & DROP TARGET CARD                                     -->
+            <!-- ROWS 0–1: FOLDER AND GENERATION WORKSPACE                                 -->
             <!-- ========================================================================= -->
+            <Border Grid.RowSpan="2" Margin="16,8,16,8"
+                    Background="{DynamicResource HeroCardBackgroundBrush}"
+                    BorderBrush="{DynamicResource HeroCardBorderBrush}"
+                    BorderThickness="1" CornerRadius="8" IsHitTestVisible="False" />
             <ContentControl Grid.Row="0" Focusable="False" HorizontalContentAlignment="Stretch">
                 <hc:Interaction.Triggers>
                     <hc:EventTrigger EventName="MouseDoubleClick">
                         <hc:LaunchUriOrFileAction Path="{Binding SelectedFolder}" />
                     </hc:EventTrigger>
                 </hc:Interaction.Triggers>
-                <Border Background="{DynamicResource HeroCardBackgroundBrush}"
-                        BorderBrush="{DynamicResource HeroCardBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="16,10"
-                        Margin="16,8,16,8"
-                        Cursor="Hand">
+                <Border Background="Transparent" Padding="16,10" Margin="17,9,17,0" Cursor="Hand">
                     <Border.InputBindings>
                         <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding SelectedFolderDClickCommand}" />
                     </Border.InputBindings>
@@ -805,11 +690,11 @@
                             <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.BrowseFolderDropHere}}"
                                        FontSize="14" FontWeight="SemiBold"
                                        Foreground="{DynamicResource PrimaryTextBrush}" />
-                            <TextBlock Text="Drag and drop any movies, TV series, or games directory here to begin"
+                            <TextBlock Text="Drop a media folder here to begin"
                                        FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,3,0,0" />
                         </StackPanel>
 
-                        <Button Grid.Column="2"
+                        <Button Grid.Column="2" x:Name="BrowseFolderButton"
                                 Style="{DynamicResource ButtonPrimary}"
                                 Background="{DynamicResource PrimaryActionGradientBrush}"
                                 Effect="{DynamicResource ThemeGlowEffect}"
@@ -887,265 +772,106 @@
                 </Border>
             </ContentControl>
 
-            <!-- ========================================================================= -->
-            <!-- ROW 1: CONTROL CENTER (MODES & ACTIONS)                                   -->
-            <!-- ========================================================================= -->
-            <Grid Grid.Row="1" Margin="16,0,16,8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="1.35*" />  <!-- Left: Modes & Options Card -->
-                    <ColumnDefinition Width="1*" />     <!-- Right: Action Center Card -->
-                </Grid.ColumnDefinitions>
+            <Border Grid.Row="1" x:Name="GenerationControlStrip" Margin="33,0,33,9"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,1,0,0" Padding="0,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="208" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <!-- CARD 1: Generation Mode & Source -->
-                <Border Grid.Column="0"
-                        Background="{DynamicResource HeroCardBackgroundBrush}"
-                        BorderBrush="{DynamicResource HeroCardBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="14,10"
-                        Margin="0,0,6,0">
-                    <StackPanel>
-                        <!-- Section: Icon Mode -->
+                    <StackPanel Margin="0,0,18,0">
                         <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.IconMode}}"
-                                   Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
-
-                        <!-- Segmented Pill Selector for Icon Mode -->
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                               Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
+                        <StackPanel Orientation="Horizontal">
                             <RadioButton x:Name="RPoster" Style="{StaticResource SegmentedRadioTabStyle}"
-                                         Command="{Binding IconModeChangedCommand}" CommandParameter="Poster"
-                                         GroupName="IconMode" IsChecked="True">
+                                 Command="{Binding IconModeChangedCommand}" CommandParameter="Poster"
+                                 GroupName="IconMode" IsChecked="True">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource FilmGeometry}" Width="15" Height="15" Stretch="Uniform"
-                                          Fill="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}"
-                                          Margin="0,0,8,0" />
+                                  Fill="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}"
+                                  Margin="0,0,8,0" />
                                     <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.Poster}}" />
                                 </StackPanel>
                             </RadioButton>
 
                             <RadioButton x:Name="RProf" Style="{StaticResource SegmentedRadioTabStyle}"
-                                         Command="{Binding IconModeChangedCommand}" CommandParameter="Professional"
-                                         GroupName="IconMode">
+                                 Command="{Binding IconModeChangedCommand}" CommandParameter="Professional"
+                                 GroupName="IconMode">
                                 <StackPanel Orientation="Horizontal">
                                     <Path Data="{StaticResource PaletteGeometry}" Width="15" Height="15" Stretch="Uniform"
-                                          Fill="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}"
-                                          Margin="0,0,8,0" />
+                                  Fill="{Binding RelativeSource={RelativeSource AncestorType=RadioButton}, Path=Foreground}"
+                                  Margin="0,0,8,0" />
                                     <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.Professional}}" />
                                 </StackPanel>
                             </RadioButton>
                         </StackPanel>
-
-                        <!-- Section: Media Type / Search Mode -->
-                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,2,0,8"
-                                Visibility="{Binding IsSearchModeVisible, Converter={StaticResource BoolToVisibilityConverter}}" />
-
-                        <StackPanel Visibility="{Binding IsSearchModeVisible, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <!-- Section Header with Search/Filter Icon and Matched Providers Info -->
-                            <Grid Margin="0,2,0,8">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-
-                                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Path Data="{StaticResource SearchFilterGeometry}" Width="14" Height="14" Stretch="Uniform"
-                                          Fill="{DynamicResource PrimaryBrush}" Margin="0,0,8,0" />
-                                    <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.SearchMode}}"
-                                               Style="{StaticResource SectionHeaderStyle}"
-                                               Margin="0" />
-                                </StackPanel>
-
-                                <TextBlock Grid.Column="1" Text="{Binding PosterProviderNames, StringFormat={}Matched Providers: {0}}"
-                                           FontSize="11" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource SecondaryTextBrush}"
-                                           VerticalAlignment="Center" />
-                            </Grid>
-
-                            <!-- Modern 4-Card Horizontal Row -->
-                            <UniformGrid Columns="4" Rows="1">
-                                <RadioButton x:Name="RMovie" Style="{StaticResource MediaSourceRadioCardStyle}" Background="{DynamicResource ThemeCardMovieBrush}"
-                                             Command="{Binding SearchModeChangedCommand}" CommandParameter="Movie"
-                                             GroupName="SearchMode" IsChecked="{Binding IsMovieSearchMode, Mode=OneWay}"
-                                             Tag="{StaticResource FilmGeometry}">
-                                    <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.Movie}}" FontSize="13" />
-                                </RadioButton>
-
-                                <RadioButton x:Name="RTv" Style="{StaticResource MediaSourceRadioCardStyle}" Background="{DynamicResource ThemeCardTvBrush}"
-                                             Command="{Binding SearchModeChangedCommand}" CommandParameter="TV"
-                                             GroupName="SearchMode" IsChecked="{Binding IsTvSearchMode, Mode=OneWay}"
-                                             Tag="{StaticResource TvGeometry}">
-                                    <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.TV}}" FontSize="13" />
-                                </RadioButton>
-
-                                <RadioButton x:Name="RGame" Style="{StaticResource MediaSourceRadioCardStyle}" Background="{DynamicResource ThemeCardGameBrush}"
-                                             Command="{Binding SearchModeChangedCommand}" CommandParameter="Game"
-                                             GroupName="SearchMode" IsChecked="{Binding IsGameSearchMode, Mode=OneWay}"
-                                             Tag="{StaticResource GamepadGeometry}">
-                                    <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.Game}}" FontSize="13" />
-                                </RadioButton>
-
-                                <RadioButton x:Name="RAuto" Style="{StaticResource MediaSourceRadioCardStyle}" Background="{DynamicResource ThemeCardAutoBrush}"
-                                             Command="{Binding SearchModeChangedCommand}"
-                                             CommandParameter="Auto (Movies &amp; TV Shows)"
-                                             GroupName="SearchMode" IsChecked="{Binding IsAutoSearchMode, Mode=OneWay}"
-                                             Tag="{StaticResource AutoSparklesGeometry}">
-                                    <TextBlock Text="Auto (Movies &amp; TV)" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" />
-                                </RadioButton>
-                            </UniformGrid>
-                            <ItemsControl ItemsSource="{Binding CommunitySearchModes}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <RadioButton Style="{StaticResource MediaSourceRadioCardStyle}"
-                                                     Background="{DynamicResource ThemeCardMovieBrush}"
-                                                     Width="128" Margin="0,6,8,0" GroupName="SearchMode"
-                                                     Tag="{StaticResource SearchFilterGeometry}"
-                                                     Command="{Binding DataContext.SearchModeChangedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                                     CommandParameter="{Binding Id}">
-                                            <RadioButton.IsChecked>
-                                                <MultiBinding Converter="{StaticResource SearchModeMatchConverter}" Mode="OneWay">
-                                                    <Binding Path="DataContext.SearchMode" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
-                                                    <Binding Path="Id" />
-                                                </MultiBinding>
-                                            </RadioButton.IsChecked>
-                                            <TextBlock Text="{Binding DisplayName}" FontSize="13" />
-                                        </RadioButton>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-
-                        <!-- Section: Professional Mode Overview (Shown when Professional mode is selected) -->
-                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,2,0,10"
-                                Visibility="{Binding IsSearchModeVisible, Converter={StaticResource InvertedBoolToVis}}" />
-
-                        <Border Visibility="{Binding IsSearchModeVisible, Converter={StaticResource InvertedBoolToVis}}"
-                                Background="{DynamicResource RegionBrush}"
-                                BorderBrush="{DynamicResource BorderBrush}"
-                                BorderThickness="1"
-                                CornerRadius="6"
-                                Padding="12,12">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-
-                                <Border Grid.Column="0" Width="36" Height="36" CornerRadius="8"
-                                        Background="{DynamicResource PrimaryBrush}"
-                                        Opacity="0.12" HorizontalAlignment="Center" VerticalAlignment="Top" />
-                                <Path Grid.Column="0" Data="{StaticResource PaletteGeometry}"
-                                      Width="18" Height="18" Stretch="Uniform"
-                                      Fill="{DynamicResource PrimaryBrush}"
-                                      HorizontalAlignment="Center" VerticalAlignment="Top"
-                                      Margin="0,9,0,0" />
-
-                                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="DeviantArt Professional Mode"
-                                               FontWeight="SemiBold" FontSize="13"
-                                               Foreground="{DynamicResource PrimaryTextBrush}" Margin="0,0,0,4" />
-                                    <TextBlock Text="Searches DeviantArt for handcrafted icon packs created by artists. Matched folders will receive high-resolution custom designed folder icons."
-                                               FontSize="11" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource SecondaryTextBrush}" LineHeight="16" />
-                                </StackPanel>
-                            </Grid>
-                        </Border>
                     </StackPanel>
-                </Border>
 
-                <!-- CARD 2: Actions & Execution -->
-                <Border Grid.Column="1"
-                        Background="{DynamicResource HeroCardBackgroundBrush}"
-                        BorderBrush="{DynamicResource HeroCardBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="14,10"
-                        Margin="6,0,0,0">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-
-                        <Grid Grid.Row="0" Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" Text="ACTIONS &amp; OPTIONS" Style="{StaticResource SectionHeaderStyle}" Margin="0" VerticalAlignment="Center" />
-                            <Border Grid.Column="1" Background="{DynamicResource RegionBrush}"
-                                    BorderBrush="{DynamicResource SuccessBrush}" BorderThickness="1"
-                                    CornerRadius="10" Padding="8,3" VerticalAlignment="Center">
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse Width="6" Height="6" Fill="{DynamicResource SuccessBrush}" Margin="0,0,5,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="Ready to process" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-
-                        <StackPanel Grid.Row="1" VerticalAlignment="Center">
-                            <!-- Primary CTA: Make Icons -->
-                            <Button x:Name="MakeIconsBtn"
-                                    Style="{DynamicResource ButtonPrimary}"
-                                    Command="{Binding SearchAndMakeCommand}"
-                                    IsEnabled="{Binding IsMakeEnabled}"
-                                    Background="{DynamicResource PrimaryActionGradientBrush}"
-                                    BorderBrush="{DynamicResource PrimaryBrush}"
-                                    BorderThickness="1.5"
-                                    Cursor="Hand"
-                                    Height="46"
-                                    Margin="0,0,0,8"
-                                    HorizontalAlignment="Stretch"
-                                    Effect="{DynamicResource ThemeCtaGlowEffect}">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                                    <Path Data="{StaticResource ModernWandGeometry}" Width="18" Height="18" Stretch="Uniform"
-                                          Fill="White" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                    <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.MakeIcons}}"
-                                               FontSize="15" FontWeight="Bold" Foreground="#FFFFFF" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </Button>
-
-                            <!-- Quick Options Box -->
-                            <Border Background="{DynamicResource SecondaryRegionBrush}"
-                                    BorderBrush="{DynamicResource BorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="8"
-                                    Padding="12,8"
-                                    Margin="0,4,0,0">
-                                <StackPanel>
-                                    <TextBlock Text="Quick Generation Options" FontSize="11.5" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource PrimaryTextBrush}" Opacity="0.92" Margin="0,0,0,4" />
-                                    <UniformGrid Columns="2" Margin="0,2">
-                                        <CheckBox Content="Use Poster Mockup"
-                                                  FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"
-                                                  IsChecked="{Binding IsPosterMockupUsed}" Margin="0,2"
-                                                  ToolTip="Wrap folder icons in a premium 3D jewel case or poster wrap" />
-                                        <CheckBox Content="Show Rating Badge"
-                                                  FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"
-                                                  IsChecked="{Binding IsRatingVisible}" Margin="0,2"
-                                                  ToolTip="Display IMDb / Metacritic ratings badge directly on generated icons" />
-                                        <CheckBox Content="Show Poster Window"
-                                                  FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"
-                                                  IsChecked="{Binding IsPosterWindowShown}" Margin="0,2"
-                                                  ToolTip="Display live poster preview window during generation" />
-                                        <CheckBox Content="Skip Ambiguous Matches"
-                                                  FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"
-                                                  IsChecked="{Binding IsSkipAmbiguous}" IsEnabled="{Binding IsSkipAmbiguousEnabled}" Margin="0,2"
-                                                  ToolTip="Automatically skip folders when multiple poster matches are found" />
-                                    </UniformGrid>
-                                </StackPanel>
-                            </Border>
+                    <Grid Grid.Column="1" Margin="0,0,18,0">
+                        <StackPanel Visibility="{Binding IsSearchModeVisible, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock x:Name="SearchModeLabel" Text="{extension:Lang Key={x:Static langs:LangKeys.SearchMode}}"
+                                   Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
+                            <ComboBox x:Name="SearchModePicker"
+                                  AutomationProperties.LabeledBy="{Binding ElementName=SearchModeLabel}"
+                                  MinHeight="34" MaxDropDownHeight="280"
+                                  ItemsSource="{Binding SearchModes}" DisplayMemberPath="DisplayName"
+                                  IsTextSearchEnabled="True" TextSearch.TextPath="DisplayName"
+                                  SelectedValuePath="Id" SelectedValue="{Binding SearchMode, Mode=TwoWay}" />
+                            <TextBlock x:Name="SearchProviderLabel" Text="{Binding SearchProviderName, StringFormat='Provider: {0}'}"
+                                   FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
+                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding SearchProviderName}" Margin="0,4,0,0" />
                         </StackPanel>
 
-                        <!-- Footer Callout Note -->
-                        <TextBlock Grid.Row="2" Text="FoliCon queries TMDb, IGDB &amp; DeviantArt to automatically match and build folder icons."
-                                   FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
-                                   TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <StackPanel Visibility="{Binding IsSearchModeVisible, Converter={StaticResource InvertedBoolToVis}}">
+                            <TextBlock Text="DeviantArt" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
+                            <TextBlock Text="Handcrafted icon packs from DeviantArt artists."
+                                   FontSize="11" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                        </StackPanel>
                     </Grid>
-                </Border>
-            </Grid>
+
+                    <StackPanel Grid.Column="2" HorizontalAlignment="Left" MaxWidth="332" Margin="0,0,16,0">
+                        <TextBlock Text="Generation options" Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,4" />
+                        <WrapPanel ItemWidth="166">
+                            <CheckBox Content="Use Poster Mockup"
+                                  FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"
+                                  IsChecked="{Binding IsPosterMockupUsed}" Margin="0,2"
+                                  ToolTip="Wrap folder icons in a premium 3D jewel case or poster wrap" />
+                            <CheckBox Content="Show Rating Badge"
+                                  FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"
+                                  IsChecked="{Binding IsRatingVisible}" Margin="0,2"
+                                  ToolTip="Display IMDb / Metacritic ratings badge directly on generated icons" />
+                            <CheckBox Content="Show Poster Window"
+                                  FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"
+                                  IsChecked="{Binding IsPosterWindowShown}" Margin="0,2"
+                                  ToolTip="Display live poster preview window during generation" />
+                            <CheckBox Content="Skip Ambiguous Matches"
+                                  FontSize="12" Foreground="{DynamicResource PrimaryTextBrush}"
+                                  IsChecked="{Binding IsSkipAmbiguous}" IsEnabled="{Binding IsSkipAmbiguousEnabled}" Margin="0,2"
+                                  ToolTip="Automatically skip folders when multiple poster matches are found" />
+                        </WrapPanel>
+                    </StackPanel>
+
+                    <Button Grid.Column="3" x:Name="MakeIconsBtn"
+                            Style="{DynamicResource ButtonPrimary}"
+                            Command="{Binding SearchAndMakeCommand}" IsEnabled="{Binding IsMakeEnabled}"
+                            Background="{DynamicResource PrimaryActionGradientBrush}"
+                            BorderBrush="{DynamicResource PrimaryBrush}" BorderThickness="1.5"
+                            Cursor="Hand" Height="38" MinWidth="136" VerticalAlignment="Top" Margin="0,22,0,0"
+                            Effect="{DynamicResource ThemeCtaGlowEffect}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Path Data="{StaticResource ModernWandGeometry}" Width="15" Height="15" Stretch="Uniform"
+                                  Fill="White" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.MakeIcons}}"
+                                       FontSize="13" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
 
             <!-- ========================================================================= -->
             <!-- ROW 2: RESULTS & QUEUE DATA GRID                                          -->
@@ -1183,7 +909,17 @@
                                            Foreground="{DynamicResource PrimaryTextBrush}" VerticalAlignment="Center" />
                                 <TextBlock Text="• Double-click row to open in Explorer"
                                            FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
-                                           Margin="10,0,0,0" VerticalAlignment="Center" />
+                                           Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding FinalListViewData.Data.Count}" Value="0">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button Height="24" Padding="8,0" Margin="0,0,8,0"
@@ -1226,6 +962,15 @@
                                   ItemsSource="{Binding FinalListViewData.Data}"
                                   SelectedItem="{Binding FinalListViewData.SelectedItem}"
                                   hc:Empty.ShowEmpty="False">
+                            <ListView.Style>
+                                <Style TargetType="ListView" BasedOn="{StaticResource {x:Type ListView}}">
+                                    <Style.Triggers>
+                                        <Trigger Property="HasItems" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ListView.Style>
                             <ListView.InputBindings>
                                 <MouseBinding MouseAction="LeftDoubleClick"
                                               Command="{Binding ListViewDoubleClickCommand}" />

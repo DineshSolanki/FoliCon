@@ -155,25 +155,25 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     public string SearchMode
     {
         get;
-        private set
+        set
         {
-            if (SetProperty(ref field, value))
+            if (value != null && SetProperty(ref field, value))
             {
-                RaisePropertyChanged(nameof(IsMovieSearchMode));
-                RaisePropertyChanged(nameof(IsTvSearchMode));
-                RaisePropertyChanged(nameof(IsGameSearchMode));
-                RaisePropertyChanged(nameof(IsAutoSearchMode));
+                RaisePropertyChanged(nameof(SearchProviderName));
             }
         }
     } = MediaTypes.movie;
 
-    public bool IsMovieSearchMode => SearchMode == MediaTypes.movie;
-    public bool IsTvSearchMode => SearchMode == MediaTypes.tv;
-    public bool IsGameSearchMode => SearchMode == MediaTypes.game;
-    public bool IsAutoSearchMode => SearchMode == MediaTypes.mtv;
-    public IReadOnlyList<ConnectorMode> CommunitySearchModes => _posterConnectors.CommunityModes;
-    public string PosterProviderNames => string.Join(", ", new[] { "TMDb", "IGDB", _posterConnectors.CommunityProviderNames }
-        .Where(name => !string.IsNullOrWhiteSpace(name)));
+    public IReadOnlyList<ConnectorMode> SearchModes =>
+    [
+        new(MediaTypes.movie, Lang.Movie),
+        new(MediaTypes.tv, Lang.TV),
+        new(MediaTypes.game, Lang.Game),
+        new(MediaTypes.mtv, Lang.Auto),
+        .. _posterConnectors.CommunityModes.OrderBy(mode => mode.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+    ];
+
+    public string SearchProviderName => _posterConnectors.ProviderName(_posterConnectors.GetSearchConnectorId(SearchMode));
 
     #endregion Variables
 
@@ -387,7 +387,6 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     public DelegateCommand LoadCommand { get; private set; }
     public DelegateCommand SearchAndMakeCommand { get; private set; }
     public DelegateCommand<object> IconModeChangedCommand { get; private set; }
-    public DelegateCommand<object> SearchModeChangedCommand { get; private set; }
     public DelegateCommand ListViewDoubleClickCommand { get; private set; }
     public DelegateCommand SelectedFolderDClickCommand { get; private set; }
     public DelegateCommand DownloadCancelCommand { get; private set; }
@@ -421,9 +420,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             SetCultureInfo();
             InitializeDelegates();
             _posterConnectors.LoadLocalDefinitions();
-            RaisePropertyChanged(nameof(CommunitySearchModes));
+            RaisePropertyChanged(nameof(SearchModes));
             RaisePropertyChanged(nameof(HasConnectorCredentials));
-            RaisePropertyChanged(nameof(PosterProviderNames));
             InitializeProperties();
             InitializeNetworkMonitoring();
             ProcessCommandLineArgs();
@@ -671,6 +669,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
 
         dialog.ShowDialog();
+        RaisePropertyChanged(nameof(SearchProviderName));
     }
 
     private bool ValidateFolder()
@@ -1114,7 +1113,6 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         LoadCommand = new DelegateCommand(LoadMethod);
         SearchAndMakeCommand = new DelegateCommand(SearchAndMakeMethod);
         IconModeChangedCommand = new DelegateCommand<object>(parameter => IconMode = (string)parameter);
-        SearchModeChangedCommand = new DelegateCommand<object>(parameter => SearchMode = (string)parameter);
         ListViewDoubleClickCommand = new DelegateCommand(ListViewDoubleClickMethod);
         DownloadCancelCommand = new DelegateCommand(() =>
         {
@@ -1721,6 +1719,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         Thread.CurrentThread.CurrentCulture = cultureInfo;
         Thread.CurrentThread.CurrentUICulture = cultureInfo;
         Kernel32.SetThreadUILanguage((ushort)Thread.CurrentThread.CurrentUICulture.LCID);
+        RaisePropertyChanged(nameof(SearchModes));
+        RaisePropertyChanged(nameof(SearchMode));
         Logger.Debug("SetCultureInfo: Completed successfully");
     }
 

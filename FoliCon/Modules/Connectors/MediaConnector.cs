@@ -108,8 +108,6 @@ internal sealed class ConnectorRegistry
     public IReadOnlyList<ConnectorCredentialOption> CredentialOptions => _community.Values
         .Select(connector => connector.CredentialOption).OfType<ConnectorCredentialOption>().ToArray();
 
-    public string CommunityProviderNames => string.Join(", ", _community.Values.Select(connector => connector.Name));
-
     public string ProviderName(string id) => id switch
     {
         TmdbId => "TMDB",
