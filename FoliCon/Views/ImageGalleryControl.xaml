@@ -23,6 +23,7 @@
                      BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     ScrollViewer.ScrollChanged="ItemsListBox_ScrollChanged"
                      Padding="12,10">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>

@@ -595,7 +595,8 @@
                 </Border>
 
                 <Button Style="{DynamicResource ButtonDefault}" Height="28" Padding="10,0" Margin="0,0,6,0"
-                        Command="{Binding StoreCommand}" ToolTip="Browse community themes and icon overlays">
+                        Command="{Binding StoreCommand}" ToolTip="Browse community themes, icon overlays, and connectors"
+                        AutomationProperties.AutomationId="MainStoreButton">
                     <StackPanel Orientation="Horizontal">
                         <Path Data="{StaticResource StoreGeometry}" Width="12" Height="12" Stretch="Uniform"
                               Fill="{DynamicResource PrimaryTextBrush}" Margin="0,0,6,0" />
@@ -823,7 +824,20 @@
                                   SelectedValuePath="Id" SelectedValue="{Binding SearchMode, Mode=TwoWay}" />
                             <TextBlock x:Name="SearchProviderLabel" Text="{Binding SearchProviderName, StringFormat='Provider: {0}'}"
                                    FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Visibility="{Binding ShowSearchProviderPicker, Converter={StaticResource InvertedBoolToVis}}"
                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding SearchProviderName}" Margin="0,4,0,0" />
+                            <StackPanel Visibility="{Binding ShowSearchProviderPicker, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        Margin="0,8,0,0">
+                                <TextBlock x:Name="SearchProviderPickerLabel" Text="Provider"
+                                           Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
+                                <ComboBox x:Name="SearchProviderPicker"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=SearchProviderPickerLabel}"
+                                          MinHeight="34" MaxDropDownHeight="280"
+                                          ItemsSource="{Binding SearchProviderChoices}" DisplayMemberPath="DisplayName"
+                                          IsTextSearchEnabled="True" TextSearch.TextPath="DisplayName"
+                                          IsSynchronizedWithCurrentItem="True"
+                                          ToolTip="{Binding SelectedSearchProvider.DisplayName}" />
+                            </StackPanel>
                         </StackPanel>
 
                         <StackPanel Visibility="{Binding IsSearchModeVisible, Converter={StaticResource InvertedBoolToVis}}">

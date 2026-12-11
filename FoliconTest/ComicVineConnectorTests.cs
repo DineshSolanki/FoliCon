@@ -35,7 +35,9 @@ public sealed class ComicVineConnectorTests
 
             if (uri.Host == ApiOrigin.Host)
             {
-                var issue = """
+                var variants = string.Join(",", Enumerable.Range(1, 9).Select(index =>
+                    $$"""{"original_url":"https://comicvine1.cbsistatic.com/a/uploads/original/variant-{{index}}.png"}"""));
+                var issue = $$$"""
                     {
                       "id": 14582,
                       "name": null,
@@ -48,6 +50,12 @@ public sealed class ComicVineConnectorTests
                         "small_url": "https://comicvine1.cbsistatic.com/a/uploads/scale_small/sample.png",
                         "original_url": "https://comicvine1.cbsistatic.com/a/uploads/original/sample.png"
                       },
+                      "associated_images": [
+                        {"original_url": "https://comicvine1.cbsistatic.com/a/uploads/original/sample.png"},
+                        {{{variants}}},
+                        {"original_url": "https://comicvine1.cbsistatic.com/a/uploads/original/variant-1.png"},
+                        {"original_url": "https://unapproved.example.org/unknown.png"}
+                      ],
                       "site_detail_url": "https://comicvine.gamespot.com/example/4000-14582/"
                     }
                     """;
@@ -74,10 +82,25 @@ public sealed class ComicVineConnectorTests
         Assert.Equal("Comic Vine", issueItem.SourceName);
         Assert.Equal("https://comicvine.gamespot.com/example/4000-14582/", issueItem.SourceUrl);
         Assert.NotNull(issueItem.Poster);
+        Assert.Empty(issueItem.Poster.ThumbnailUrl);
+        Assert.NotNull(issueItem.Poster.PreviewSourceUrl);
+        Assert.Single(calls);
 
         var details = Assert.Single((await connector.LookupAsync(issueItem.Reference)).Items);
         Assert.Equal(issueItem.Reference, details.Reference);
         Assert.Equal("An issue & its story.", details.Overview);
+
+        var artwork = await connector.GetArtworkAsync(issueItem);
+        const string artworkBase = "https://comicvine1.cbsistatic.com/a/uploads/original/";
+        Assert.Equal(Enumerable.Range(1, 9).Select(index => $"{artworkBase}variant-{index}.png")
+            .Prepend(artworkBase + "sample.png"), artwork.Select(image => image.FullUrl));
+        Assert.All(artwork.Skip(1), image =>
+        {
+            Assert.Empty(image.ThumbnailUrl);
+            Assert.Equal(image.FullUrl, image.PreviewSourceUrl);
+        });
+        Assert.DoesNotContain(calls, uri => uri.AbsolutePath.Contains("/variant-", StringComparison.Ordinal));
+        Assert.DoesNotContain(calls, uri => uri.Host == "unapproved.example.org");
 
         var folder = Directory.CreateTempSubdirectory("folicon-comic-vine-");
         try
@@ -93,9 +116,39 @@ public sealed class ComicVineConnectorTests
 
         Assert.Contains(calls, uri => uri.AbsolutePath == "/api/search/" &&
             Uri.UnescapeDataString(uri.Query).Contains("query=Master of Kung Fu & allies", StringComparison.Ordinal));
-        Assert.Contains(calls, uri => uri.AbsolutePath == "/api/issue/4000-14582/");
+        Assert.Contains(calls, uri => uri.AbsolutePath == "/api/issue/4000-14582/" &&
+            Uri.UnescapeDataString(uri.Query).Contains("associated_images", StringComparison.Ordinal));
         Assert.All(calls.Where(uri => uri.AbsolutePath.StartsWith("/api/")), uri => Assert.Contains("api_key=" + TestKey, uri.Query));
         Assert.All(calls.Where(uri => uri.AbsolutePath.StartsWith("/a/uploads/")), uri => Assert.DoesNotContain(TestKey, uri.Query));
+    }
+
+    [Theory]
+    [InlineData("Batman #50", "675944")]
+    [InlineData("Batman #50 (2016)", "521301")]
+    public async Task NumberedIssueSearchRanksExactIssuesAndKeepsAllCandidates(string query, string expectedId)
+    {
+        var candidates = Enumerable.Range(1, 15)
+            .Select(id => new { id, name = (string?)null, volume = new { name = "Batman" }, issue_number = "50", cover_date = "2022-06-30" })
+            .Concat(new[]
+            {
+                new { id = 675944, name = (string?)"The Wedding of Batman & Catwoman", volume = new { name = "Batman" }, issue_number = "50", cover_date = "2018-09-01" },
+                new { id = 521301, name = (string?)"Superheavy Part Ten", volume = new { name = "Batman" }, issue_number = "50", cover_date = "2016-05-31" }
+            });
+
+        using var http = new HttpClient(new FixtureHandler(uri =>
+        {
+            Assert.Equal("/api/search/", uri.AbsolutePath);
+            Assert.Contains("limit=32", uri.Query);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new { status_code = 1, results = candidates }))
+            };
+        }));
+        var connector = new DeclarativeMediaConnector(LoadDefinition(), new DeclarativeConnectorTransport(http), () => TestKey);
+
+        var result = await connector.SearchAsync("comic", new ParsedTitle(query, IdType.None, "", 0));
+        Assert.Equal(17, result.Items.Count);
+        Assert.Equal(expectedId, result.Items[0].Reference.ItemId);
     }
 
     [Theory]

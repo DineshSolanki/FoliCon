@@ -5,6 +5,7 @@ namespace FoliCon.ViewModels;
 [Localizable(false)]
 public class PosterPickerViewModel : BindableBase, IDialogAware
 {
+    private const int ArtworkPageSize = 8;
     private const string posterPathMessage = "Poster Path: {PosterPath}";
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     #region Variables
@@ -16,6 +17,11 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
     private ConnectorRegistry _connectors;
     private CancellationTokenSource _previewCancellation;
     private CancellationTokenSource _artworkCancellation;
+    private CancellationTokenSource _thumbnailCancellation;
+    private readonly SemaphoreSlim _thumbnailSlots = new(2);
+    private readonly Dictionary<DArtImageList, Task> _pendingThumbnails = [];
+    private IReadOnlyList<ConnectorArtwork> _artwork = [];
+    private bool _picking;
     #endregion
 
     #region Properties
@@ -56,7 +62,11 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         set => SetProperty(ref field, value);
     }
 
-
+    public string ArtworkCountText => ImageUrl.Count < TotalPosters
+        ? $"{ImageUrl.Count} of {TotalPosters} images"
+        : $"{ImageUrl.Count} images";
+    public string GalleryImagePath => _isCommunity ? nameof(DArtImageList.ThumbnailUrl) : nameof(DArtImageList.Url);
+    public int GalleryDecodePixelWidth => _isCommunity ? 320 : 0;
 
     public DArtImageList SelectedPoster
     {
@@ -80,6 +90,7 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
     public DelegateCommand PickSelectedCommand { get; set; }
     public DelegateCommand PreviewSelectedCommand { get; set; }
     public DelegateCommand CancelCommand { get; set; }
+    public DelegateCommand LoadMoreArtworkCommand { get; }
     #endregion
     public PosterPickerViewModel()
     {
@@ -88,12 +99,14 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         {
             StopSearch = true;
             _artworkCancellation?.Cancel();
+            _thumbnailCancellation?.Cancel();
         });
         PickCommand = new DelegateCommand<DArtImageList>(PickMethod);
         OpenImageCommand = new DelegateCommand<DArtImageList>(OpenImageMethod);
         PickSelectedCommand = new DelegateCommand(() => PickMethod(SelectedPoster), () => SelectedPoster != null);
         PreviewSelectedCommand = new DelegateCommand(() => OpenImageMethod(SelectedPoster), () => SelectedPoster != null);
         CancelCommand = new DelegateCommand(() => CloseDialog("false"));
+        LoadMoreArtworkCommand = new DelegateCommand(AppendArtworkPage, CanLoadMoreArtwork);
     }
 
     private async void OpenImageMethod(DArtImageList selectedImage)
@@ -150,6 +163,8 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         _closed = true;
         _artworkCancellation?.Cancel();
         _previewCancellation?.Cancel();
+        _thumbnailCancellation?.Cancel();
+        _thumbnailCancellation?.Dispose();
     }
 
     public void OnDialogOpened(IDialogParameters parameters)
@@ -160,6 +175,9 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         StopSearch = false;
         _connectors = parameters.GetValue<ConnectorRegistry>("connectors");
         _isCommunity = _connectors.IsCommunity(_item.ConnectorMedia.Reference.ConnectorId);
+        _thumbnailCancellation = new CancellationTokenSource();
+        RaisePropertyChanged(nameof(GalleryDecodePixelWidth));
+        RaisePropertyChanged(nameof(GalleryImagePath));
         _ = LoadDataAsync(_connectors);
     }
 
@@ -170,7 +188,13 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         _artworkCancellation = request;
         try
         {
-            var images = await connectors.GetArtworkAsync(_item.ConnectorMedia, request.Token);
+            var media = _item.ConnectorMedia;
+            if (_isCommunity && media.Poster is { } poster && !string.IsNullOrEmpty(_item.InitialPosterPreview))
+            {
+                media = media with { Poster = poster with { ThumbnailUrl = _item.InitialPosterPreview } };
+            }
+
+            var images = await connectors.GetArtworkAsync(media, request.Token);
             if (_closed || StopSearch)
             {
                 return;
@@ -183,17 +207,8 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
                 return;
             }
 
-            foreach (var image in images)
-            {
-                if (StopSearch)
-                {
-                    break;
-                }
-
-                ImageUrl.Add(new DArtImageList(image.FullUrl, image.ThumbnailUrl));
-                Index++;
-            }
-
+            _artwork = images;
+            AppendArtworkPage();
             SelectedPoster = ImageUrl.FirstOrDefault();
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
@@ -214,17 +229,86 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         }
     }
 
-    private void PickMethod(DArtImageList pickedImage)
+    private bool CanLoadMoreArtwork() => _isCommunity && !_closed && !StopSearch && ImageUrl.Count < _artwork.Count;
+
+    private void AppendArtworkPage()
     {
-        if (pickedImage == null)
+        var start = ImageUrl.Count;
+        var end = _isCommunity ? Math.Min(start + ArtworkPageSize, _artwork.Count) : _artwork.Count;
+        for (var index = start; index < end; index++)
+        {
+            var artwork = _artwork[index];
+            var image = new DArtImageList(artwork.FullUrl, artwork.ThumbnailUrl);
+            if (_isCommunity && string.IsNullOrEmpty(artwork.ThumbnailUrl) && artwork.PreviewSourceUrl is { } source)
+            {
+                _pendingThumbnails[image] = LoadThumbnailAsync(image, source, _thumbnailCancellation.Token);
+            }
+
+            ImageUrl.Add(image);
+        }
+
+        Index = ImageUrl.Count;
+        RaisePropertyChanged(nameof(ArtworkCountText));
+    }
+
+    private async Task LoadThumbnailAsync(DArtImageList image, string source, CancellationToken token)
+    {
+        try
+        {
+            await _thumbnailSlots.WaitAsync(token);
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                var localPath = await _connectors.PreviewPosterAsync(_item.ConnectorMedia.Reference.ConnectorId, source, token);
+                if (!token.IsCancellationRequested)
+                {
+                    image.ThumbnailUrl = localPath;
+                }
+            }
+            finally
+            {
+                _thumbnailSlots.Release();
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException
+                                      or UnauthorizedAccessException or NotSupportedException or FormatException)
+        {
+            Logger.Debug("Could not load gallery thumbnail for {Title}: {Reason}", Title, ex.Message);
+        }
+    }
+
+    private async void PickMethod(DArtImageList pickedImage)
+    {
+        if (pickedImage == null || _picking)
         {
             return;
         }
 
-        _item.SetInitialPoster();
-        _item.SelectedArtworkUrl = pickedImage.Url;
-        _item.Poster = _isCommunity ? pickedImage.ThumbnailUrl : pickedImage.Url;
-        Logger.Trace(posterPathMessage, _item.Poster);
-        CloseDialog("true");
+        _picking = true;
+        try
+        {
+            if (_pendingThumbnails.TryGetValue(pickedImage, out var thumbnail))
+            {
+                await thumbnail;
+            }
+
+            if (_closed)
+            {
+                return;
+            }
+
+            _item.SetInitialPoster();
+            _item.SelectedArtworkUrl = pickedImage.Url;
+            _item.Poster = _isCommunity ? pickedImage.ThumbnailUrl : pickedImage.Url;
+            Logger.Trace(posterPathMessage, _item.Poster);
+            CloseDialog("true");
+        }
+        finally
+        {
+            _picking = false;
+        }
     }
 }

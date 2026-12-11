@@ -55,22 +55,19 @@ public class SearchResultViewModelTests
         }));
 
         vm.SearchAgainTitle = "I";
-        var first = vm.SearchAgainAsync();
         vm.SearchAgainTitle = "In";
-        var second = vm.SearchAgainAsync();
         vm.SearchAgainTitle = "Inception";
-        var final = vm.SearchAgainAsync();
 
         Assert.Equal("Inception", await started.Task.WaitAsync(TimeSpan.FromSeconds(5)));
         Assert.False(vm.IsBusy);
         Assert.False(vm.IsSearchFocused);
         response.SetResult(ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Empty));
-        await Task.WhenAll(first, second, final);
 
         Assert.Equal(1, requestCount);
 
         Assert.False(vm.IsSearchFocused);
         Assert.Equal("Original", vm.ResultListViewData.SelectedItem.Title);
+        vm.OnDialogClosed();
     }
 
     [Fact]
@@ -101,7 +98,36 @@ public class SearchResultViewModelTests
         Assert.Equal("Newer", vm.ResultListViewData.SelectedItem.Title);
     }
 
-    private static SearchResultViewModel OpenDialog(IMediaConnector connector)
+    [Fact]
+    public void AppendingResultPagesKeepsSelectionAndGlobalSortOrder()
+    {
+        var candidates = ConnectorSearchResult.FromItems(Enumerable.Range(1, 32).Select(index =>
+            new ConnectorMedia(new MediaReference(ConnectorRegistry.TmdbId, MediaTypes.movie, index.ToString()),
+                $"Candidate {index:00}", 1980 + index, null, null, null)).ToArray());
+        var vm = OpenDialog(new SearchConnector(_ => Task.FromResult(candidates)), candidates);
+
+        Assert.Equal(32, vm.AvailableResultCount);
+        Assert.Equal(12, vm.ResultListViewData.Data.Count);
+        var visible = vm.ResultListViewData.Data;
+        var selected = visible[5];
+        vm.ResultListViewData.SelectedItem = selected;
+        vm.AppendResultPage();
+        Assert.Same(visible, vm.ResultListViewData.Data);
+        Assert.Same(selected, vm.ResultListViewData.SelectedItem);
+        Assert.Equal(24, visible.Count);
+        vm.AppendResultPage();
+        vm.AppendResultPage();
+        Assert.Equal(32, visible.Count);
+
+        vm.SortCommand.Execute("Year");
+        Assert.Equal("Candidate 32", vm.ResultListViewData.Data[0].Title);
+        Assert.Equal(12, vm.ResultListViewData.Data.Count);
+        vm.AppendResultPage();
+        Assert.Equal("Candidate 09", vm.ResultListViewData.Data[^1].Title);
+        vm.OnDialogClosed();
+    }
+
+    private static SearchResultViewModel OpenDialog(IMediaConnector connector, ConnectorSearchResult? initial = null)
     {
         var vm = new SearchResultViewModel(null!);
         var folder = Directory.CreateTempSubdirectory("folicon-live-search-");
@@ -112,7 +138,7 @@ public class SearchResultViewModelTests
                 { "query", "Original" },
                 { "searchmode", MediaTypes.movie },
                 { "folderpath", folder.FullName },
-                { "result", MakeResults("Original") },
+                { "result", initial ?? MakeResults("Original") },
                 { "connectors", new ConnectorRegistry { Tmdb = connector } }
             });
             return vm;

@@ -1,7 +1,9 @@
 #nullable enable
+using FoliCon.ViewModels;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Window = System.Windows.Window;
+using WpfScrollViewer = System.Windows.Controls.ScrollViewer;
 
 namespace FoliCon.Views;
 
@@ -18,11 +20,68 @@ public partial class SearchResult
     private bool _previousTopmost;
     private bool _isFullScreen;
     private Window? _parentWindow;
+    private WpfScrollViewer? _candidateScroller;
+    private bool _candidateViewportQueued;
+    private bool _candidatesScrolledDown;
 
     public SearchResult()
     {
         InitializeComponent();
         WebBox.FullScreenChanged += (_, isFullScreen) => OnVideoFullScreenChanged(isFullScreen);
+        ListViewResult.ItemContainerGenerator.StatusChanged += (_, _) => ScheduleCandidateViewport();
+    }
+
+    private void Candidates_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.OriginalSource is WpfScrollViewer scroller)
+        {
+            _candidateScroller = scroller;
+            _candidatesScrolledDown |= e.VerticalChange > 0;
+            ScheduleCandidateViewport();
+        }
+    }
+
+    private void ScheduleCandidateViewport()
+    {
+        if (_candidateViewportQueued)
+        {
+            return;
+        }
+
+        _candidateViewportQueued = true;
+        _ = Dispatcher.InvokeAsync(UpdateCandidateViewport, DispatcherPriority.Background);
+    }
+
+    private void UpdateCandidateViewport()
+    {
+        _candidateViewportQueued = false;
+        var scrolledDown = _candidatesScrolledDown;
+        _candidatesScrolledDown = false;
+        if (!ListViewResult.IsLoaded || DataContext is not SearchResultViewModel viewModel ||
+            _candidateScroller is not { ViewportHeight: > 0 } scroller)
+        {
+            return;
+        }
+
+        var viewport = scroller.Template.FindName("PART_ScrollContentPresenter", scroller) as FrameworkElement ?? scroller;
+        var bounds = new Rect(viewport.RenderSize);
+        var visible = new List<ListItem>();
+        for (var index = 0; index < ListViewResult.Items.Count; index++)
+        {
+            if (ListViewResult.ItemContainerGenerator.ContainerFromIndex(index) is ListViewItem
+                { DataContext: ListItem item, IsVisible: true } row && viewport.IsAncestorOf(row) &&
+                row.TransformToAncestor(viewport).TransformBounds(new Rect(row.RenderSize)).IntersectsWith(bounds))
+            {
+                visible.Add(item);
+            }
+        }
+
+        viewModel.UpdateVisibleResultPreviews(visible);
+        if (visible.Count > 0 && (scrolledDown || scroller.ScrollableHeight == 0) &&
+            scroller.ScrollableHeight - scroller.VerticalOffset <= 72)
+        {
+            viewModel.AppendResultPage();
+        }
     }
 
     private void OnVideoFullScreenChanged(bool isFullScreen)

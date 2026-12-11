@@ -93,7 +93,7 @@
                                    Foreground="{DynamicResource PrimaryTextBrush}"
                                    TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
 
-                        <!-- Badges Row: Year, Rating, MediaType -->
+                        <!-- Badges Row: Year, Rating, Media Type, Provider -->
                         <WrapPanel Orientation="Horizontal" Margin="0,0,0,3">
                             <!-- Year Badge -->
                             <Border Background="{DynamicResource RegionBrush}"
@@ -139,6 +139,9 @@
                                 <TextBlock Text="{Binding MediaKindLabel}" FontSize="10" FontWeight="Bold"
                                            Foreground="White" />
                             </Border>
+                            <TextBlock Text="{Binding SearchProviderName}" FontSize="11" Margin="0,1,6,2"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Visibility="{Binding SearchProviderName, Converter={StaticResource TextToVisibilityConverter}}" />
                         </WrapPanel>
 
                         <!-- Overview Snippet -->
@@ -210,7 +213,7 @@
                                         <TextBlock.Text>
                                             <MultiBinding Converter="{StaticResource LocalizedFormat}">
                                                 <Binding Source="{StaticResource FoliConLangs}" Path="MatchesCountFormat" />
-                                                <Binding Path="ResultListViewData.Data.Count" />
+                                                <Binding Path="AvailableResultCount" />
                                             </MultiBinding>
                                         </TextBlock.Text>
                                     </TextBlock>
@@ -265,9 +268,15 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <TextBlock Grid.Column="0" Text="{extension:Lang Key={x:Static langs:LangKeys.SearchResult}}"
-                                       FontWeight="SemiBold" FontSize="11"
-                                       Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.SearchResult}}"
+                                           FontWeight="SemiBold" FontSize="11"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Text="{Binding ResultPageCount}" AutomationProperties.AutomationId="ResultPageCount"
+                                           Visibility="{Binding ResultPageCount, Converter={StaticResource TextToVisibilityConverter}}"
+                                           FontSize="11" Margin="8,0,0,0"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
 
                             <!-- Interactive Sort Toolbar -->
                             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -344,6 +353,11 @@
                                   Background="Transparent"
                                   BorderThickness="0"
                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.CanContentScroll="True"
+                                  ScrollViewer.ScrollChanged="Candidates_ScrollChanged"
+                                  VirtualizingPanel.IsVirtualizing="True"
+                                  VirtualizingPanel.VirtualizationMode="Recycling"
+                                  VirtualizingPanel.ScrollUnit="Pixel"
                                   IsSynchronizedWithCurrentItem="True"
                                   hc:Empty.ShowEmpty="True">
                             <hc:Interaction.Triggers>
@@ -404,8 +418,7 @@
                                           extension:FocusExtension.IsFocused="{Binding IsSearchFocused}"
                                           Text="{Binding SearchAgainTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                           Style="{StaticResource SearchBarPlus}"
-                                          hc:InfoElement.Placeholder="{extension:Lang Key={x:Static langs:LangKeys.EnterTitlePlaceholder}}"
-                                          IsRealTime="True">
+                                          hc:InfoElement.Placeholder="{extension:Lang Key={x:Static langs:LangKeys.EnterTitlePlaceholder}}">
                                 <i:Interaction.Triggers>
                                     <i:EventTrigger EventName="SearchStarted">
                                         <i:InvokeCommandAction Command="{Binding SearchAgainCommand}" />
@@ -457,7 +470,7 @@
                                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                                RenderOptions.BitmapScalingMode="HighQuality" />
                                         <Image Source="{Binding Path=SelectedItem.(data:ListItem.Poster), ElementName=ListViewResult, TargetNullValue={StaticResource NoPoster}}"
-                                               IsEnabled="{Binding Path=SelectedItem.(data:ListItem.Poster), ElementName=ListViewResult, Converter={StaticResource Object2BooleanConverter}}"
+                                               IsEnabled="{Binding Path=SelectedItem.HasPoster, ElementName=ListViewResult, FallbackValue=False}"
                                                Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                RenderOptions.BitmapScalingMode="HighQuality">
                                             <Image.InputBindings>
@@ -474,8 +487,9 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Button Grid.Column="0"
+                                            AutomationProperties.AutomationId="ShowMoreArtworkButton"
                                             Command="{Binding MouseDoubleClickCommand}"
-                                            IsEnabled="{Binding Path=SelectedItem.(data:ListItem.Poster), ElementName=ListViewResult, Converter={StaticResource Object2BooleanConverter}}"
+                                            IsEnabled="{Binding Path=SelectedItem.HasPoster, ElementName=ListViewResult, FallbackValue=False}"
                                             ToolTip="{extension:Lang Key={x:Static langs:LangKeys.SeeMorePosters}}"
                                             Style="{StaticResource ButtonDefault}"
                                             HorizontalAlignment="Stretch"
@@ -736,6 +750,7 @@
 
                         <!-- Skip Button with Fast-Forward icon -->
                         <Button Command="{Binding SkipCommand}"
+                                AutomationProperties.AutomationId="SkipSearchResultButton"
                                 ToolTip="{extension:Lang Key={x:Static langs:LangKeys.SkipThisTitle}}"
                                 IsCancel="True"
                                 Style="{StaticResource ButtonDanger}"

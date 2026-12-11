@@ -6,13 +6,15 @@ Use [connector.schema.json](connector.schema.json) for authoring. The host valid
 
 - `search` issues an HTTPS GET and maps the array selected by `itemsPointer`. Bind a query parameter to `{"input":"title"}` and use `{"literal":"..."}` for fixed parameters. `totalPointer` optionally supplies the provider's total.
 - `lookupById` substitutes one encoded item ID into the `{id}` endpoint path. Return a single object with the same stable item identity. Set `idPrefix` to remove a provider's namespace prefix from the mapped ID, such as `/works/`.
-- `poster` selects a string or positive integer from a result and substitutes it into the `{value}` part of the HTTPS artwork URLs. `alternateArtwork` optionally selects an array of cover identifiers from the lookup response. Declare each initial artwork origin in the manifest. The selected result can load its synopsis through lookup when the search response has no overview. The overview selector accepts a string or an object with a string in its value field.
+- `poster` selects a string or positive integer from a result and substitutes it into the `{value}` part of the HTTPS artwork URLs. `alternateArtwork` selects an array from the lookup response. For cover IDs, provide thumbnail and full URL templates. For image objects, provide JSON Pointers in url.full and optionally url.thumbnail. Declare each initial artwork origin in the manifest. The selected result can load its synopsis through lookup when the search response has no overview. The overview selector accepts a string or an object with a string in its value field.
 - The host resolves requests on declared public origins and limits response sizes and image dimensions. Optional artworkRedirects rules allow image redirects to a declared host and exact path or path prefix. A host may use {digits} in its first label for numbered CDN hosts. The host applies those rules only after the first artwork request and checks each redirect. Thumbnails are saved as temporary local files before presentation. The icon workflow fetches the chosen full-size cover through the same transport.
 
-The Open Library connector uses its title search, work lookup, and Covers API. It requests a small page and uses the stable work ID, so the folder can reopen even if its name changes. For a disposable live test, select a parent with a folder named `The Hobbit` and choose **Books** in Poster mode. Enable **Show Poster Window** to inspect candidates, select a cover, and generate the icon. To reprocess the same folder, enable **Include Already Processed** in the app. CLI launches also accept `--mode book`. Marketplace publishing, updates, and pagination UI are later phases.
+The Open Library connector uses its title search, work lookup, and Covers API. It requests a small page and uses the stable work ID, so the folder can reopen even if its name changes. For a disposable live test, select a parent with a folder named `The Hobbit` and choose **Books** in Poster mode. Enable **Show Poster Window** to inspect candidates, select a cover, and generate the icon. To reprocess the same folder, enable **Include Already Processed** in the app. CLI launches also accept `--mode book`.
 
 - [Open Library Search API](https://openlibrary.org/dev/docs/api/search)
 - [Open Library Covers API](https://openlibrary.org/dev/docs/api/covers)
+
+Connectors that declare the same media-kind ID appear under one Search Mode entry. When several are enabled, the Provider picker offers Automatic routing and each provider individually. FoliCon remembers the choice for that media kind. Automatic tries configured providers in order and continues after an empty result or rate limit. A folder with a saved connector reference reopens through that connector.
 
 ## Connector credentials
 
@@ -23,8 +25,22 @@ Users manage keys through **Settings → Connector credentials**. The dialog sho
 
 The optional responseStatus object maps a provider's numeric response-envelope status to success, authentication errors, missing records, or rate limits. Set requestsPerHour per operation to enforce a rolling limit within the session. See the Comic Vine manifest for both examples.
 
+## Marketplace catalog format
+
+The connector repository accepts a configured public HTTPS catalog URL. A v1 catalog has schemaVersion set to 1 and a connectors array. Each entry provides id, displayName, mediaKinds (an array of media-kind IDs), version, minimumAppVersion, optional maximumAppVersion, packageUrl, and sha256. Versions use three numeric components and app compatibility bounds are inclusive.
+
+Publish each release as a version-specific JSON file on the same HTTPS origin as the catalog. The sha256 field contains the 64-digit hexadecimal SHA-256 digest of the exact published bytes. The definition must match the catalog's ID, version, and media kinds.
+
+The installer asks its caller to approve the first installation and changes to API origins, artwork origins or redirect rules, and API-key scope. It stages approved versions under %LocalAppData%\FoliCon\ConnectorStore and activates them with a separate record. The registry reads that record on startup. It uses the selected marketplace version for matching IDs and excludes disabled entries. Rollback restores the previously approved version. Credentials and info.folicon references stay separate from the installed files.
+
+Open **Store → Connectors** to install, update, enable, disable, roll back, or configure a marketplace connector. FoliCon prompts with the approved destinations before installing or changing network access. Enabled changes apply to the search-mode picker immediately.
+
+The app reads [the release catalog](../../distribution/connectors/catalog.json) from the repository's default branch. Publish the catalog and versioned package together. Preserve LF line endings in the release files so the package digest is the same in Git and on the download server.
+
 ## Comic Vine
 
 The [Comic Vine definition](comic-vine/connector.json) adds **Comics** for issue searches. It saves the issue's numeric ID and reopens it through Comic Vine's issue endpoint. Choose **Comic Vine** under **Settings → Connector credentials** to add or update your personal key. Previously saved Comic Vine keys are carried forward. The cover requests use the published artwork URLs. Results link back to the issue's Comic Vine page.
 
 Comic Vine publishes its API for non-commercial use. See the [Comic Vine API page](https://comicvine.gamespot.com/api/) for account setup and terms and the [API reference](https://comicvine.gamespot.com/api/documentation) for supported fields.
+
+**Show More Images** lists the primary cover followed by the unique images returned in the issue's associated_images array. The picker loads previews as you scroll. Comic Vine supplies variant covers and may include other related artwork in that same array.

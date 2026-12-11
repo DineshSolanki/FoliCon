@@ -1,12 +1,14 @@
 #nullable enable
 using FoliCon.Models.Themes;
+using FoliCon.Modules.Connectors;
 using FoliCon.Modules.Themes;
 using Microsoft.Win32;
+using Prism.Events;
 
 namespace FoliCon.ViewModels;
 
 /// <summary>
-/// Unified Store ViewModel managing community themes and icon overlays under a consolidated tabbed interface.
+/// Unified Store ViewModel for community themes, icon overlays, and connectors.
 /// Supports transient live theme previews with automatic Memento rollback on exit/cancel.
 /// </summary>
 public class FoliConStoreViewModel : BindableBase, IDialogAware
@@ -27,7 +29,8 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         IThemeRepositoryService themeRepositoryService,
         IThemeStorageService themeStorageService,
         IThemeParser themeParser,
-        IDialogService dialogService)
+        IDialogService dialogService,
+        IEventAggregator? events = null)
     {
         RequestClose = requestClose;
         _overlayRepositoryService = overlayRepositoryService ?? throw new ArgumentNullException(nameof(overlayRepositoryService));
@@ -40,6 +43,15 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         OverlaysViewModel.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(OverlayStoreViewModel.StatusMessage) && SelectedTabIndex == 1)
+            {
+                RaisePropertyChanged(nameof(StatusMessage));
+            }
+        };
+        ConnectorsViewModel = new ConnectorStoreViewModel(ConnectorRepository.ForCurrentApp(), ConnectorStore.ForCurrentUser(),
+            id => events?.GetEvent<ConnectorStoreChangedEvent>().Publish(id));
+        ConnectorsViewModel.PropertyChanged += (_, e) =>
+        {
+            if (IsConnectorsTabSelected && e.PropertyName == nameof(ConnectorStoreViewModel.StatusMessage))
             {
                 RaisePropertyChanged(nameof(StatusMessage));
             }
@@ -66,7 +78,16 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         UpdateOverlayCommand = OverlaysViewModel.UpdateCommand;
         UninstallOverlayCommand = OverlaysViewModel.UninstallCommand;
 
-        RefreshCommand = new DelegateCommand(async () => await LoadAllCatalogsAsync(forceRefresh: true));
+        RefreshCommand = new DelegateCommand(async () =>
+        {
+            if (IsConnectorsTabSelected)
+            {
+                await ConnectorsViewModel.LoadAsync();
+                return;
+            }
+
+            await LoadAllCatalogsAsync(forceRefresh: true);
+        });
         CloseCommand = new DelegateCommand(ExecuteClose);
     }
 
@@ -84,12 +105,19 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
             ApplyFilter();
             RaisePropertyChanged(nameof(IsThemesTabSelected));
             RaisePropertyChanged(nameof(IsOverlaysTabSelected));
+            RaisePropertyChanged(nameof(IsConnectorsTabSelected));
             RaisePropertyChanged(nameof(StatusMessage));
+            if (IsConnectorsTabSelected && !ConnectorsViewModel.HasLoaded)
+            {
+                _ = ConnectorsViewModel.LoadAsync();
+            }
         }
     }
 
     public bool IsThemesTabSelected => SelectedTabIndex == 0;
     public bool IsOverlaysTabSelected => SelectedTabIndex == 1;
+    public bool IsConnectorsTabSelected => SelectedTabIndex == 2;
+    public ConnectorStoreViewModel ConnectorsViewModel { get; }
 
     public string SearchQuery
     {
@@ -107,9 +135,13 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
     {
         get
         {
-            if (SelectedTabIndex == 1)
+            if (IsOverlaysTabSelected)
             {
                 return OverlaysViewModel.StatusMessage;
+            }
+            if (IsConnectorsTabSelected)
+            {
+                return ConnectorsViewModel.StatusMessage;
             }
             return string.IsNullOrEmpty(field)
                 ? string.Format(Lang.ThemeStoreThemesAvailable, Themes.Count)
@@ -210,6 +242,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
     public void OnDialogClosed()
     {
+        ConnectorsViewModel.Close();
         // UI-01: Auto-revert transient preview if user closes dialog without applying
         if (IsPreviewing && _previewSnapshot != null)
         {
@@ -236,7 +269,12 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
     {
         if (parameters.TryGetValue<string>("tab", out var tabName))
         {
-            SelectedTabIndex = string.Equals(tabName, "overlays", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            SelectedTabIndex = tabName?.ToLowerInvariant() switch
+            {
+                "overlays" => 1,
+                "connectors" => 2,
+                _ => 0
+            };
         }
 
         if (parameters.TryGetValue<string>("search", out var search))

@@ -26,6 +26,7 @@ public class ImageCacheConverter : IValueConverter
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         var (path, folder) = ExtractPathAndFolder(value);
+        var decodeWidth = parameter is int width && width > 0 ? width : 0;
 
         if (IsWebUrl(path))
         {
@@ -58,14 +59,14 @@ public class ImageCacheConverter : IValueConverter
             }
 
             var lastWrite = File.GetLastWriteTimeUtc(resolvedFile).Ticks;
-            var localCacheKey = $"{resolvedFile}|{lastWrite}";
+            var localCacheKey = $"{resolvedFile}|{lastWrite}|{decodeWidth}";
 
             if (Cache.TryGetValue(localCacheKey, out ImageSource cachedLocalImage))
             {
                 return cachedLocalImage;
             }
 
-            var localImage = LoadLocalImage(resolvedFile);
+            var localImage = LoadLocalImage(resolvedFile, decodeWidth);
             if (localImage != null)
             {
                 Cache.Set(localCacheKey, localImage, CacheEntryOptions);
@@ -117,7 +118,7 @@ public class ImageCacheConverter : IValueConverter
         return null;
     }
 
-    private static ImageSource LoadLocalImage(string resolvedFile)
+    private static ImageSource LoadLocalImage(string resolvedFile, int decodeWidth)
     {
         var uri = new Uri(resolvedFile, UriKind.Absolute);
 
@@ -130,6 +131,7 @@ public class ImageCacheConverter : IValueConverter
         image.BeginInit();
         image.CacheOption = BitmapCacheOption.OnLoad;
         image.UriSource = uri;
+        image.DecodePixelWidth = decodeWidth;
         image.EndInit();
         if (image.CanFreeze)
         {

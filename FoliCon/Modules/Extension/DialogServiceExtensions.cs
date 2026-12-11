@@ -13,6 +13,7 @@ public static class DialogServiceExtensions
             {"query", searchResultDialogParams.Query},
             {"result", searchResultDialogParams.SearchResult},
             {"searchmode", searchResultDialogParams.SearchMode},
+            {"searchProviderId", searchResultDialogParams.SearchProviderId},
             {"folderpath", searchResultDialogParams.FolderPath},
             {"connectors", searchResultDialogParams.Connectors},
             {"allowAutomaticRetry", searchResultDialogParams.AllowAutomaticRetry},

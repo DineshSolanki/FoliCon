@@ -451,12 +451,35 @@
             "full": {
               "type": "string",
               "pattern": "^https://[^/]+/.*\\{value\\}"
+            },
+            "url": {
+              "type": "object",
+              "properties": {
+                "full": {
+                  "type": "string",
+                  "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+                  "maxLength": 200
+                },
+                "thumbnail": {
+                  "type": "string",
+                  "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+                  "maxLength": 200
+                }
+              },
+              "required": ["full"],
+              "additionalProperties": false
             }
           },
-          "required": [
-            "itemsPointer",
-            "thumbnail",
-            "full"
+          "required": ["itemsPointer"],
+          "oneOf": [
+            {
+              "required": ["thumbnail", "full"],
+              "not": { "required": ["url"] }
+            },
+            {
+              "required": ["url"],
+              "not": { "anyOf": [{ "required": ["thumbnail"] }, { "required": ["full"] }] }
+            }
           ],
           "additionalProperties": false
         },

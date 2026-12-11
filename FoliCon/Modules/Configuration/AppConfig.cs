@@ -33,8 +33,52 @@ public class AppConfig : GlobalDataHelper, STJ.IJsonOnDeserialized
     public string? ComicVineApiKey { get; set; }
 
     public Dictionary<string, StoredConnectorCredential> ConnectorCredentials { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> PreferredSearchProviders { get; set; } = new(StringComparer.Ordinal);
 
     private readonly object _settingsWriteLock = new();
+
+    internal string? ReadPreferredSearchProvider(string mediaKind)
+    {
+        lock (_settingsWriteLock)
+        {
+            return PreferredSearchProviders.GetValueOrDefault(mediaKind);
+        }
+    }
+
+    internal void SavePreferredSearchProvider(string mediaKind, string? connectorId)
+    {
+        lock (_settingsWriteLock)
+        {
+            var previous = PreferredSearchProviders.GetValueOrDefault(mediaKind);
+            if (previous == connectorId)
+            {
+                return;
+            }
+
+            SetPreferredSearchProvider(mediaKind, connectorId);
+            try
+            {
+                Save();
+            }
+            catch
+            {
+                SetPreferredSearchProvider(mediaKind, previous);
+                throw;
+            }
+        }
+    }
+
+    private void SetPreferredSearchProvider(string mediaKind, string? connectorId)
+    {
+        if (connectorId == null)
+        {
+            PreferredSearchProviders.Remove(mediaKind);
+        }
+        else
+        {
+            PreferredSearchProviders[mediaKind] = connectorId;
+        }
+    }
 
     internal string? ReadConnectorKey(ConnectorCredentialScope scope)
     {
@@ -117,6 +161,7 @@ public class AppConfig : GlobalDataHelper, STJ.IJsonOnDeserialized
     public void OnDeserialized()
     {
         ConnectorCredentials ??= new Dictionary<string, StoredConnectorCredential>(StringComparer.Ordinal);
+        PreferredSearchProviders ??= new Dictionary<string, string>(StringComparer.Ordinal);
         if (!string.IsNullOrWhiteSpace(ComicVineApiKey))
         {
             var legacyScope = new ConnectorCredentialScope("comic-vine", "https://comicvine.gamespot.com",

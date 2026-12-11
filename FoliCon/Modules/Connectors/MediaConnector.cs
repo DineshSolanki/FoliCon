@@ -2,7 +2,9 @@ namespace FoliCon.Modules.Connectors;
 
 internal sealed record MediaReference(string ConnectorId, string Kind, string ItemId, int? Season = null);
 
-internal sealed record ConnectorArtwork(string ThumbnailUrl, string FullUrl);
+internal sealed record ConnectorArtwork(string ThumbnailUrl, string FullUrl, string PreviewSourceUrl = null);
+
+internal sealed record SearchProvider(string Id, string Name, bool IsConfigured);
 
 internal sealed record ConnectorMedia(MediaReference Reference, string Title, int? Year, double? Rating,
     string Overview, ConnectorArtwork Poster, IReadOnlyList<ConnectorArtwork> EmbeddedArtwork = null,
@@ -37,10 +39,10 @@ internal interface IMediaConnector
     Task<List<MediaVideo>> GetVideosAsync(MediaReference reference);
 }
 
-internal sealed class ConnectorRegistry
+internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityTransport = null)
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-    private readonly Dictionary<string, DeclarativeMediaConnector> _community = new(StringComparer.Ordinal);
+    private volatile Dictionary<string, DeclarativeMediaConnector> _community = new(StringComparer.Ordinal);
 
     public const string TmdbId = "tmdb";
     public const string IgdbId = "igdb";
@@ -61,6 +63,30 @@ internal sealed class ConnectorRegistry
             "FoliCon", "Connectors");
         LoadDefinitions(Path.Combine(AppContext.BaseDirectory, "ConnectorDefinitions"));
         LoadDefinitions(localRoot);
+        LoadInstalledDefinitions(ConnectorStore.ForCurrentUser());
+    }
+
+    internal void LoadInstalledDefinitions(ConnectorStore store, string? changedId = null)
+    {
+        var connectors = new Dictionary<string, DeclarativeMediaConnector>(_community, StringComparer.Ordinal);
+        foreach (var (id, active) in store.ReadInstalled())
+        {
+            if (changedId != null && changedId != id)
+            {
+                continue;
+            }
+
+            if (active != null)
+            {
+                connectors[id] = new DeclarativeMediaConnector(active, communityTransport);
+            }
+            else
+            {
+                connectors.Remove(id);
+            }
+        }
+
+        _community = connectors;
     }
 
     internal void LoadDefinitions(string root)
@@ -83,12 +109,12 @@ internal sealed class ConnectorRegistry
                 try
                 {
                     var definition = DeclarativeConnectorDefinition.Load(path);
-                    if (!_community.TryAdd(definition.Id, new DeclarativeMediaConnector(definition)))
+                    if (!_community.TryAdd(definition.Id, new DeclarativeMediaConnector(definition, communityTransport)))
                     {
                         Logger.Warn("Duplicate connector ID {ConnectorId} in {Definition}", definition.Id, path);
                     }
                 }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
                 {
                     Logger.Warn("Could not read connector definition {Definition} ({Error})", path, ex.GetType().Name);
                 }
@@ -143,13 +169,38 @@ internal sealed class ConnectorRegistry
     public bool KnowsSearchMode(string mode) =>
         (mode != MediaTypes.collection && GetBuiltInSearchId(mode) != null) || CommunityModes.Any(kind => kind.Id == mode);
 
-    public string GetSearchConnectorId(string mode) => GetBuiltInSearchId(mode)
-        ?? FindCommunitySearchConnectors(mode).OrderByDescending(connector => connector.HasCredentials).FirstOrDefault()?.Id;
+    public IReadOnlyList<SearchProvider> GetSearchProviders(string mode)
+    {
+        var builtIn = GetBuiltInSearchId(mode);
+        return builtIn == null
+            ? FindCommunitySearchConnectors(mode)
+                .Select(connector => new SearchProvider(connector.Id, connector.Name, connector.HasCredentials)).ToArray()
+            : [new SearchProvider(builtIn, ProviderName(builtIn), GetConnector(builtIn) != null)];
+    }
+
+    public string GetSearchConnectorId(string mode, string preferredConnectorId = null)
+    {
+        if (preferredConnectorId != null)
+        {
+            return SupportsSearch(mode, preferredConnectorId) ? preferredConnectorId : null;
+        }
+
+        return GetBuiltInSearchId(mode) ??
+            FindCommunitySearchConnectors(mode).OrderByDescending(connector => connector.HasCredentials).FirstOrDefault()?.Id;
+    }
+
+    private bool SupportsSearch(string mode, string id)
+    {
+        var builtIn = GetBuiltInSearchId(mode);
+        return builtIn != null
+            ? builtIn == id
+            : _community.TryGetValue(id, out var connector) && connector.Modes.Any(kind => kind.Id == mode);
+    }
 
     private IEnumerable<DeclarativeMediaConnector> FindCommunitySearchConnectors(string mode) =>
         _community.Values.Where(connector => connector.Modes.Any(kind => kind.Id == mode));
 
-    public bool IsConfigured(string mode) => GetConnector(GetSearchConnectorId(mode)) switch
+    public bool IsConfigured(string mode, string preferredConnectorId = null) => GetConnector(GetSearchConnectorId(mode, preferredConnectorId)) switch
     {
         DeclarativeMediaConnector connector => connector.HasCredentials,
         { } => true,
@@ -158,8 +209,21 @@ internal sealed class ConnectorRegistry
 
     private static string GetBuiltInSearchId(string mode) => mode == MediaTypes.mtv ? TmdbId : GetBuiltInId(mode);
 
-    public async Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title, CancellationToken token = default)
+    public async Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title, CancellationToken token = default,
+        string preferredConnectorId = null)
     {
+        if (preferredConnectorId != null)
+        {
+            if (!SupportsSearch(mode, preferredConnectorId))
+            {
+                return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Unavailable) with { ConnectorId = preferredConnectorId };
+            }
+
+            return await SearchWithAsync(preferredConnectorId, connector => connector is DeclarativeMediaConnector declarative
+                ? declarative.SearchAsync(mode, title, token)
+                : connector.SearchAsync(mode, title));
+        }
+
         var builtIn = GetBuiltInSearchId(mode);
         if (builtIn != null)
         {

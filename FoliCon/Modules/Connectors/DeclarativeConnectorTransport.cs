@@ -28,6 +28,9 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
     public Task<byte[]> GetJsonAsync(Uri uri, Uri origin, CancellationToken token) =>
         ReadAsync(uri, origin, MaxJsonBytes, image: false, [], token);
 
+    public Task<byte[]> GetDefinitionAsync(Uri uri, Uri origin, CancellationToken token) =>
+        ReadAsync(uri, origin, DeclarativeConnectorDefinition.MaxDefinitionBytes, image: false, [], token);
+
     public async Task<byte[]> GetAuthenticatedJsonAsync(Uri uri, Uri origin, ConnectorAuthentication auth, string key,
         CancellationToken token)
     {

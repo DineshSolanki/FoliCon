@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "comic-vine",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "displayName": "Comic Vine",
   "mediaKinds": [
     {
@@ -41,7 +41,7 @@
           "literal": "id,name,volume,issue_number,cover_date,deck,image,site_detail_url"
         },
         "limit": {
-          "literal": "8"
+          "literal": "32"
         }
       },
       "itemsPointer": "/results",
@@ -70,7 +70,7 @@
           "literal": "json"
         },
         "field_list": {
-          "literal": "id,name,volume,issue_number,cover_date,deck,image,site_detail_url,description"
+          "literal": "id,name,volume,issue_number,cover_date,deck,image,site_detail_url,description,associated_images"
         }
       },
       "resultPointer": "/results",
@@ -86,6 +86,12 @@
         "posterUrl": {
           "thumbnail": "/image/small_url",
           "full": "/image/original_url"
+        },
+        "alternateArtwork": {
+          "itemsPointer": "/associated_images",
+          "url": {
+            "full": "/original_url"
+          }
         }
       },
       "requestsPerHour": 200

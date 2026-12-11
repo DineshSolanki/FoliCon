@@ -25,9 +25,10 @@ public static class BindingPathExtensions
         var binding = new Binding();
         
         var userControl = FindAncestor<ImageGalleryControl>(img);
-        if (userControl is { UseCacheConverter: true })
+        if (userControl is { UseCacheConverter: true } or { DecodePixelWidth: > 0 })
         {
             binding.Converter = ImageCacheConverter;
+            binding.ConverterParameter = userControl.DecodePixelWidth;
         }
         // Only set Binding.Path if it's not direct DataContext binding
         if (bindingPath != ".") 

@@ -10,6 +10,7 @@ public class ListItem : BindableBase
     public string MediaKindLabel => ConnectorMediaKindLabel ?? MediaType.ToString();
     public string SourceUrl => ConnectorMedia?.SourceUrl;
     public string SourceName => ConnectorMedia?.SourceName;
+    public string SearchProviderName { get; init; }
     private string _title;
     private string _year;
     private string _rating;
@@ -78,7 +79,28 @@ public class ListItem : BindableBase
     public string Poster
     {
         get => _poster;
-        set => SetProperty(ref _poster, value);
+        set
+        {
+            if (SetProperty(ref _poster, value))
+            {
+                RaisePropertyChanged(nameof(HasPoster));
+            }
+        }
+    }
+
+    public bool HasPoster => ConnectorMedia?.Poster != null || !string.IsNullOrEmpty(Poster);
+    internal string InitialPosterPreview => _isInitialSet ? _initialPoster : _poster;
+
+    internal void SetInitialPosterPreview(string path)
+    {
+        if (_isInitialSet)
+        {
+            _initialPoster = path;
+        }
+        else
+        {
+            Poster = path;
+        }
     }
 
     public Uri Trailer

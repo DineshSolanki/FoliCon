@@ -16,6 +16,8 @@ internal sealed record DeclarativeConnectorDefinition(
     string ApiOrigin, string[] ArtworkOrigins, ConnectorAuthentication Auth, ConnectorOperations Operations,
     ConnectorArtworkRedirect[]? ArtworkRedirects = null, ConnectorResponseStatus? ResponseStatus = null)
 {
+    internal const int MaxDefinitionBytes = 64 * 1024;
+
     private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
@@ -31,12 +33,33 @@ internal sealed record DeclarativeConnectorDefinition(
     public static DeclarativeConnectorDefinition Load(string filename)
     {
         using var file = File.OpenRead(filename);
-        if (file.Length > 64 * 1024)
+        if (file.Length > MaxDefinitionBytes)
         {
             throw new InvalidDataException("The connector definition exceeds 64 KiB.");
         }
 
-        var definition = JsonSerializer.Deserialize<DeclarativeConnectorDefinition>(file, JsonOptions)
+        return ValidateDefinition(JsonSerializer.Deserialize<DeclarativeConnectorDefinition>(file, JsonOptions));
+    }
+
+    internal static DeclarativeConnectorDefinition Parse(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.Length > MaxDefinitionBytes)
+        {
+            throw new InvalidDataException("The connector definition exceeds 64 KiB.");
+        }
+
+        // Match the file loader for manifests saved with a UTF-8 byte-order mark.
+        if (bytes.StartsWith(System.Text.Encoding.UTF8.Preamble))
+        {
+            bytes = bytes[System.Text.Encoding.UTF8.Preamble.Length..];
+        }
+
+        return ValidateDefinition(JsonSerializer.Deserialize<DeclarativeConnectorDefinition>(bytes, JsonOptions));
+    }
+
+    private static DeclarativeConnectorDefinition ValidateDefinition(DeclarativeConnectorDefinition? result)
+    {
+        var definition = result
             ?? throw new JsonException("The connector definition is empty.");
         definition.Validate();
         return definition;
@@ -44,14 +67,13 @@ internal sealed record DeclarativeConnectorDefinition(
 
     private void Validate()
     {
-        Require(SchemaVersion == 1 && IsSlug(Id) && Id is not ("tmdb" or "igdb" or "deviantart" or "professional"),
+        Require(SchemaVersion == 1 && IsConnectorId(Id),
             "Invalid connector schema version or reserved connector ID.");
         Require(System.Version.TryParse(Version, out var version) && version.Build >= 0 && version.Revision < 0,
             "Use a three-part connector version.");
         Require(IsLabel(DisplayName) && MediaKinds.Length is > 0 and <= 8,
             "A display name and at least one media kind are required.");
-        Require(MediaKinds.All(mode => mode != null && IsSlug(mode.Id) && IsLabel(mode.DisplayName) &&
-            mode.Id is not ("game" or "movie" or "tv" or "auto" or "collection" or "professional")) &&
+        Require(MediaKinds.All(mode => mode != null && IsMediaKind(mode.Id) && IsLabel(mode.DisplayName)) &&
             MediaKinds.Select(mode => mode.Id).Distinct().Count() == MediaKinds.Length,
             "Invalid or duplicate media kind.");
         Require(IsOrigin(ApiOrigin) && ArtworkOrigins.Length <= 8 && ArtworkOrigins.All(IsOrigin),
@@ -120,7 +142,17 @@ internal sealed record DeclarativeConnectorDefinition(
         if (mapping.AlternateArtwork is { } artwork)
         {
             Require(!isSearch && IsPointer(artwork.ItemsPointer), "Invalid alternate artwork selector.");
-            ValidateTemplates(artwork.Thumbnail, artwork.Full);
+            if (artwork.Url is { } urls)
+            {
+                Require(artwork.Thumbnail == null && artwork.Full == null && ArtworkOrigins.Length > 0 &&
+                    IsPointer(urls.Full) && (urls.Thumbnail == null || IsPointer(urls.Thumbnail)),
+                    "Invalid alternate artwork URL selectors.");
+            }
+            else
+            {
+                Require(artwork.Thumbnail != null && artwork.Full != null, "Missing alternate artwork templates.");
+                ValidateTemplates(artwork.Thumbnail!, artwork.Full!);
+            }
         }
     }
 
@@ -155,6 +187,15 @@ internal sealed record DeclarativeConnectorDefinition(
 
     private static bool IsSlug(string? value) => value is { Length: > 0 and <= 64 } &&
         System.Text.RegularExpressions.Regex.IsMatch(value, @"\A[a-z0-9]+(?:-[a-z0-9]+)*\z");
+
+    internal static bool IsConnectorId(string? value) =>
+        IsSlug(value) && value is not ("tmdb" or "igdb" or "deviantart" or "professional") &&
+        value is not ("con" or "prn" or "aux" or "nul" or "com1" or "com2" or "com3" or "com4" or "com5" or
+            "com6" or "com7" or "com8" or "com9" or "lpt1" or "lpt2" or "lpt3" or "lpt4" or "lpt5" or
+            "lpt6" or "lpt7" or "lpt8" or "lpt9");
+
+    internal static bool IsMediaKind(string? value) =>
+        IsSlug(value) && value is not ("game" or "movie" or "tv" or "auto" or "collection" or "professional");
 
     private static bool IsQueryName(string value) => value is { Length: > 0 and <= 64 } &&
         value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
@@ -223,9 +264,10 @@ internal sealed record ConnectorResultMapping(string Id, string Title, string? I
     string? Overview = null, ConnectorCoverMapping? Poster = null, ConnectorArtworkMapping? AlternateArtwork = null,
     ConnectorArtworkUrlMapping? PosterUrl = null, string? SeriesTitle = null, string? IssueNumber = null,
     string? SourceUrl = null, string? OverviewFormat = null);
-internal sealed record ConnectorArtworkUrlMapping(string Thumbnail, string Full);
+internal sealed record ConnectorArtworkUrlMapping(string Full, string? Thumbnail = null);
 internal sealed record ConnectorCoverMapping(string ValuePointer, string Thumbnail, string Full);
-internal sealed record ConnectorArtworkMapping(string ItemsPointer, string Thumbnail, string Full);
+internal sealed record ConnectorArtworkMapping(string ItemsPointer, string? Thumbnail = null, string? Full = null,
+    ConnectorArtworkUrlMapping? Url = null);
 
 internal sealed record ConnectorArtworkRedirect(string Host, string? Path = null, string? PathPrefix = null)
 {

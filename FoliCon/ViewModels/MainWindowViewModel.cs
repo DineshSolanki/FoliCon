@@ -7,6 +7,7 @@ using FoliCon.Modules.Connectors;
 using FoliCon.Modules.Convertor;
 using FoliCon.Modules.Themes;
 using HandyControl.Themes;
+using Prism.Events;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
 using DropShadowEffect = System.Windows.Media.Effects.DropShadowEffect;
@@ -65,6 +66,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
     private TMDbClient _tmdbClient;
     private readonly ConnectorRegistry _posterConnectors = new();
+    private bool _refreshingSearchProviderChoices;
     private CancellationTokenSource? _connectorSearchCancellation;
     private DArt _dArtObject;
 
@@ -159,7 +161,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         {
             if (value != null && SetProperty(ref field, value))
             {
-                RaisePropertyChanged(nameof(SearchProviderName));
+                RefreshSearchProviderChoices();
             }
         }
     } = MediaTypes.movie;
@@ -171,9 +173,98 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         new(MediaTypes.game, Lang.Game),
         new(MediaTypes.mtv, Lang.Auto),
         .. _posterConnectors.CommunityModes.OrderBy(mode => mode.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(DescribeSearchMode)
     ];
 
-    public string SearchProviderName => _posterConnectors.ProviderName(_posterConnectors.GetSearchConnectorId(SearchMode));
+    public ICollectionView SearchProviderChoices
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    } = CollectionViewSource.GetDefaultView(Array.Empty<SearchProviderChoice>());
+
+    public bool ShowSearchProviderPicker => SearchProviderChoices.Cast<SearchProviderChoice>().Skip(2).Any();
+
+    public SearchProviderChoice? SelectedSearchProvider => SearchProviderChoices.CurrentItem as SearchProviderChoice;
+
+    private void SearchProviderChoiceChanged(object? sender, EventArgs args)
+    {
+        if (_refreshingSearchProviderChoices || SelectedSearchProvider is not { } selected ||
+            selected.Id == (PreferredSearchProviderId ?? ""))
+        {
+            return;
+        }
+
+        try
+        {
+            Services.Settings.SavePreferredSearchProvider(SearchMode, selected.Id.Length == 0 ? null : selected.Id);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                                      System.Security.Cryptography.CryptographicException)
+        {
+            Logger.Warn(ex, "Could not save the search provider for {SearchMode}", SearchMode);
+            MessageBox.Show(CustomMessageBox.Warning("The search provider choice could not be saved.", Lang.Configuration));
+        }
+
+        RefreshSearchProviderChoices();
+    }
+
+    private string? PreferredSearchProviderId => Services.Settings.ReadPreferredSearchProvider(SearchMode);
+
+    public string SearchProviderName => _posterConnectors.ProviderName(_posterConnectors.GetSearchConnectorId(SearchMode,
+        PreferredSearchProviderId));
+
+    public sealed record SearchProviderChoice(string Id, string DisplayName)
+    {
+        public override string ToString() => DisplayName;
+    }
+
+    private ConnectorMode DescribeSearchMode(ConnectorMode mode)
+    {
+        var count = _posterConnectors.GetSearchProviders(mode.Id).Count;
+        return count > 1 ? mode with { DisplayName = $"{mode.DisplayName} · {count} providers" } : mode;
+    }
+
+    private void RefreshSearchProviderChoices()
+    {
+        var providers = _posterConnectors.GetSearchProviders(SearchMode);
+        var first = providers.FirstOrDefault(provider => provider.IsConfigured);
+        var choices = new List<SearchProviderChoice>
+        {
+            new("", first == null ? "Automatic · setup required" : $"Automatic · {first.Name} first")
+        };
+        choices.AddRange(providers.Select(provider => new SearchProviderChoice(provider.Id,
+            provider.IsConfigured ? provider.Name : $"{provider.Name} · API key required")));
+        if (PreferredSearchProviderId is { } saved && providers.All(provider => provider.Id != saved))
+        {
+            choices.Add(new SearchProviderChoice(saved, $"{saved} · unavailable"));
+        }
+
+        _refreshingSearchProviderChoices = true;
+        try
+        {
+            var selectedId = PreferredSearchProviderId ?? "";
+            if (!SearchProviderChoices.Cast<SearchProviderChoice>().SequenceEqual(choices))
+            {
+                SearchProviderChoices.CurrentChanged -= SearchProviderChoiceChanged;
+                var view = CollectionViewSource.GetDefaultView(choices);
+                view.MoveCurrentTo(choices.First(choice => choice.Id == selectedId));
+                SearchProviderChoices = view;
+                view.CurrentChanged += SearchProviderChoiceChanged;
+            }
+            else
+            {
+                SearchProviderChoices.MoveCurrentTo(choices.First(choice => choice.Id == selectedId));
+            }
+
+            RaisePropertyChanged(nameof(SelectedSearchProvider));
+            RaisePropertyChanged(nameof(ShowSearchProviderPicker));
+            RaisePropertyChanged(nameof(SearchProviderName));
+        }
+        finally
+        {
+            _refreshingSearchProviderChoices = false;
+        }
+    }
 
     #endregion Variables
 
@@ -400,7 +491,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     public MainWindowViewModel(
         IDialogService dialogService,
         IThemeStorageService? themeStorageService = null,
-        IThemeParser? themeParser = null)
+        IThemeParser? themeParser = null,
+        IEventAggregator? events = null)
     {
         _dialogService = dialogService;
         _themeStorageService = themeStorageService;
@@ -420,8 +512,10 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             SetCultureInfo();
             InitializeDelegates();
             _posterConnectors.LoadLocalDefinitions();
+            events?.GetEvent<ConnectorStoreChangedEvent>().Subscribe(RefreshInstalledConnector);
             RaisePropertyChanged(nameof(SearchModes));
             RaisePropertyChanged(nameof(HasConnectorCredentials));
+            RefreshSearchProviderChoices();
             InitializeProperties();
             InitializeNetworkMonitoring();
             ProcessCommandLineArgs();
@@ -430,6 +524,20 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         {
             Logger.Fatal(ex, "Fatal error during MainWindowViewModel initialization");
         }
+    }
+
+    private void RefreshInstalledConnector(string id)
+    {
+        _posterConnectors.LoadInstalledDefinitions(ConnectorStore.ForCurrentUser(), id);
+        if (!_posterConnectors.KnowsSearchMode(SearchMode))
+        {
+            SearchMode = MediaTypes.movie;
+        }
+
+        RaisePropertyChanged(nameof(SearchModes));
+        RaisePropertyChanged(nameof(SearchMode));
+        RefreshSearchProviderChoices();
+        RaisePropertyChanged(nameof(HasConnectorCredentials));
     }
 
     private void ApplyInitialTheme()
@@ -637,19 +745,20 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             return false;
         }
 
-        if (_posterConnectors.IsConfigured(SearchMode))
+        var preferred = PreferredSearchProviderId;
+        if (_posterConnectors.IsConfigured(SearchMode, preferred))
         {
             return true;
         }
 
-        var connectorId = _posterConnectors.GetSearchConnectorId(SearchMode);
+        var connectorId = _posterConnectors.GetSearchConnectorId(SearchMode, preferred);
         if (_posterConnectors.CredentialOptions.Any(option => option.Scope.Id == connectorId))
         {
             ShowConnectorCredentials(connectorId);
-            return _posterConnectors.IsConfigured(SearchMode);
+            return _posterConnectors.IsConfigured(SearchMode, preferred);
         }
 
-        var provider = _posterConnectors.ProviderName(connectorId) ?? SearchMode;
+        var provider = _posterConnectors.ProviderName(connectorId ?? preferred) ?? SearchMode;
         Logger.Warn("Connector {Connector} is not configured", provider);
         MessageBox.Show(CustomMessageBox.Warning(Lang.ServiceNotConfigured.Format(provider), Lang.Configuration));
         return false;
@@ -669,7 +778,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
 
         dialog.ShowDialog();
-        RaisePropertyChanged(nameof(SearchProviderName));
+        RefreshSearchProviderChoices();
     }
 
     private bool ValidateFolder()
@@ -890,7 +999,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     {
         if (response.TotalCount == 1 && !IsPosterWindowShown)
         {
-            return (ProcessSingleResultCase(itemTitle, response.Items[0], fullFolderPath), false);
+            return (await ProcessSingleResultCaseAsync(itemTitle, response.Items[0], fullFolderPath), false);
         }
 
         if ((!IsPosterWindowShown || response.TotalCount == 0) && IsSkipAmbiguous)
@@ -931,14 +1040,15 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     {
         StatusBarProperties.AppStatus = Lang.Searching;
         StatusBarProperties.AppStatusAdditional = itemTitle;
-        var title = _posterConnectors.IsCommunity(_posterConnectors.GetSearchConnectorId(SearchMode))
+        var preferred = PreferredSearchProviderId;
+        var title = _posterConnectors.IsCommunity(_posterConnectors.GetSearchConnectorId(SearchMode, preferred))
             ? new ParsedTitle(itemTitle.Trim(), IdType.None, "", 0)
             : TitleCleaner.CleanAndParse(itemTitle, SearchMode);
         var token = _connectorSearchCancellation?.Token ?? CancellationToken.None;
         var saved = ConnectorFolderMetadata.Read(fullFolderPath);
         if (!saved.Exists)
         {
-            return (await _posterConnectors.SearchAsync(SearchMode, title, token), title, false);
+            return (await _posterConnectors.SearchAsync(SearchMode, title, token, preferred), title, false);
         }
 
         var result = saved.Reference == null
@@ -947,11 +1057,26 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         return (result, title, true);
     }
 
-    private bool ProcessSingleResultCase(string itemTitle, ConnectorMedia result, string fullFolderPath)
+    private async Task<bool> ProcessSingleResultCaseAsync(string itemTitle, ConnectorMedia result, string fullFolderPath)
     {
+        var preview = result.Poster?.ThumbnailUrl;
+        if (string.IsNullOrEmpty(preview) && result.Poster?.PreviewSourceUrl is { } source)
+        {
+            try
+            {
+                preview = await _posterConnectors.PreviewPosterAsync(result.Reference.ConnectorId, source,
+                    _connectorSearchCancellation?.Token ?? CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException
+                                          or UnauthorizedAccessException or FormatException or NotSupportedException)
+            {
+                Logger.Debug("Could not load the selected poster thumbnail for {Title}: {Reason}", result.Title, ex.Message);
+            }
+        }
+
         try
         {
-            QueuePoster(result, null, null, fullFolderPath, "");
+            QueuePoster(result, null, preview, fullFolderPath, "");
             return true;
         }
         catch (InvalidDataException ex)
@@ -997,13 +1122,14 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         var dialogParams = new SearchResultDialogParams
         {
             SearchMode = SearchMode,
+            SearchProviderId = PreferredSearchProviderId,
             Query = parsedTitle,
             FolderPath = fullFolderPath,
             SearchResult = response,
             AllowAutomaticRetry = allowAutomaticRetry,
             Connectors = _posterConnectors,
             PickPoster = (item, rating) => QueuePoster(item.ConnectorMedia,
-                item.SelectedArtworkUrl, item.CanResetPoster ? item.Poster : null, fullFolderPath, rating),
+                item.SelectedArtworkUrl, item.Poster, fullFolderPath, rating),
             CallBack = dialog =>
             {
                 var dialogResult = dialog.Result switch

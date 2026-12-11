@@ -6,12 +6,19 @@ namespace FoliCon.ViewModels;
 [Localizable(false)]
 public class SearchResultViewModel : BindableBase, IDialogAware
 {
+    private const int ResultPageSize = 12;
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-    private static readonly TimeSpan LiveSearchDelay = TimeSpan.FromMilliseconds(350);
+    private static readonly TimeSpan LiveSearchDelay = TimeSpan.FromMilliseconds(220);
     private int _searchVersion;
     private CancellationTokenSource _searchCancellation;
     private CancellationTokenSource _overviewCancellation;
+    private readonly SemaphoreSlim _previewSlots = new(2);
+    private readonly Dictionary<ListItem, CancellationTokenSource> _pendingResultPreviews = [];
+    private readonly HashSet<ListItem> _failedResultPreviews = [];
+    private ListItem[] _rankedResults = [];
+    private ListItem[] _orderedResults = [];
     private ListItem _overviewSelection;
+    private bool _acceptLiveSearch;
 
 
     #region Variables
@@ -21,6 +28,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     public DialogCloseListener RequestClose { get; }
 
     private ConnectorRegistry _connectors;
+    private string _searchProviderId;
     private Action<ListItem, string> _pickPoster;
 
     #endregion Variables
@@ -66,7 +74,13 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     public string SearchAgainTitle
     {
         get;
-        set => SetProperty(ref field, value);
+        set
+        {
+            if (SetProperty(ref field, value) && _acceptLiveSearch)
+            {
+                _ = SearchAgainAsync();
+            }
+        }
     }
 
     public string SkipAllText
@@ -114,6 +128,11 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         set => SetProperty(ref field, value);
     } = defaultSortKey;
 
+    public string ResultPageCount => _orderedResults.Length > ResultPageSize
+        ? $"{ResultListViewData.Data.Count} / {_orderedResults.Length}"
+        : "";
+    public int AvailableResultCount => _orderedResults.Length;
+
     #endregion Properties
 
     #region Commands
@@ -130,7 +149,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     public SearchResultViewModel(IDialogService dialogService)
     {
         _dialogService = dialogService;
-        SearchAgainCommand = new DelegateCommand(() => _ = SearchAgainAsync());
+        SearchAgainCommand = new DelegateCommand(() => _ = SearchAgainAsync(immediate: true));
         SkipCommand = new DelegateCommand(delegate { CloseDialog("false"); });
         ResultListViewData = new ListViewData { Data = new ObservableCollection<ListItem>(), SelectedItem = null };
         PickCommand = new DelegateCommand<MouseButtonEventArgs>(PickMethod);
@@ -163,9 +182,11 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
     public virtual void OnDialogClosed()
     {
+        _acceptLiveSearch = false;
         _searchVersion++;
         _searchCancellation?.Cancel();
         _overviewCancellation?.Cancel();
+        CancelResultPreviews();
         _overviewSelection = null;
     }
     public virtual void OnDialogOpened(IDialogParameters parameters)
@@ -173,6 +194,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         SearchTitle = parameters.GetValue<string>("query");
         var result = parameters.GetValue<ConnectorSearchResult>("result");
         SearchMode = parameters.GetValue<string>("searchmode");
+        _searchProviderId = parameters.GetValue<string>("searchProviderId");
         _connectors = parameters.GetValue<ConnectorRegistry>("connectors");
         _pickPoster = parameters.GetValue<Action<ListItem, string>>("pickPoster");
         _fullFolderPath = parameters.GetValue<string>("folderpath");
@@ -182,6 +204,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             SkipAllText = Lang.SkipThisPlaceholderParent.Format(parent.Name);
         }
         SearchAgainTitle = SearchTitle;
+        _acceptLiveSearch = true;
         FileList = FileUtils.GetFileNamesFromFolder(_fullFolderPath);
         if (result.Items.Count > 0)
         {
@@ -201,30 +224,141 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     private async Task<ConnectorSearchResult> FindResultsAsync(string title, CancellationToken cancellationToken)
     {
         var searchTitle = title.Replace(@"\", " ");
-        return await _connectors.SearchAsync(SearchMode, new ParsedTitle(searchTitle, IdType.None, "", 0), cancellationToken);
+        return await _connectors.SearchAsync(SearchMode, new ParsedTitle(searchTitle, IdType.None, "", 0),
+            cancellationToken, _searchProviderId);
     }
     private void LoadData(ConnectorSearchResult result)
     {
-        ResultListViewData.Data = new ObservableCollection<ListItem>(result.Items.Select(item => new ListItem
+        CancelResultPreviews();
+        _failedResultPreviews.Clear();
+        _rankedResults = result.Items.Select(item => new ListItem
         {
             ConnectorMedia = item,
+            SearchProviderName = _connectors.ProviderName(item.Reference.ConnectorId),
             ConnectorMediaKindLabel = _connectors.MediaKindName(item.Reference.Kind),
             Id = item.Reference.ItemId,
             Title = item.Title,
             Year = item.Year?.ToString(CultureInfo.InvariantCulture) ?? "",
             Rating = item.Rating?.ToString(CultureInfo.CurrentCulture) ?? "",
             Overview = item.Overview,
-            Poster = item.Poster?.ThumbnailUrl,
+            Poster = string.IsNullOrEmpty(item.Poster?.ThumbnailUrl) ? null : item.Poster.ThumbnailUrl,
             MediaType = item.Reference.Kind switch
             {
                 MediaTypes.movie => MediaType.Movie,
                 MediaTypes.tv => MediaType.Tv,
                 _ => MediaType.Unknown
             }
-        }));
-        ResultListViewData.SelectedItem = ResultListViewData.Data[0];
+        }).ToArray();
+        _orderedResults = _rankedResults;
         CurrentSort = defaultSortKey;
+        ResetResultPage();
+        RaisePropertyChanged(nameof(AvailableResultCount));
+    }
+
+    private void ResetResultPage(ListItem selected = null)
+    {
+        var page = new ObservableCollection<ListItem>(_orderedResults.Take(ResultPageSize));
+        ResultListViewData.Data = page;
+        ResultListViewData.SelectedItem = page.Contains(selected) ? selected : page.FirstOrDefault();
+        RaisePropertyChanged(nameof(ResultPageCount));
         PerformSelectionChanged();
+    }
+
+    internal void AppendResultPage()
+    {
+        if (!_acceptLiveSearch)
+        {
+            return;
+        }
+
+        var shown = ResultListViewData.Data.Count;
+        var end = Math.Min(shown + ResultPageSize, _orderedResults.Length);
+        for (var index = shown; index < end; index++)
+        {
+            ResultListViewData.Data.Add(_orderedResults[index]);
+        }
+
+        if (end > shown)
+        {
+            RaisePropertyChanged(nameof(ResultPageCount));
+        }
+    }
+
+    internal void UpdateVisibleResultPreviews(IEnumerable<ListItem> visible)
+    {
+        if (!_acceptLiveSearch)
+        {
+            return;
+        }
+
+        var wanted = visible.Append(ResultListViewData.SelectedItem)
+            .Where(item => item?.InitialPosterPreview == null && item?.ConnectorMedia?.Poster?.PreviewSourceUrl != null)
+            .ToHashSet();
+
+        foreach (var item in _pendingResultPreviews.Keys.Where(item => !wanted.Contains(item)).ToArray())
+        {
+            var request = _pendingResultPreviews[item];
+            _pendingResultPreviews.Remove(item);
+            request.Cancel();
+        }
+
+        foreach (var item in wanted.Where(item => !_pendingResultPreviews.ContainsKey(item) && !_failedResultPreviews.Contains(item)))
+        {
+            _ = FetchResultPreviewAsync(item);
+        }
+    }
+
+    private void CancelResultPreviews()
+    {
+        var pending = _pendingResultPreviews.Values.ToArray();
+        _pendingResultPreviews.Clear();
+        foreach (var request in pending)
+        {
+            request.Cancel();
+        }
+    }
+
+    private async Task FetchResultPreviewAsync(ListItem item)
+    {
+        using var request = new CancellationTokenSource();
+        _pendingResultPreviews.Add(item, request);
+        try
+        {
+            await _previewSlots.WaitAsync(request.Token);
+            try
+            {
+                request.Token.ThrowIfCancellationRequested();
+                var media = item.ConnectorMedia;
+                var path = await _connectors.PreviewPosterAsync(media.Reference.ConnectorId, media.Poster.PreviewSourceUrl, request.Token);
+                if (!request.IsCancellationRequested)
+                {
+                    item.SetInitialPosterPreview(path);
+                }
+            }
+            finally
+            {
+                _previewSlots.Release();
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException
+                                      or UnauthorizedAccessException or FormatException or NotSupportedException)
+        {
+            if (!request.IsCancellationRequested)
+            {
+                _failedResultPreviews.Add(item);
+                Logger.Debug("Could not load search thumbnail for {Title}: {Reason}", item.Title, ex.Message);
+            }
+        }
+        finally
+        {
+            if (_pendingResultPreviews.TryGetValue(item, out var active) && ReferenceEquals(active, request))
+            {
+                _pendingResultPreviews.Remove(item);
+            }
+        }
     }
 
     internal async Task ExecuteFallbackSearchAsync(string searchTitle)
@@ -274,54 +408,29 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     }
     private void SortMethod(string sortKey)
     {
-        if (ResultListViewData?.Data == null || ResultListViewData.Data.Count == 0)
+        if (_rankedResults.Length == 0)
         {
             return;
         }
 
-        var view = CollectionViewSource.GetDefaultView(ResultListViewData.Data);
-        if (view == null)
-        {
-            return;
-        }
-
-        if (sortKey == defaultSortKey)
-        {
-            view.SortDescriptions.Clear();
-            CurrentSort = defaultSortKey;
-            view.Refresh();
-            return;
-        }
-
-        if (CurrentSort == sortKey)
-        {
-            _sortDescending = !_sortDescending;
-        }
-        else
-        {
-            _sortDescending = sortKey != "Title";
-        }
-
+        _sortDescending = CurrentSort == sortKey ? !_sortDescending : sortKey != "Title";
         CurrentSort = sortKey;
-        var direction = _sortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending;
-
-        view.SortDescriptions.Clear();
-        var propName = sortKey switch
+        _orderedResults = sortKey switch
         {
-            "Rating" => nameof(ListItem.NumericRating),
-            "Year" => nameof(ListItem.NumericYear),
-            _ => nameof(ListItem.Title)
+            "Rating" => SortResults(item => item.NumericRating),
+            "Year" => SortResults(item => item.NumericYear),
+            "Title" => SortResults(item => item.Title),
+            _ => _rankedResults
         };
-        view.SortDescriptions.Add(new SortDescription(propName, direction));
-        view.Refresh();
 
-        if (ResultListViewData.SelectedItem == null && ResultListViewData.Data.Count > 0)
-        {
-            ResultListViewData.SelectedItem = ResultListViewData.Data[0];
-        }
+        ResetResultPage(ResultListViewData.SelectedItem);
     }
 
-    internal async Task SearchAgainAsync()
+    private ListItem[] SortResults<TKey>(Func<ListItem, TKey> key) => (_sortDescending
+        ? _rankedResults.OrderByDescending(key)
+        : _rankedResults.OrderBy(key)).ToArray();
+
+    internal async Task SearchAgainAsync(bool immediate = false)
     {
         var version = ++_searchVersion;
         _searchCancellation?.Cancel();
@@ -329,17 +438,36 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         _searchCancellation = request;
         try
         {
-            await Task.Delay(LiveSearchDelay, request.Token);
+            if (!immediate)
+            {
+                await Task.Delay(LiveSearchDelay, request.Token);
+            }
+
             var title = SearchAgainTitle;
             if (version != _searchVersion || string.IsNullOrWhiteSpace(title))
             {
                 return;
             }
 
+            if (_overviewCancellation is { IsCancellationRequested: false })
+            {
+                _overviewSelection = null;
+                _overviewCancellation.Cancel();
+            }
+
             var result = await FindResultsAsync(title, request.Token);
-            if (version == _searchVersion && result.Items.Count > 0)
+            if (version != _searchVersion)
+            {
+                return;
+            }
+
+            if (result.Items.Count > 0)
             {
                 LoadData(result);
+            }
+            else
+            {
+                _ = LoadSelectedOverviewAsync(ResultListViewData.SelectedItem);
             }
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
