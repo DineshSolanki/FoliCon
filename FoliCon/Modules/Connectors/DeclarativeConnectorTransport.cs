@@ -11,13 +11,15 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
     private const int MaxJsonBytes = 1024 * 1024;
     private const int MaxImageBytes = 8 * 1024 * 1024;
     private const long MaxImagePixels = 12_000_000;
+    private static readonly string UserAgent =
+        $"FoliCon/{typeof(DeclarativeConnectorTransport).Assembly.GetName().Version!.ToString(3)} (https://folicon.app)";
     private static readonly HttpClient SharedClient = new(new SocketsHttpHandler
     {
         AllowAutoRedirect = false,
         UseProxy = false,
         UseCookies = false,
         ConnectCallback = ConnectToPublicAddressAsync,
-        MaxConnectionsPerServer = 2,
+        MaxConnectionsPerServer = 4,
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
     }) { Timeout = Timeout.InfiniteTimeSpan };
@@ -27,6 +29,9 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
 
     public Task<byte[]> GetJsonAsync(Uri uri, Uri origin, CancellationToken token) =>
         ReadAsync(uri, origin, MaxJsonBytes, image: false, [], token);
+
+    public Task<byte[]> GetArtworkJsonAsync(Uri uri, Uri origin, IReadOnlyList<ConnectorArtworkRedirect> redirectRules,
+        CancellationToken token) => ReadAsync(uri, origin, MaxJsonBytes, image: false, redirectRules, token);
 
     public Task<byte[]> PostGraphQlAsync(Uri uri, Uri origin, string body, CancellationToken token) =>
         ReadAsync(uri, origin, MaxJsonBytes, image: false, [], token, graphQlBody: body);
@@ -154,7 +159,7 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
         {
             for (var redirects = 0; redirects <= 2; redirects++)
             {
-                if (!IsAllowedDestination(uri, origin, image && redirects > 0, redirectRules))
+                if (!IsAllowedDestination(uri, origin, redirects > 0, redirectRules))
                 {
                     throw new InvalidDataException("The connector request left its declared HTTPS origin.");
                 }
@@ -170,7 +175,7 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
                     throw new InvalidDataException("The connector API-key header could not be added.");
                 }
 
-                request.Headers.UserAgent.ParseAdd("FoliCon/5.4 (+https://folicon.app)");
+                request.Headers.UserAgent.ParseAdd(UserAgent);
                 using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
                     deadline.Token).ConfigureAwait(false);
                 if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)

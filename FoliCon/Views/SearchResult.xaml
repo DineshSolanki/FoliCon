@@ -429,6 +429,7 @@
                                        FontSize="11" FontWeight="SemiBold"
                                        Foreground="{DynamicResource SecondaryTextBrush}" Margin="2,0,0,6" />
                             <hc:SearchBar x:Name="SearchBar"
+                                          PreviewKeyDown="SearchBar_PreviewKeyDown"
                                           extension:FocusExtension.IsFocused="{Binding IsSearchFocused}"
                                           Text="{Binding SearchAgainTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                           Style="{StaticResource SearchBarPlus}"
@@ -479,19 +480,23 @@
                                     <Border.Effect>
                                         <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.3" Color="Black" />
                                     </Border.Effect>
-                                    <Grid>
-                                        <Image Source="{StaticResource LoadingPoster}" Stretch="Uniform"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               RenderOptions.BitmapScalingMode="HighQuality" />
-                                        <Image Source="{Binding Path=SelectedItem.(data:ListItem.Poster), ElementName=ListViewResult, TargetNullValue={StaticResource NoPoster}}"
-                                               IsEnabled="{Binding Path=SelectedItem.HasPoster, ElementName=ListViewResult, FallbackValue=False}"
-                                               Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               RenderOptions.BitmapScalingMode="HighQuality">
-                                            <Image.InputBindings>
-                                                <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding MouseDoubleClickCommand}"/>
-                                            </Image.InputBindings>
-                                        </Image>
-                                    </Grid>
+                                    <Image IsEnabled="{Binding SelectedItem.HasPoster, ElementName=ListViewResult, FallbackValue=False}"
+                                           Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           RenderOptions.BitmapScalingMode="HighQuality">
+                                        <Image.Style>
+                                            <Style TargetType="Image">
+                                                <Setter Property="Source" Value="{StaticResource NoPoster}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedItem.HasPoster, ElementName=ListViewResult}" Value="True">
+                                                        <Setter Property="Source" Value="{Binding SelectedItem.Poster, ElementName=ListViewResult, TargetNullValue={StaticResource LoadingPoster}}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Image.Style>
+                                        <Image.InputBindings>
+                                            <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding MouseDoubleClickCommand}"/>
+                                        </Image.InputBindings>
+                                    </Image>
                                 </Border>
 
                                 <!-- Change Poster Action Buttons -->

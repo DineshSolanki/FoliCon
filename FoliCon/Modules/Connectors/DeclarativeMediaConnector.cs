@@ -155,27 +155,35 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
     {
         var lookup = definition.LookupForKind(item.Reference.Kind);
         var mapping = lookup?.Mapping.AlternateArtwork;
+        IReadOnlyList<ConnectorArtwork> primary = item.Poster == null ? [] : [item.Poster];
         if (mapping == null || !IsItemId(item.Reference.ItemId))
         {
-            return item.Poster == null ? [] : [item.Poster];
+            return primary;
+        }
+
+        if (mapping.Source is { } source)
+        {
+            var gallery = await GetArtworkGalleryAsync(source, item.Reference.ItemId, mapping, token).ConfigureAwait(false);
+            if (gallery.Length <= 1 && mapping.Related is { } related)
+            {
+                gallery = await AddRelatedArtworkAsync(lookup!, item.Reference.ItemId, mapping, related, gallery, token)
+                    .ConfigureAwait(false);
+            }
+
+            return gallery.Length == 0 ? primary : gallery;
         }
 
         var root = await GetLookupAsync(lookup!, item.Reference.ItemId, token).ConfigureAwait(false);
         var values = Select(root, mapping.ItemsPointer);
-        if (GetItemId(root, lookup!.Mapping) != item.Reference.ItemId || values.ValueKind != JsonValueKind.Array)
+        if (values.ValueKind != JsonValueKind.Array || GetItemId(root, lookup!.Mapping) != item.Reference.ItemId)
         {
-            return item.Poster == null ? [] : [item.Poster];
+            return primary;
         }
 
         if (mapping.Url is { } urls)
         {
-            var variants = values.EnumerateArray()
-                .Select(value => CreateArtworkReference(GetPublicUri(Select(value, urls.Thumbnail)),
-                    GetPublicUri(Select(value, urls.Full)), requireFull: true))
-                .OfType<ConnectorArtwork>()
-                .Where(artwork => artwork.FullUrl != item.Poster?.FullUrl)
-                .DistinctBy(artwork => artwork.FullUrl, StringComparer.Ordinal);
-            return item.Poster == null ? variants.ToArray() : variants.Prepend(item.Poster).ToArray();
+            var variants = ReadArtworkUrls(values, urls);
+            return item.Poster == null ? variants : [item.Poster, .. variants.Where(artwork => artwork.FullUrl != item.Poster.FullUrl)];
         }
 
         var artwork = values.EnumerateArray()
@@ -183,7 +191,62 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             .OfType<ConnectorArtwork>()
             .DistinctBy(cover => cover.FullUrl, StringComparer.Ordinal)
             .ToArray();
-        return artwork.Length == 0 && item.Poster != null ? [item.Poster] : artwork;
+        return artwork.Length == 0 ? primary : artwork;
+    }
+
+    private ConnectorArtwork[] ReadArtworkUrls(JsonElement values, ConnectorArtworkUrlMapping urls) =>
+        values.ValueKind != JsonValueKind.Array ? [] : values.EnumerateArray()
+            .Select(value => CreateArtworkReference(GetPublicUri(Select(value, urls.Thumbnail)),
+                GetPublicUri(Select(value, urls.Full)), requireFull: true,
+                originalUri: GetPublicUri(Select(value, urls.Original))))
+            .OfType<ConnectorArtwork>()
+            .DistinctBy(artwork => artwork.FullUrl, StringComparer.Ordinal)
+            .ToArray();
+
+    private async Task<ConnectorArtwork[]> GetArtworkGalleryAsync(ConnectorArtworkSource source, string itemId,
+        ConnectorArtworkMapping mapping, CancellationToken token)
+    {
+        var origin = new Uri(source.Origin);
+        var path = source.Path.Replace("{id}", Uri.EscapeDataString(itemId), StringComparison.Ordinal);
+        try
+        {
+            var bytes = await _transport.GetArtworkJsonAsync(new Uri(origin, path), origin, _artworkRedirects, token)
+                .ConfigureAwait(false);
+            using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 32 });
+            return ReadArtworkUrls(Select(document.RootElement, mapping.ItemsPointer), mapping.Url!);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or JsonException)
+        {
+            Logger.Debug("Artwork gallery unavailable for connector {ConnectorId}: {Error}", Id, ex.GetType().Name);
+            return [];
+        }
+    }
+
+    private async Task<ConnectorArtwork[]> AddRelatedArtworkAsync(ConnectorOperation lookup, string itemId,
+        ConnectorArtworkMapping mapping, ConnectorRelatedArtwork related, ConnectorArtwork[] gallery, CancellationToken token)
+    {
+        try
+        {
+            var root = await GetLookupAsync(lookup, itemId, token).ConfigureAwait(false);
+            var items = Select(root, related.ItemsPointer);
+            if (GetItemId(root, lookup.Mapping) != itemId || items.ValueKind != JsonValueKind.Array)
+            {
+                return gallery;
+            }
+
+            var ids = items.EnumerateArray().Select(entry => GetText(Select(entry, related.IdPointer)))
+                .Where(IsItemId).Distinct(StringComparer.Ordinal).Take(3);
+            var editions = await Task.WhenAll(ids.Select(id => GetArtworkGalleryAsync(related.Source, id!, mapping, token)))
+                .ConfigureAwait(false);
+            return gallery.Concat(editions.SelectMany(images => images))
+                .DistinctBy(image => image.FullUrl, StringComparer.Ordinal)
+                .ToArray();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or JsonException)
+        {
+            Logger.Debug("Related artwork unavailable for connector {ConnectorId}: {Error}", Id, ex.GetType().Name);
+            return gallery;
+        }
     }
 
     public async Task<string?> GetOverviewAsync(MediaReference reference, CancellationToken token)
@@ -444,7 +507,8 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         var poster = mapping.Poster is { } cover
             ? MapCover(item, cover)
             : mapping.PosterUrl is { } urls
-                ? CreateArtworkReference(GetPublicUri(Select(item, urls.Thumbnail)), GetPublicUri(Select(item, urls.Full)))
+                ? CreateArtworkReference(GetPublicUri(Select(item, urls.Thumbnail)), GetPublicUri(Select(item, urls.Full)),
+                    originalUri: GetPublicUri(Select(item, urls.Original)))
                 : null;
         var count = int.TryParse(GetText(Select(item, mapping.IssueCount)), NumberStyles.None,
             CultureInfo.InvariantCulture, out var issues) ? issues : (int?)null;

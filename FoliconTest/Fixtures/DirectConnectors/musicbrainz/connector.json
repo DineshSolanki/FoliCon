@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "id": "musicbrainz",
+  "version": "1.0.0",
+  "displayName": "MusicBrainz",
+  "mediaKinds": [
+    {
+      "id": "music",
+      "displayName": "Music"
+    }
+  ],
+  "apiOrigin": "https://musicbrainz.org",
+  "artworkOrigins": [
+    "https://coverartarchive.org"
+  ],
+  "artworkRedirects": [
+    {
+      "host": "archive.org",
+      "pathPrefix": "/download/"
+    },
+    {
+      "host": "ia{digits}.us.archive.org",
+      "pathPrefix": "/{digits}/items/"
+    },
+    {
+      "host": "dn{digits}.ca.archive.org",
+      "pathPrefix": "/{digits}/items/"
+    }
+  ],
+  "auth": {
+    "type": "none"
+  },
+  "operations": {
+    "search": {
+      "method": "GET",
+      "path": "/ws/2/release-group",
+      "query": {
+        "query": {
+          "input": "title"
+        },
+        "fmt": {
+          "literal": "json"
+        }
+      },
+      "pagination": {
+        "offsetParameter": "offset",
+        "pageSizeParameter": "limit",
+        "pageSize": 12
+      },
+      "itemsPointer": "/release-groups",
+      "totalPointer": "/count",
+      "mapping": {
+        "id": "/id",
+        "title": "/title",
+        "year": "/first-release-date",
+        "overview": "/artist-credit/0/name",
+        "poster": {
+          "valuePointer": "/id",
+          "thumbnail": "https://coverartarchive.org/release-group/{value}/front-250",
+          "full": "https://coverartarchive.org/release-group/{value}/front-500",
+          "original": "https://coverartarchive.org/release-group/{value}/front"
+        }
+      }
+    },
+    "lookupById": {
+      "method": "GET",
+      "path": "/ws/2/release-group/{id}",
+      "query": {
+        "fmt": {
+          "literal": "json"
+        },
+        "inc": {
+          "literal": "releases"
+        }
+      },
+      "mapping": {
+        "id": "/id",
+        "title": "/title",
+        "year": "/first-release-date",
+        "overview": "/artist-credit/0/name",
+        "poster": {
+          "valuePointer": "/id",
+          "thumbnail": "https://coverartarchive.org/release-group/{value}/front-250",
+          "full": "https://coverartarchive.org/release-group/{value}/front-500",
+          "original": "https://coverartarchive.org/release-group/{value}/front"
+        },
+        "alternateArtwork": {
+          "itemsPointer": "/images",
+          "source": {
+            "origin": "https://coverartarchive.org",
+            "path": "/release-group/{id}/"
+          },
+          "url": {
+            "thumbnail": "/thumbnails/250",
+            "full": "/thumbnails/500",
+            "original": "/image"
+          },
+          "related": {
+            "itemsPointer": "/releases",
+            "idPointer": "/id",
+            "source": {
+              "origin": "https://coverartarchive.org",
+              "path": "/release/{id}/"
+            }
+          }
+        }
+      }
+    }
+  }
+}

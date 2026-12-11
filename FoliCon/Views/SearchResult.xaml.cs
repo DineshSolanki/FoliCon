@@ -56,6 +56,20 @@ public partial class SearchResult
         }
     }
 
+    private void SearchBar_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (!e.IsRepeat && DataContext is SearchResultViewModel viewModel)
+        {
+            viewModel.SearchAgainCommand.Execute();
+        }
+    }
+
     private void ScheduleDownwardCandidateNavigation()
     {
         _candidatesScrolledDown = true;
@@ -87,6 +101,7 @@ public partial class SearchResult
         var viewport = scroller.Template.FindName("PART_ScrollContentPresenter", scroller) as FrameworkElement ?? scroller;
         var bounds = new Rect(viewport.RenderSize);
         var visible = new List<ListItem>();
+        var lastVisible = -1;
         for (var index = 0; index < ListViewResult.Items.Count; index++)
         {
             if (ListViewResult.ItemContainerGenerator.ContainerFromIndex(index) is ListViewItem
@@ -94,6 +109,19 @@ public partial class SearchResult
                 row.TransformToAncestor(viewport).TransformBounds(new Rect(row.RenderSize)).IntersectsWith(bounds))
             {
                 visible.Add(item);
+                lastVisible = index;
+            }
+        }
+
+        if (lastVisible >= 0)
+        {
+            var end = Math.Min(lastVisible + 3, ListViewResult.Items.Count);
+            for (var index = lastVisible + 1; index < end; index++)
+            {
+                if (ListViewResult.Items[index] is ListItem item)
+                {
+                    visible.Add(item);
+                }
             }
         }
 

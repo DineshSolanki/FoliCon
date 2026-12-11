@@ -184,12 +184,7 @@ internal sealed record DeclarativeConnectorDefinition(
     private void ValidateOperation(ConnectorOperation operation, bool isSearch)
     {
         var graphQl = operation.GraphQl;
-        Require(operation.Method == (graphQl == null ? "GET" : "POST") &&
-            operation.Path.StartsWith("/", StringComparison.Ordinal) &&
-            !operation.Path.StartsWith("//", StringComparison.Ordinal) &&
-            !operation.Path.Any(char.IsControl) && !operation.Path.Contains('\\') &&
-            !operation.Path.Contains('?') && !operation.Path.Contains('#') && !operation.Path.Contains('%') &&
-            !operation.Path.Split('/').Any(segment => segment is "." or ".."),
+        Require(operation.Method == (graphQl == null ? "GET" : "POST") && IsRelativeEndpointPath(operation.Path),
             "Use a relative HTTPS endpoint path.");
         var pathUsesId = operation.Path.Contains("{id}", StringComparison.Ordinal);
         Require(pathUsesId == (!isSearch && graphQl == null) &&
@@ -269,7 +264,8 @@ internal sealed record DeclarativeConnectorDefinition(
             (mapping.SourceUrl == null || IsPointer(mapping.SourceUrl)) &&
             mapping.OverviewFormat is null or "html" &&
             (mapping.PosterUrl == null || mapping.Poster == null && IsPointer(mapping.PosterUrl.Thumbnail) &&
-             IsPointer(mapping.PosterUrl.Full) && ArtworkOrigins.Length > 0),
+             IsPointer(mapping.PosterUrl.Full) && (mapping.PosterUrl.Original == null || IsPointer(mapping.PosterUrl.Original)) &&
+             ArtworkOrigins.Length > 0),
             "Invalid result mapping.");
         if (mapping.Poster is { } poster)
         {
@@ -290,10 +286,24 @@ internal sealed record DeclarativeConnectorDefinition(
         if (mapping.AlternateArtwork is { } artwork)
         {
             Require(!isSearch && IsPointer(artwork.ItemsPointer), "Invalid alternate artwork selector.");
+            if (artwork.Source is { } source)
+            {
+                Require(artwork.Url != null, "External artwork galleries require URL selectors.");
+                ValidateArtworkSource(source);
+            }
+
+            if (artwork.Related is { } related)
+            {
+                Require(artwork.Source != null && IsPointer(related.ItemsPointer) && IsPointer(related.IdPointer),
+                    "Related artwork requires an external gallery and selectors for related item IDs.");
+                ValidateArtworkSource(related.Source);
+            }
+
             if (artwork.Url is { } urls)
             {
                 Require(artwork.Thumbnail == null && artwork.Full == null && ArtworkOrigins.Length > 0 &&
-                    IsPointer(urls.Full) && (urls.Thumbnail == null || IsPointer(urls.Thumbnail)),
+                    IsPointer(urls.Full) && (urls.Thumbnail == null || IsPointer(urls.Thumbnail)) &&
+                    (urls.Original == null || IsPointer(urls.Original)),
                     "Invalid alternate artwork URL selectors.");
             }
             else
@@ -303,6 +313,23 @@ internal sealed record DeclarativeConnectorDefinition(
             }
         }
     }
+
+    private void ValidateArtworkSource(ConnectorArtworkSource source)
+    {
+        const string itemId = "{id}";
+        var marker = source.Path.IndexOf(itemId, StringComparison.Ordinal);
+        Require(ArtworkOrigins.Contains(source.Origin, StringComparer.OrdinalIgnoreCase) &&
+            IsRelativeEndpointPath(source.Path) && marker >= 0 &&
+            marker == source.Path.LastIndexOf(itemId, StringComparison.Ordinal) &&
+            source.Path.Split('/').Contains(itemId, StringComparer.Ordinal) &&
+            !source.Path.Replace(itemId, "", StringComparison.Ordinal).ContainsAnyBrace(),
+            "Artwork galleries require a declared artwork origin and a relative path with an {id} segment.");
+    }
+
+    private static bool IsRelativeEndpointPath(string path) =>
+        path.StartsWith("/", StringComparison.Ordinal) && !path.StartsWith("//", StringComparison.Ordinal) &&
+        !path.Any(char.IsControl) && !path.Contains('\\') && !path.Contains('?') && !path.Contains('#') &&
+        !path.Contains('%') && !path.Split('/').Any(segment => segment is "." or "..");
 
     private static bool IsValueSelector(ConnectorValueSelector? selector) => selector != null && IsPointer(selector.Pointer) &&
         (selector.FirstMatch == null || IsPointer(selector.FirstMatch.Pointer) && IsPointer(selector.FirstMatch.ValuePointer) &&
@@ -448,17 +475,20 @@ internal sealed record ConnectorResultMapping(string Id, string Title, string? I
     string? SourceUrl = null, string? OverviewFormat = null, string? Publisher = null, string? IssueCount = null,
     string? PublisherId = null, string[]? TitleFallbacks = null, ConnectorTrailerMapping? Trailer = null);
 internal sealed record ConnectorTrailerMapping(string Id, string Site);
-internal sealed record ConnectorArtworkUrlMapping(string Full, string? Thumbnail = null);
+internal sealed record ConnectorArtworkUrlMapping(string Full, string? Thumbnail = null, string? Original = null);
 internal sealed record ConnectorCoverMapping(string Thumbnail, string Full, string? ValuePointer = null,
     Dictionary<string, ConnectorValueSelector>? Values = null, string? Original = null);
 internal sealed record ConnectorValueSelector(string Pointer, ConnectorArrayMatch? FirstMatch = null);
 internal sealed record ConnectorArrayMatch(string Pointer, string EqualsValue, string ValuePointer);
 internal sealed record ConnectorArtworkMapping(string ItemsPointer, string? Thumbnail = null, string? Full = null,
-    ConnectorArtworkUrlMapping? Url = null);
+    ConnectorArtworkUrlMapping? Url = null, ConnectorArtworkSource? Source = null, ConnectorRelatedArtwork? Related = null);
+internal sealed record ConnectorArtworkSource(string Origin, string Path);
+internal sealed record ConnectorRelatedArtwork(string ItemsPointer, string IdPointer, ConnectorArtworkSource Source);
 
 internal sealed record ConnectorArtworkRedirect(string Host, string? Path = null, string? PathPrefix = null)
 {
     private const string Digits = "{digits}";
+    private const string NumericPathSegment = "/" + Digits + "/";
 
     public bool IsValid()
     {
@@ -476,6 +506,16 @@ internal sealed record ConnectorArtworkRedirect(string Host, string? Path = null
 
         var sampleHost = Host.Replace(Digits, "1", StringComparison.Ordinal);
         var path = Path ?? PathPrefix!;
+        if (PathPrefix?.StartsWith(NumericPathSegment, StringComparison.Ordinal) == true)
+        {
+            if (path.Length == NumericPathSegment.Length)
+            {
+                return false;
+            }
+
+            path = "/1" + path[(NumericPathSegment.Length - 1)..];
+        }
+
         return sampleHost.Contains('.') && Uri.CheckHostName(sampleHost) == UriHostNameType.Dns &&
             sampleHost.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-') &&
             path.Length > 1 && path.StartsWith('/') &&
@@ -508,9 +548,20 @@ internal sealed record ConnectorArtworkRedirect(string Host, string? Path = null
             }
         }
 
-        return Path != null
-            ? uri.AbsolutePath.Equals(Path, StringComparison.Ordinal)
-            : uri.AbsolutePath.StartsWith(PathPrefix!, StringComparison.Ordinal);
+        var path = uri.AbsolutePath;
+        if (Path != null)
+        {
+            return path.Equals(Path, StringComparison.Ordinal);
+        }
+
+        if (PathPrefix!.StartsWith(NumericPathSegment, StringComparison.Ordinal))
+        {
+            var end = path.IndexOf('/', 1);
+            return end > 1 && path.AsSpan(1, end - 1).IndexOfAnyExceptInRange('0', '9') < 0 &&
+                path.AsSpan(end).StartsWith(PathPrefix.AsSpan(NumericPathSegment.Length - 1), StringComparison.Ordinal);
+        }
+
+        return path.StartsWith(PathPrefix, StringComparison.Ordinal);
     }
 }
 

@@ -11,11 +11,13 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     private static readonly TimeSpan LiveSearchDelay = TimeSpan.FromMilliseconds(220);
     private int _searchVersion;
     private CancellationTokenSource _searchCancellation;
+    private string _inFlightLiveSearchTitle;
+    private bool _liveSearchSubmitted;
     private CancellationTokenSource _providerPageCancellation;
     private Func<CancellationToken, Task<ConnectorSearchResult>> _nextProviderPage;
     private int? _autoFilledAtResultCount;
     private CancellationTokenSource _overviewCancellation;
-    private readonly SemaphoreSlim _previewSlots = new(2);
+    private readonly SemaphoreSlim _previewSlots = new(4);
     private readonly Dictionary<ListItem, CancellationTokenSource> _pendingResultPreviews = [];
     private readonly HashSet<ListItem> _failedResultPreviews = [];
     private ListItem[] _rankedResults = [];
@@ -385,9 +387,10 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             return;
         }
 
-        var wanted = visible.Append(ResultListViewData.SelectedItem)
+        var ordered = visible.Prepend(ResultListViewData.SelectedItem)
             .Where(item => item?.InitialPosterPreview == null && item?.ConnectorMedia?.Poster?.PreviewSourceUrl != null)
-            .ToHashSet();
+            .Distinct().ToArray();
+        var wanted = ordered.ToHashSet();
 
         foreach (var item in _pendingResultPreviews.Keys.Where(item => !wanted.Contains(item)).ToArray())
         {
@@ -396,7 +399,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             request.Cancel();
         }
 
-        foreach (var item in wanted.Where(item => !_pendingResultPreviews.ContainsKey(item) && !_failedResultPreviews.Contains(item)))
+        foreach (var item in ordered.Where(item => !_pendingResultPreviews.ContainsKey(item) && !_failedResultPreviews.Contains(item)))
         {
             _ = FetchResultPreviewAsync(item);
         }
@@ -527,11 +530,20 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
     internal async Task SearchAgainAsync(bool immediate = false)
     {
+        var title = SearchAgainTitle?.Trim();
+        if (immediate && !string.IsNullOrEmpty(title) && title == _inFlightLiveSearchTitle)
+        {
+            _liveSearchSubmitted = true;
+            return;
+        }
+
         var version = ++_searchVersion;
         _searchCancellation?.Cancel();
         _providerPageCancellation?.Cancel();
         using var request = new CancellationTokenSource();
         _searchCancellation = request;
+        _inFlightLiveSearchTitle = null;
+        _liveSearchSubmitted = immediate;
         try
         {
             if (!immediate)
@@ -539,12 +551,13 @@ public class SearchResultViewModel : BindableBase, IDialogAware
                 await Task.Delay(LiveSearchDelay, request.Token);
             }
 
-            var title = SearchAgainTitle;
-            if (version != _searchVersion || string.IsNullOrWhiteSpace(title))
+            if (version != _searchVersion || string.IsNullOrEmpty(title))
             {
                 return;
             }
 
+            _inFlightLiveSearchTitle = title;
+            ProviderPageError = null;
             if (_overviewCancellation is { IsCancellationRequested: false })
             {
                 _overviewSelection = null;
@@ -557,12 +570,19 @@ public class SearchResultViewModel : BindableBase, IDialogAware
                 return;
             }
 
-            if (result.Items.Count > 0 || result.NextPage != null)
+            if (result.Items.Count > 0 || result.NextPage != null ||
+                _liveSearchSubmitted && result.Status == ConnectorSearchStatus.Empty)
             {
                 LoadData(result);
             }
-            else
+
+            if (result.Items.Count == 0 && result.NextPage == null)
             {
+                if (_liveSearchSubmitted)
+                {
+                    ProviderPageError = PosterSearchStatusMessage.Get(result, title, _connectors);
+                }
+
                 _ = LoadSelectedOverviewAsync(ResultListViewData.SelectedItem);
             }
         }
@@ -572,12 +592,17 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         catch (Exception ex)
         {
             Logger.Error(ex, "Search again failed");
+            if (version == _searchVersion && _liveSearchSubmitted)
+            {
+                ProviderPageError = Lang.NetworkError;
+            }
         }
         finally
         {
             if (ReferenceEquals(_searchCancellation, request))
             {
                 _searchCancellation = null;
+                _inFlightLiveSearchTitle = null;
             }
         }
     }

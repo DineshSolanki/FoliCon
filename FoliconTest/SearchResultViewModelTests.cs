@@ -99,6 +99,47 @@ public class SearchResultViewModelTests
     }
 
     [Fact]
+    public async Task SubmittingAnInFlightTitleReusesTheRequestAndReplacesTheResults()
+    {
+        var response = new TaskCompletionSource<ConnectorSearchResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var titles = new List<string>();
+        var vm = OpenDialog(new SearchConnector(title =>
+        {
+            titles.Add(title);
+            return response.Task;
+        }));
+        vm.SearchAgainTitle = "New album";
+
+        var pending = vm.SearchAgainAsync(immediate: true);
+        await vm.SearchAgainAsync(immediate: true);
+        Assert.Equal("New album", Assert.Single(titles));
+        Assert.Equal("Original", Assert.Single(vm.ResultListViewData.Data).Title);
+
+        response.SetResult(MakeResults("New album"));
+        await pending;
+
+        Assert.Equal("New album", Assert.Single(vm.ResultListViewData.Data).Title);
+        Assert.False(vm.IsBusy);
+        vm.OnDialogClosed();
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task SubmittedSearchReportsEmptyResultsOrProviderFailure(bool failed, int remaining)
+    {
+        var status = failed ? ConnectorSearchStatus.Failed : ConnectorSearchStatus.Empty;
+        var vm = OpenDialog(new SearchConnector(_ => Task.FromResult(ConnectorSearchResult.WithoutItems(status))));
+        vm.SearchAgainTitle = "New album";
+
+        await vm.SearchAgainAsync(immediate: true);
+
+        Assert.Equal(remaining, vm.ResultListViewData.Data.Count);
+        Assert.False(string.IsNullOrWhiteSpace(vm.ProviderPageError));
+        vm.OnDialogClosed();
+    }
+
+    [Fact]
     public async Task NextProviderPageAppendsUniqueMatchesAndKeepsTheSelection()
     {
         var first = MakeResults("Original");

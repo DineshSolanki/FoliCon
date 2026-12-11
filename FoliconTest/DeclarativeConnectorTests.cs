@@ -167,6 +167,132 @@ public sealed class DeclarativeConnectorTests
         Assert.Throws<InvalidDataException>(() => DeclarativeConnectorDefinition.Parse(JsonSerializer.SerializeToUtf8Bytes(manifest)));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MusicBrainzSearchesReleaseGroupsPagesAndReopensWithArchiveArtwork(bool singleGroupImage)
+    {
+        const string title = "Abbey Road";
+        var id = Guid.NewGuid().ToString();
+        const string editionId = "00112233-4455-6677-8899-aabbccddeeff";
+        const string release = "/ws/2/release-group";
+        var cover = "https://coverartarchive.org/release-group/" + id + "/front";
+        var item = $$"""{"id":"{{id}}","title":"Abbey Road","first-release-date":"1969-09-26","artist-credit":[{"name":"The Beatles"}]}""";
+        const string galleryBase = "https://coverartarchive.org/release/record/";
+        const string front = """{"image":"http://coverartarchive.org/release/record/front.jpg","thumbnails":{"250":"http://coverartarchive.org/release/record/front-250.jpg","500":"http://coverartarchive.org/release/record/front-500.jpg"}}""";
+        const string back = """{"image":"http://coverartarchive.org/release/record/back.jpg","thumbnails":{"250":"http://coverartarchive.org/release/record/back-250.jpg","500":"http://coverartarchive.org/release/record/back-500.jpg"}}""";
+        const string editionIndex = "https://archive.org/download/mbid-fixture/index.json";
+        var galleryRequests = 0;
+        var editionRequests = 0;
+        var offsets = new List<string>();
+        var artwork = new List<Uri>();
+        using var http = new HttpClient(new FixtureHandler((request, _) =>
+        {
+            var uri = request.RequestUri!;
+            Assert.Equal(HttpMethod.Get, request.Method);
+            if (uri.Host == "musicbrainz.org")
+            {
+                var version = typeof(DeclarativeConnectorTransport).Assembly.GetName().Version!.ToString(3);
+                Assert.Equal($"FoliCon/{version} (https://folicon.app)", request.Headers.UserAgent.ToString());
+                Assert.Contains("fmt=json", uri.Query, StringComparison.Ordinal);
+                if (uri.AbsolutePath == $"{release}/{id}")
+                {
+                    Assert.Contains("inc=releases", uri.Query, StringComparison.Ordinal);
+                    return Task.FromResult(JsonResponse(item[..^1] + $$""","releases":[{"id":"{{editionId}}"}]}"""));
+                }
+
+                Assert.Equal(release, uri.AbsolutePath);
+                Assert.Contains("query=Abbey%20Road", uri.Query, StringComparison.Ordinal);
+                Assert.Contains("limit=12", uri.Query, StringComparison.Ordinal);
+                offsets.Add(uri.Query);
+                var rows = uri.Query.Contains("offset=0", StringComparison.Ordinal) ? 12 : 1;
+                return Task.FromResult(JsonResponse("{\"count\":13,\"release-groups\":[" +
+                    string.Join(",", Enumerable.Repeat(item, rows)) + "]}"));
+            }
+
+            if (uri.Host == "coverartarchive.org" && uri.AbsolutePath == $"/release-group/{id}/")
+            {
+                galleryRequests++;
+                Assert.Null(request.Headers.Authorization);
+                return Task.FromResult(JsonResponse("{\"images\":[" + front + (singleGroupImage ? "" : "," + back) + "]}"));
+            }
+
+            if (uri.Host == "coverartarchive.org" && uri.AbsolutePath == $"/release/{editionId}/")
+            {
+                editionRequests++;
+                var redirect = new HttpResponseMessage(HttpStatusCode.TemporaryRedirect);
+                redirect.Headers.Location = new Uri(editionIndex);
+                return Task.FromResult(redirect);
+            }
+
+            if (uri.AbsoluteUri == editionIndex)
+            {
+                return Task.FromResult(JsonResponse("{\"images\":[" + front + "," + back + "]}"));
+            }
+
+            artwork.Add(uri);
+            var destination = uri.Host switch
+            {
+                "coverartarchive.org" => "https://archive.org/download/mbid-fixture/cover.jpg",
+                "archive.org" => "https://ia801900.us.archive.org/7/items/mbid-fixture/cover.jpg",
+                _ => null
+            };
+            if (destination == null)
+            {
+                Assert.Equal("ia801900.us.archive.org", uri.Host);
+                return Task.FromResult(ImageResponse());
+            }
+
+            var response = new HttpResponseMessage(HttpStatusCode.TemporaryRedirect);
+            response.Headers.Location = new Uri(destination);
+            return Task.FromResult(response);
+        }));
+        var connector = new DeclarativeMediaConnector(DeclarativeConnectorDefinition.Load(DirectDefinition("musicbrainz")),
+            new DeclarativeConnectorTransport(http));
+
+        var first = await connector.SearchAsync("music", new ParsedTitle(title, IdType.None, "", 0));
+        Assert.Contains("offset=0", Assert.Single(offsets), StringComparison.Ordinal);
+        Assert.Equal(13, first.TotalCount);
+        Assert.NotNull(first.NextPage);
+        var match = Assert.Single((await first.NextPage!(CancellationToken.None)).Items);
+        Assert.Contains("offset=12", offsets[1], StringComparison.Ordinal);
+        Assert.Equal(new MediaReference("musicbrainz", "music", id), match.Reference);
+        Assert.Equal(title, match.Title);
+        Assert.Equal("The Beatles", match.Overview);
+        Assert.Equal(1969, match.Year);
+        Assert.Equal(cover + "-500", match.Poster.FullUrl);
+        Assert.Equal(cover, match.Poster.OriginalUrl);
+        Assert.Equal(0, galleryRequests);
+
+        var gallery = await connector.GetArtworkAsync(match);
+        Assert.Equal(1, galleryRequests);
+        Assert.Equal(singleGroupImage ? 1 : 0, editionRequests);
+        Assert.Equal([galleryBase + "front-500.jpg", galleryBase + "back-500.jpg"],
+            gallery.Select(image => image.FullUrl).ToArray());
+        Assert.Equal(galleryBase + "back-250.jpg", gallery[1].PreviewSourceUrl);
+        Assert.Equal(galleryBase + "back.jpg", gallery[1].OriginalUrl);
+
+        var reopened = Assert.Single((await connector.LookupAsync(match.Reference)).Items);
+        Assert.Equal(match.Reference, reopened.Reference);
+        Assert.True(File.Exists(reopened.Poster.ThumbnailUrl));
+        Assert.Equal(cover + "-250", artwork[0].AbsoluteUri);
+        Assert.Equal(["coverartarchive.org", "archive.org", "ia801900.us.archive.org"],
+            artwork.Select(uri => uri.Host).ToArray());
+    }
+
+    [Theory]
+    [InlineData("https://dn721805.ca.archive.org/0/items/mbid-fixture/cover.jpg", true)]
+    [InlineData("https://ia801900.us.archive.org/12/items/mbid-fixture/cover.jpg", true)]
+    [InlineData("https://ia801900.us.archive.org/a/items/mbid-fixture/cover.jpg", false)]
+    [InlineData("https://ia801900.us.archive.org/12/other/cover.jpg", false)]
+    [InlineData("https://ia801900.us.archive.org.example.org/12/items/cover.jpg", false)]
+    public void MusicBrainzArtworkAllowsOnlyDeclaredArchiveShardPaths(string url, bool expected)
+    {
+        var definition = DeclarativeConnectorDefinition.Load(DirectDefinition("musicbrainz"));
+        Assert.Equal(expected, DeclarativeConnectorTransport.IsAllowedDestination(
+            new Uri(url), new Uri("https://coverartarchive.org"), true, definition.ArtworkRedirects!));
+    }
+
     private static HttpResponseMessage JsonResponse(string json) =>
         new(HttpStatusCode.OK) { Content = new StringContent(json) };
 
