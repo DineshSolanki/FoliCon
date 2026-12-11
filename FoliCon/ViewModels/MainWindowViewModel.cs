@@ -172,9 +172,35 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         new(MediaTypes.tv, Lang.TV),
         new(MediaTypes.game, Lang.Game),
         new(MediaTypes.mtv, Lang.Auto),
-        .. _posterConnectors.CommunityModes.OrderBy(mode => mode.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+        .. _posterConnectors.CommunityModes
+            .Select(mode => mode.Id == MediaTypes.comicVolume ? new ConnectorMode(MediaTypes.comic, "Comics") : mode)
+            .DistinctBy(mode => mode.Id)
+            .OrderBy(mode => mode.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .Select(DescribeSearchMode)
     ];
+
+    public int ComicSearchScopeIndex
+    {
+        get;
+        set
+        {
+            if (value is 0 or 1 && SetProperty(ref field, value) && SearchMode == MediaTypes.comic)
+            {
+                RaisePropertyChanged(nameof(SearchModes));
+                RaisePropertyChanged(nameof(SearchMode));
+                RefreshSearchProviderChoices();
+            }
+        }
+    }
+
+    public bool ShowComicSearchScope => SearchMode == MediaTypes.comic &&
+        _posterConnectors.KnowsSearchMode(MediaTypes.comicVolume) && _posterConnectors.KnowsSearchMode(MediaTypes.comic);
+
+    private string ComicSearchKind => _posterConnectors.KnowsSearchMode(MediaTypes.comicVolume) &&
+        (ComicSearchScopeIndex == 0 || !_posterConnectors.KnowsSearchMode(MediaTypes.comic))
+        ? MediaTypes.comicVolume : MediaTypes.comic;
+
+    private string EffectiveSearchMode => SearchMode == MediaTypes.comic ? ComicSearchKind : SearchMode;
 
     public ICollectionView SearchProviderChoices
     {
@@ -196,7 +222,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
         try
         {
-            Services.Settings.SavePreferredSearchProvider(SearchMode, selected.Id.Length == 0 ? null : selected.Id);
+            Services.Settings.SavePreferredSearchProvider(EffectiveSearchMode, selected.Id.Length == 0 ? null : selected.Id);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
                                       System.Security.Cryptography.CryptographicException)
@@ -208,9 +234,9 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         RefreshSearchProviderChoices();
     }
 
-    private string? PreferredSearchProviderId => Services.Settings.ReadPreferredSearchProvider(SearchMode);
+    private string? PreferredSearchProviderId => Services.Settings.ReadPreferredSearchProvider(EffectiveSearchMode);
 
-    public string SearchProviderName => _posterConnectors.ProviderName(_posterConnectors.GetSearchConnectorId(SearchMode,
+    public string SearchProviderName => _posterConnectors.ProviderName(_posterConnectors.GetSearchConnectorId(EffectiveSearchMode,
         PreferredSearchProviderId));
 
     public sealed record SearchProviderChoice(string Id, string DisplayName)
@@ -220,13 +246,13 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
     private ConnectorMode DescribeSearchMode(ConnectorMode mode)
     {
-        var count = _posterConnectors.GetSearchProviders(mode.Id).Count;
+        var count = _posterConnectors.GetSearchProviders(mode.Id == MediaTypes.comic ? ComicSearchKind : mode.Id).Count;
         return count > 1 ? mode with { DisplayName = $"{mode.DisplayName} · {count} providers" } : mode;
     }
 
     private void RefreshSearchProviderChoices()
     {
-        var providers = _posterConnectors.GetSearchProviders(SearchMode);
+        var providers = _posterConnectors.GetSearchProviders(EffectiveSearchMode);
         var first = providers.FirstOrDefault(provider => provider.IsConfigured);
         var choices = new List<SearchProviderChoice>
         {
@@ -258,6 +284,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
             RaisePropertyChanged(nameof(SelectedSearchProvider));
             RaisePropertyChanged(nameof(ShowSearchProviderPicker));
+            RaisePropertyChanged(nameof(ShowComicSearchScope));
             RaisePropertyChanged(nameof(SearchProviderName));
         }
         finally
@@ -529,7 +556,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     private void RefreshInstalledConnector(string id)
     {
         _posterConnectors.LoadInstalledDefinitions(ConnectorStore.ForCurrentUser(), id);
-        if (!_posterConnectors.KnowsSearchMode(SearchMode))
+        if (!_posterConnectors.KnowsSearchMode(EffectiveSearchMode))
         {
             SearchMode = MediaTypes.movie;
         }
@@ -746,16 +773,16 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
 
         var preferred = PreferredSearchProviderId;
-        if (_posterConnectors.IsConfigured(SearchMode, preferred))
+        if (_posterConnectors.IsConfigured(EffectiveSearchMode, preferred))
         {
             return true;
         }
 
-        var connectorId = _posterConnectors.GetSearchConnectorId(SearchMode, preferred);
+        var connectorId = _posterConnectors.GetSearchConnectorId(EffectiveSearchMode, preferred);
         if (_posterConnectors.CredentialOptions.Any(option => option.Scope.Id == connectorId))
         {
             ShowConnectorCredentials(connectorId);
-            return _posterConnectors.IsConfigured(SearchMode, preferred);
+            return _posterConnectors.IsConfigured(EffectiveSearchMode, preferred);
         }
 
         var provider = _posterConnectors.ProviderName(connectorId ?? preferred) ?? SearchMode;
@@ -1041,14 +1068,15 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         StatusBarProperties.AppStatus = Lang.Searching;
         StatusBarProperties.AppStatusAdditional = itemTitle;
         var preferred = PreferredSearchProviderId;
-        var title = _posterConnectors.IsCommunity(_posterConnectors.GetSearchConnectorId(SearchMode, preferred))
+        var mode = EffectiveSearchMode;
+        var title = _posterConnectors.IsCommunity(_posterConnectors.GetSearchConnectorId(mode, preferred))
             ? new ParsedTitle(itemTitle.Trim(), IdType.None, "", 0)
-            : TitleCleaner.CleanAndParse(itemTitle, SearchMode);
+            : TitleCleaner.CleanAndParse(itemTitle, mode);
         var token = _connectorSearchCancellation?.Token ?? CancellationToken.None;
         var saved = ConnectorFolderMetadata.Read(fullFolderPath);
         if (!saved.Exists)
         {
-            return (await _posterConnectors.SearchAsync(SearchMode, title, token, preferred), title, false);
+            return (await _posterConnectors.SearchAsync(mode, title, token, preferred), title, false);
         }
 
         var result = saved.Reference == null
@@ -1121,7 +1149,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
         var dialogParams = new SearchResultDialogParams
         {
-            SearchMode = SearchMode,
+            SearchMode = EffectiveSearchMode,
             SearchProviderId = PreferredSearchProviderId,
             Query = parsedTitle,
             FolderPath = fullFolderPath,
@@ -1866,7 +1894,15 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         else if (_posterConnectors.KnowsSearchMode(mode))
         {
             IconMode = "Poster";
-            SearchMode = mode;
+            if (mode is MediaTypes.comic or MediaTypes.comicVolume)
+            {
+                ComicSearchScopeIndex = mode == MediaTypes.comicVolume ? 0 : 1;
+                SearchMode = MediaTypes.comic;
+            }
+            else
+            {
+                SearchMode = mode;
+            }
         }
         else
         {

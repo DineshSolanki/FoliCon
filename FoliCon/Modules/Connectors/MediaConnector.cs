@@ -8,7 +8,7 @@ internal sealed record SearchProvider(string Id, string Name, bool IsConfigured)
 
 internal sealed record ConnectorMedia(MediaReference Reference, string Title, int? Year, double? Rating,
     string Overview, ConnectorArtwork Poster, IReadOnlyList<ConnectorArtwork> EmbeddedArtwork = null,
-    string SourceUrl = null, string SourceName = null);
+    string SourceUrl = null, string SourceName = null, string Publisher = null, int? IssueCount = null);
 
 internal enum ConnectorSearchStatus
 {

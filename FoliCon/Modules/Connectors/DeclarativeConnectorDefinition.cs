@@ -14,7 +14,8 @@ public sealed record ConnectorMode(string Id, string DisplayName)
 internal sealed record DeclarativeConnectorDefinition(
     int SchemaVersion, string Id, string Version, string DisplayName, ConnectorMode[] MediaKinds,
     string ApiOrigin, string[] ArtworkOrigins, ConnectorAuthentication Auth, ConnectorOperations Operations,
-    ConnectorArtworkRedirect[]? ArtworkRedirects = null, ConnectorResponseStatus? ResponseStatus = null)
+    ConnectorArtworkRedirect[]? ArtworkRedirects = null, ConnectorResponseStatus? ResponseStatus = null,
+    Dictionary<string, ConnectorOperations>? OperationsByKind = null)
 {
     internal const int MaxDefinitionBytes = 64 * 1024;
 
@@ -29,6 +30,8 @@ internal sealed record DeclarativeConnectorDefinition(
     };
 
     public bool RequiresApiKey => Auth.Type == "apiKey";
+
+    public ConnectorOperations ForKind(string kind) => OperationsByKind?.GetValueOrDefault(kind) ?? Operations;
 
     public static DeclarativeConnectorDefinition Load(string filename)
     {
@@ -90,6 +93,13 @@ internal sealed record DeclarativeConnectorDefinition(
         }
         ValidateOperation(Operations.Search, isSearch: true);
         ValidateOperation(Operations.LookupById, isSearch: false);
+        foreach (var (kind, operations) in OperationsByKind ?? [])
+        {
+            Require(MediaKinds.Any(mode => mode.Id == kind) && operations != null,
+                "Operation overrides require a declared media kind.");
+            ValidateOperation(operations!.Search, isSearch: true);
+            ValidateOperation(operations.LookupById, isSearch: false);
+        }
     }
 
     private void ValidateOperation(ConnectorOperation operation, bool isSearch)
@@ -122,12 +132,27 @@ internal sealed record DeclarativeConnectorDefinition(
         Require(operation.ResultPointer == null || !isSearch && IsPointer(operation.ResultPointer),
             "Only lookup supports a result object selector.");
         var mapping = operation.Mapping;
+        Require(!operation.MatchTitleYear || isSearch && mapping.Year != null,
+            "Year matching requires a search result year selector.");
+        Require(isSearch || operation.TitlePatterns == null, "Only search operations may declare title patterns.");
+        if (isSearch)
+        {
+            operation.TitleParser = operation.TitlePatterns != null
+                ? ConnectorTitleParser.Create(operation.TitlePatterns)
+                : operation.MatchTitleYear
+                    ? ConnectorTitleParser.LegacyVolumeYear
+                    : mapping.SeriesTitle != null && mapping.IssueNumber != null
+                        ? ConnectorTitleParser.LegacyNumberedIssue
+                        : null;
+        }
         Require(IsPointer(mapping.Id) && IsPointer(mapping.Title) &&
             (mapping.IdPrefix == null || mapping.IdPrefix.Length <= 64 && !mapping.IdPrefix.Any(char.IsControl)) &&
             (mapping.Year == null || IsPointer(mapping.Year)) &&
             (mapping.Overview == null || IsPointer(mapping.Overview)) &&
             (mapping.SeriesTitle == null || IsPointer(mapping.SeriesTitle)) &&
             (mapping.IssueNumber == null || IsPointer(mapping.IssueNumber)) &&
+            (mapping.Publisher == null || IsPointer(mapping.Publisher)) &&
+            (mapping.IssueCount == null || IsPointer(mapping.IssueCount)) &&
             (mapping.SourceUrl == null || IsPointer(mapping.SourceUrl)) &&
             mapping.OverviewFormat is null or "html" &&
             (mapping.PosterUrl == null || mapping.Poster == null && IsPointer(mapping.PosterUrl.Thumbnail) &&
@@ -258,12 +283,15 @@ internal sealed record ConnectorResponseStatus(string Pointer, int Success, int[
 internal sealed record ConnectorOperations(ConnectorOperation Search, ConnectorOperation LookupById);
 internal sealed record ConnectorOperation(string Method, string Path, ConnectorResultMapping Mapping,
     Dictionary<string, ConnectorQueryBinding>? Query = null, string? ItemsPointer = null, string? TotalPointer = null,
-    string? ResultPointer = null, int? RequestsPerHour = null);
+    string? ResultPointer = null, int? RequestsPerHour = null, bool MatchTitleYear = false, string[]? TitlePatterns = null)
+{
+    internal ConnectorTitleParser? TitleParser { get; set; }
+}
 internal sealed record ConnectorQueryBinding(string? Input = null, string? Literal = null);
 internal sealed record ConnectorResultMapping(string Id, string Title, string? IdPrefix = null, string? Year = null,
     string? Overview = null, ConnectorCoverMapping? Poster = null, ConnectorArtworkMapping? AlternateArtwork = null,
     ConnectorArtworkUrlMapping? PosterUrl = null, string? SeriesTitle = null, string? IssueNumber = null,
-    string? SourceUrl = null, string? OverviewFormat = null);
+    string? SourceUrl = null, string? OverviewFormat = null, string? Publisher = null, string? IssueCount = null);
 internal sealed record ConnectorArtworkUrlMapping(string Full, string? Thumbnail = null);
 internal sealed record ConnectorCoverMapping(string ValuePointer, string Thumbnail, string Full);
 internal sealed record ConnectorArtworkMapping(string ItemsPointer, string? Thumbnail = null, string? Full = null,

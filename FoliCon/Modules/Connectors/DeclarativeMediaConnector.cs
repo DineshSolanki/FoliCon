@@ -1,7 +1,6 @@
 #nullable enable
 
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using JsonException = System.Text.Json.JsonException;
 
 namespace FoliCon.Modules.Connectors;
@@ -9,9 +8,6 @@ namespace FoliCon.Modules.Connectors;
 internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition definition,
     DeclarativeConnectorTransport? transport = null, Func<string?>? getApiKey = null) : IMediaConnector
 {
-    private static readonly Regex NumberedIssue = new(
-        @"\A(?<series>[^#]+?)\s*#\s*(?<issue>[0-9]+(?:\.[0-9]+)?[a-zA-Z]*)(?:\s*\((?<year>[0-9]{4})\))?\s*\z",
-        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private readonly DeclarativeConnectorTransport _transport = transport ?? new();
     private readonly Func<string?> _readApiKey = getApiKey ?? (() => definition.RequiresApiKey
@@ -40,22 +36,30 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
     public async Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title, CancellationToken token)
     {
-        var operation = definition.Operations.Search;
+        var operation = definition.ForKind(mode).Search;
+        var parsed = operation.TitleParser?.Parse(title.Title);
+        var query = parsed is { Issue: null } ? parsed.Title : title.Title;
+        var requestedYear = operation.MatchTitleYear && parsed?.Issue == null ? parsed?.Year : null;
+
         try
         {
-            var root = await FetchJsonAsync(operation, BuildUri(operation, title.Title, null), token).ConfigureAwait(false);
+            var root = await FetchJsonAsync(operation, BuildUri(operation, query, null), token).ConfigureAwait(false);
             var items = Select(root, operation.ItemsPointer);
             if (items.ValueKind != JsonValueKind.Array)
             {
                 return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Failed);
             }
 
-            var results = RankIssueResults(items, operation.Mapping, title.Title)
+            var ranked = operation.MatchTitleYear && parsed?.Issue == null
+                ? RankYearResults(items, operation.Mapping, query, requestedYear)
+                : RankIssueResults(items, operation.Mapping, parsed);
+            var results = ranked
                 .Select(item => Map(item, operation.Mapping, mode))
                 .OfType<ConnectorMedia>().ToArray();
             var total = Select(root, operation.TotalPointer);
             return ConnectorSearchResult.FromItems(results,
-                total.ValueKind == JsonValueKind.Number && total.TryGetInt32(out var count) ? count : null);
+                requestedYear == null && total.ValueKind == JsonValueKind.Number && total.TryGetInt32(out var count)
+                    ? count : null);
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException)
         {
@@ -77,7 +81,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         try
         {
             var root = await GetLookupAsync(reference, token).ConfigureAwait(false);
-            var result = Map(root, definition.Operations.LookupById.Mapping, reference.Kind);
+            var result = Map(root, definition.ForKind(reference.Kind).LookupById.Mapping, reference.Kind);
             if (result?.Reference != reference)
             {
                 return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Empty);
@@ -98,7 +102,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
     public async Task<IReadOnlyList<ConnectorArtwork>> GetArtworkAsync(ConnectorMedia item, CancellationToken token)
     {
-        var lookupMapping = definition.Operations.LookupById.Mapping;
+        var lookupMapping = definition.ForKind(item.Reference.Kind).LookupById.Mapping;
         var mapping = lookupMapping.AlternateArtwork;
         if (mapping == null || !IsItemId(item.Reference.ItemId))
         {
@@ -133,7 +137,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
     public async Task<string?> GetOverviewAsync(MediaReference reference, CancellationToken token)
     {
-        var mapping = definition.Operations.LookupById.Mapping;
+        var mapping = definition.ForKind(reference.Kind).LookupById.Mapping;
         if (mapping.Overview == null || !IsItemId(reference.ItemId))
         {
             return null;
@@ -157,7 +161,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
     private async Task<JsonElement> GetLookupAsync(MediaReference reference, CancellationToken token)
     {
-        var lookup = definition.Operations.LookupById;
+        var lookup = definition.ForKind(reference.Kind).LookupById;
         var root = await FetchJsonAsync(lookup, BuildUri(lookup, null, reference.ItemId), token).ConfigureAwait(false);
         return lookup.ResultPointer == null ? root : Select(root, lookup.ResultPointer);
     }
@@ -278,40 +282,38 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         return uri.Uri;
     }
 
-    private static IEnumerable<JsonElement> RankIssueResults(JsonElement items, ConnectorResultMapping mapping, string title)
+    private static IEnumerable<JsonElement> RankIssueResults(JsonElement items, ConnectorResultMapping mapping,
+        ConnectorTitleMatch? parsed)
     {
         var candidates = items.EnumerateArray();
-        if (mapping.SeriesTitle == null || mapping.IssueNumber == null || !title.Contains('#'))
+        if (mapping.SeriesTitle == null || mapping.IssueNumber == null || parsed?.Issue == null)
         {
             return candidates;
         }
 
-        var match = NumberedIssue.Match(title.Trim());
-        if (!match.Success)
-        {
-            return candidates;
-        }
-
-        var series = match.Groups["series"].Value.Trim();
-        var issue = match.Groups["issue"].Value;
-        var year = int.TryParse(match.Groups["year"].Value, CultureInfo.InvariantCulture, out var value) ? value : (int?)null;
         return candidates.OrderByDescending(item =>
         {
             var seriesName = GetText(Select(item, mapping.SeriesTitle))?.Trim();
             var issueNumber = GetText(Select(item, mapping.IssueNumber))?.Trim();
-            if (!string.Equals(seriesName, series, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(issueNumber, issue, StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(seriesName, parsed.Title, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(issueNumber, parsed.Issue, StringComparison.OrdinalIgnoreCase))
             {
                 return 0;
             }
 
-            var matchesYear = year.HasValue && GetYear(Select(item, mapping.Year)) == year;
+            var matchesYear = parsed.Year.HasValue && GetYear(Select(item, mapping.Year)) == parsed.Year;
             var issueTitle = GetText(Select(item, mapping.Title));
             var hasDistinctTitle = !string.IsNullOrWhiteSpace(issueTitle) &&
                 !string.Equals(issueTitle, seriesName, StringComparison.OrdinalIgnoreCase);
             return 1 + (matchesYear ? 2 : 0) + (hasDistinctTitle ? 1 : 0);
         });
     }
+
+    private static IEnumerable<JsonElement> RankYearResults(JsonElement items, ConnectorResultMapping mapping, string title, int? year) =>
+        items.EnumerateArray()
+            .Where(item => year == null || GetYear(Select(item, mapping.Year)) == year)
+            .OrderByDescending(item => string.Equals(GetText(Select(item, mapping.Title))?.Trim(), title.Trim(),
+                StringComparison.OrdinalIgnoreCase));
 
     private ConnectorMedia? Map(JsonElement item, ConnectorResultMapping mapping, string mode)
     {
@@ -336,8 +338,11 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             : mapping.PosterUrl is { } urls
                 ? CreateArtworkReference(GetPublicUri(Select(item, urls.Thumbnail)), GetPublicUri(Select(item, urls.Full)))
                 : null;
+        var count = int.TryParse(GetText(Select(item, mapping.IssueCount)), NumberStyles.None,
+            CultureInfo.InvariantCulture, out var issues) ? issues : (int?)null;
         return new ConnectorMedia(new MediaReference(Id, mode, id!), title, year, null, overview ?? "", poster,
-            SourceUrl: source?.AbsoluteUri, SourceName: source == null ? null : Name);
+            SourceUrl: source?.AbsoluteUri, SourceName: source == null ? null : Name,
+            Publisher: GetText(Select(item, mapping.Publisher)), IssueCount: count);
     }
 
     internal static string? GetResultTitle(JsonElement item, ConnectorResultMapping mapping)
@@ -361,7 +366,14 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             return year;
         }
 
-        return DateOnly.TryParseExact(GetText(value), "yyyy-MM-dd", CultureInfo.InvariantCulture,
+        var text = GetText(value);
+        if (text is { Length: 4 } && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out year) &&
+            year is > 0 and <= 9999)
+        {
+            return year;
+        }
+
+        return DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture,
             DateTimeStyles.None, out var date) ? date.Year : null;
     }
 

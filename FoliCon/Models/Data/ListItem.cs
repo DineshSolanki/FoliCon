@@ -11,6 +11,10 @@ public class ListItem : BindableBase
     public string SourceUrl => ConnectorMedia?.SourceUrl;
     public string SourceName => ConnectorMedia?.SourceName;
     public string SearchProviderName { get; init; }
+    public string Publisher => ConnectorMedia?.Publisher;
+    public string IssueCountText => ConnectorMedia?.IssueCount is { } count
+        ? (count == 1 ? "1 issue" : $"{count} issues")
+        : null;
     private string _title;
     private string _year;
     private string _rating;

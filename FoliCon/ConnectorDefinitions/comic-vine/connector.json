@@ -1,12 +1,16 @@
 {
   "schemaVersion": 1,
   "id": "comic-vine",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "displayName": "Comic Vine",
   "mediaKinds": [
     {
       "id": "comic",
       "displayName": "Comics"
+    },
+    {
+      "id": "comic-volume",
+      "displayName": "Comic Volumes"
     }
   ],
   "apiOrigin": "https://comicvine.gamespot.com",
@@ -46,6 +50,9 @@
       },
       "itemsPointer": "/results",
       "totalPointer": "/number_of_total_results",
+      "titlePatterns": [
+        "(?<title>[^#]+?)\\s*#\\s*(?<issue>[0-9]+(?:\\.[0-9]+)?[a-zA-Z]*)(?:\\s*\\((?<year>[0-9]{4})\\))?"
+      ],
       "mapping": {
         "id": "/id",
         "title": "/name",
@@ -95,6 +102,67 @@
         }
       },
       "requestsPerHour": 200
+    }
+  },
+  "operationsByKind": {
+    "comic-volume": {
+      "search": {
+        "method": "GET",
+        "path": "/api/search/",
+        "query": {
+          "query": { "input": "title" },
+          "resources": { "literal": "volume" },
+          "format": { "literal": "json" },
+          "field_list": { "literal": "id,name,start_year,publisher,count_of_issues,deck,image,site_detail_url" },
+          "limit": { "literal": "50" }
+        },
+        "itemsPointer": "/results",
+        "totalPointer": "/number_of_total_results",
+        "matchTitleYear": true,
+        "titlePatterns": [
+          "(?<title>.+?)\\s+v(?<year>[0-9]{4})",
+          "(?<title>.+?)\\s+\\((?<year>[0-9]{4})\\)"
+        ],
+        "mapping": {
+          "id": "/id",
+          "title": "/name",
+          "year": "/start_year",
+          "publisher": "/publisher/name",
+          "issueCount": "/count_of_issues",
+          "overview": "/deck",
+          "overviewFormat": "html",
+          "sourceUrl": "/site_detail_url",
+          "posterUrl": {
+            "thumbnail": "/image/small_url",
+            "full": "/image/original_url"
+          }
+        },
+        "requestsPerHour": 200
+      },
+      "lookupById": {
+        "method": "GET",
+        "path": "/api/volume/4050-{id}/",
+        "query": {
+          "format": { "literal": "json" },
+          "field_list": { "literal": "id,name,start_year,publisher,count_of_issues,description,image,site_detail_url" }
+        },
+        "resultPointer": "/results",
+        "mapping": {
+          "id": "/id",
+          "title": "/name",
+          "year": "/start_year",
+          "publisher": "/publisher/name",
+          "issueCount": "/count_of_issues",
+          "overview": "/description",
+          "overviewFormat": "html",
+          "sourceUrl": "/site_detail_url",
+          "posterUrl": {
+            "thumbnail": "/image/small_url",
+            "full": "/image/original_url"
+          }
+        },
+        "requestsPerHour": 200
+      }
     }
   },
   "responseStatus": {

@@ -5,6 +5,8 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using FoliCon.Models.Constants;
 using FoliCon.Models.Data;
 using FoliCon.Models.Enums;
 using FoliCon.Modules.Connectors;
@@ -15,8 +17,20 @@ public sealed class ComicVineConnectorTests
 {
     private const string TestKey = "fixture-key-not-a-real-api-credential";
     private static readonly Uri ApiOrigin = new("https://comicvine.gamespot.com");
-    private static DeclarativeConnectorDefinition LoadDefinition() => DeclarativeConnectorDefinition.Load(
-        Path.Combine(AppContext.BaseDirectory, "ConnectorDefinitions", "comic-vine", "connector.json"));
+    private static readonly string ManifestPath =
+        Path.Combine(AppContext.BaseDirectory, "ConnectorDefinitions", "comic-vine", "connector.json");
+
+    private static DeclarativeConnectorDefinition LoadDefinition(string? volumeTitlePattern = null)
+    {
+        if (volumeTitlePattern == null)
+        {
+            return DeclarativeConnectorDefinition.Load(ManifestPath);
+        }
+
+        var manifest = JsonNode.Parse(File.ReadAllText(ManifestPath))!;
+        manifest["operationsByKind"]!["comic-volume"]!["search"]!["titlePatterns"] = new JsonArray(volumeTitlePattern);
+        return DeclarativeConnectorDefinition.Parse(Encoding.UTF8.GetBytes(manifest.ToJsonString()));
+    }
 
     [Fact]
     public async Task SearchesIssuesLooksUpSavedIdAndDownloadsCoverWithoutSendingKeyToCdn()
@@ -149,6 +163,58 @@ public sealed class ComicVineConnectorTests
         var result = await connector.SearchAsync("comic", new ParsedTitle(query, IdType.None, "", 0));
         Assert.Equal(17, result.Items.Count);
         Assert.Equal(expectedId, result.Items[0].Reference.ItemId);
+    }
+
+    [Theory]
+    [InlineData("Batman v1940", "796", 1940, 716, null)]
+    [InlineData("Batman v2016", "91273", 2016, 163, null)]
+    [InlineData("Batman (2016)", "91273", 2016, 163, null)]
+    [InlineData("2016 - Batman", "91273", 2016, 163, @"(?<year>[0-9]{4})\s*-\s*(?<title>.+)")]
+    public async Task VolumeSearchUsesManifestTitlePatternsAndKeepsVolumeReferencesSeparate(
+        string title, string id, int year, int issueCount, string? volumeTitlePattern)
+    {
+        var requests = new List<Uri>();
+        var volumes = """
+            [
+              {"id":796,"name":"Batman","start_year":"1940","publisher":{"name":"DC Comics"},"count_of_issues":716},
+              {"id":123,"name":"Batman: Other title","start_year":"2016","publisher":{"name":"Other"},"count_of_issues":1},
+              {"id":91273,"name":"Batman","start_year":"2016","publisher":{"name":"DC Comics"},"count_of_issues":163}
+            ]
+            """;
+        using var document = JsonDocument.Parse(volumes);
+        using var http = new HttpClient(new FixtureHandler(uri =>
+        {
+            requests.Add(uri);
+            var payload = uri.AbsolutePath == "/api/search/"
+                ? $$"""{"status_code":1,"number_of_total_results":2293,"results":{{volumes}}}"""
+                : $$"""{"status_code":1,"results":{{document.RootElement.EnumerateArray().Single(item => item.GetProperty("id").GetRawText() == id).GetRawText()}}}""";
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(payload) };
+        }));
+        var connector = new DeclarativeMediaConnector(LoadDefinition(volumeTitlePattern), new DeclarativeConnectorTransport(http), () => TestKey);
+
+        var result = await connector.SearchAsync(MediaTypes.comicVolume, new ParsedTitle(title, IdType.None, "", 0));
+        var first = result.Items[0];
+        Assert.All(result.Items, item => Assert.Equal(year, item.Year));
+        Assert.Equal(result.Items.Count, result.TotalCount);
+        Assert.Equal(new MediaReference("comic-vine", MediaTypes.comicVolume, id), first.Reference);
+        Assert.Equal("DC Comics", first.Publisher);
+        Assert.Equal(issueCount, first.IssueCount);
+        Assert.Contains("query=Batman&", Uri.UnescapeDataString(Assert.Single(requests).Query), StringComparison.Ordinal);
+        Assert.Contains("resources=volume", requests[0].Query, StringComparison.Ordinal);
+
+        var saved = Assert.Single((await connector.LookupAsync(first.Reference)).Items);
+        Assert.Equal(first.Reference, saved.Reference);
+        Assert.Equal($"/api/volume/4050-{id}/", requests[1].AbsolutePath);
+        Assert.Empty(await connector.GetArtworkAsync(saved));
+        Assert.Equal(2, requests.Count);
+    }
+
+    [Theory]
+    [InlineData(@"(?<name>.+)")]
+    [InlineData(@"(?<title>.+)(?=v2016)")]
+    public void RejectsInvalidManifestTitlePatterns(string pattern)
+    {
+        Assert.Throws<InvalidDataException>(() => LoadDefinition(pattern));
     }
 
     [Theory]

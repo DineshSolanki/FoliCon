@@ -16,6 +16,10 @@ The Open Library connector uses its title search, work lookup, and Covers API. I
 
 Connectors that declare the same media-kind ID appear under one Search Mode entry. When several are enabled, the Provider picker offers Automatic routing and each provider individually. FoliCon remembers the choice for that media kind. Automatic tries configured providers in order and continues after an empty result or rate limit. A folder with a saved connector reference reopens through that connector.
 
+Use operationsByKind when two declared media kinds need different search or lookup endpoints under one connector and credential. A search operation can declare titlePatterns as an ordered list of regular expressions. Each expression matches the whole input and must capture title. An optional year capture supplies a four-digit year. Set matchTitleYear to true to filter against the mapping's year field. When an issue capture is present, FoliCon keeps the full query and uses title, issue, and year to rank results.
+
+Patterns run case-insensitively with .NET's non-backtracking engine, so features such as lookarounds and backreferences are unsupported. Each operation allows up to eight patterns of 256 characters each. Titles longer than 512 characters and titles with no match pass through as entered. Older manifests that omit titlePatterns retain the original year and issue conventions.
+
 ## Connector credentials
 
 Set auth to {"type":"none"} for a public API. An API-key connector declares the placement and field name, with an optional HTTPS portal for obtaining the key.
@@ -39,7 +43,9 @@ The app reads [the release catalog](../../distribution/connectors/catalog.json) 
 
 ## Comic Vine
 
-The [Comic Vine definition](comic-vine/connector.json) adds **Comics** for issue searches. It saves the issue's numeric ID and reopens it through Comic Vine's issue endpoint. Choose **Comic Vine** under **Settings → Connector credentials** to add or update your personal key. Previously saved Comic Vine keys are carried forward. The cover requests use the published artwork URLs. Results link back to the issue's Comic Vine page.
+The [Comic Vine definition](comic-vine/connector.json) adds **Comics** with **Volumes** selected by default. A folder such as Batman v2016 searches for Batman and matches the volume's start year. Volume results show the publisher and issue count. Select **Issues** for queries such as Batman #50. CLI launches accept --mode comic-volume for volumes, while --mode comic continues to search issues. FoliCon saves the selected volume or issue ID and uses its corresponding endpoint when reopening a folder.
+
+Choose **Comic Vine** under **Settings → Connector credentials** to add or update your personal key. Previously saved Comic Vine keys are carried forward. Cover requests use the published artwork URLs. Results link back to the appropriate Comic Vine page.
 
 Comic Vine publishes its API for non-commercial use. See the [Comic Vine API page](https://comicvine.gamespot.com/api/) for account setup and terms and the [API reference](https://comicvine.gamespot.com/api/documentation) for supported fields.
 

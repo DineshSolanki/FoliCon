@@ -236,6 +236,19 @@
               "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
               "maxLength": 200
             },
+            "matchTitleYear": {
+              "type": "boolean"
+            },
+            "titlePatterns": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
             "mapping": {
               "$ref": "#/$defs/mapping"
             },
@@ -329,6 +342,17 @@
       ],
       "additionalProperties": false
     },
+    "operationsByKind": {
+      "type": "object",
+      "maxProperties": 8,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+        "maxLength": 64
+      },
+      "additionalProperties": {
+        "$ref": "#/properties/operations"
+      }
+    },
     "responseStatus": {
       "type": "object",
       "properties": {
@@ -403,6 +427,16 @@
           "maxLength": 64
         },
         "year": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+          "maxLength": 200
+        },
+        "publisher": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+          "maxLength": 200
+        },
+        "issueCount": {
           "type": "string",
           "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
           "maxLength": 200

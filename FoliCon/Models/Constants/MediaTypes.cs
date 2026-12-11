@@ -8,4 +8,6 @@ public static class MediaTypes
     public const string collection = "Collection";
     public const string tv = "TV";
     public const string mtv = "Auto (Movies & TV Shows)";
+    public const string comic = "comic";
+    public const string comicVolume = "comic-volume";
 }

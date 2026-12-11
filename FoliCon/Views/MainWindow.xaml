@@ -822,6 +822,18 @@
                                   ItemsSource="{Binding SearchModes}" DisplayMemberPath="DisplayName"
                                   IsTextSearchEnabled="True" TextSearch.TextPath="DisplayName"
                                   SelectedValuePath="Id" SelectedValue="{Binding SearchMode, Mode=TwoWay}" />
+                            <DockPanel Margin="0,6,0,0"
+                                       Visibility="{Binding ShowComicSearchScope, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock x:Name="ComicScopeLabel" DockPanel.Dock="Left" Text="Find"
+                                           FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <ComboBox x:Name="ComicSearchScopePicker" MinHeight="28"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=ComicScopeLabel}"
+                                          SelectedIndex="{Binding ComicSearchScopeIndex, Mode=TwoWay}">
+                                    <ComboBoxItem Content="Volumes" />
+                                    <ComboBoxItem Content="Issues" />
+                                </ComboBox>
+                            </DockPanel>
                             <TextBlock x:Name="SearchProviderLabel" Text="{Binding SearchProviderName, StringFormat='Provider: {0}'}"
                                    FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
                                    Visibility="{Binding ShowSearchProviderPicker, Converter={StaticResource InvertedBoolToVis}}"
