@@ -18,7 +18,6 @@ public sealed class ConnectorStoreViewModel : BindableBase
     private readonly Action<string> _notifyChanged;
     private readonly CancellationTokenSource _closed = new();
     private IReadOnlyList<ConnectorCatalogEntry> _catalog = [];
-    private IReadOnlyDictionary<string, ConnectorStoreMetadata> _metadata = new Dictionary<string, ConnectorStoreMetadata>();
 
     internal ConnectorStoreViewModel(ConnectorRepository repository, ConnectorStore store, Action<string> notifyChanged)
     {
@@ -127,11 +126,7 @@ public sealed class ConnectorStoreViewModel : BindableBase
         HasLoaded = true;
         RefreshEntries();
         StatusMessage = "Loading connector catalog…";
-        var catalog = _repository.FetchCatalogAsync(token);
-        var metadata = _repository.FetchMetadataAsync(token);
-        await Task.WhenAll(catalog, metadata);
-        _catalog = await catalog;
-        _metadata = await metadata ?? _metadata;
+        _catalog = await _repository.FetchCatalogAsync(token);
         token.ThrowIfCancellationRequested();
         RefreshEntries();
         StatusMessage = Entries.Count == 0 ? "No connectors in the catalog." : $"{Entries.Count} connectors";
@@ -175,7 +170,7 @@ public sealed class ConnectorStoreViewModel : BindableBase
         var catalog = _catalog.ToDictionary(item => item.Id, StringComparer.Ordinal);
         Entries = catalog.Keys.Union(installed.Keys, StringComparer.Ordinal)
             .Select(id => new ConnectorStoreEntry(catalog.GetValueOrDefault(id), installed.GetValueOrDefault(id),
-                catalog.TryGetValue(id, out var entry) && _repository.IsCompatible(entry), _metadata.GetValueOrDefault(id)))
+                catalog.TryGetValue(id, out var entry) && _repository.IsCompatible(entry)))
             .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToArray();
     }
@@ -213,14 +208,11 @@ public sealed class ConnectorStoreViewModel : BindableBase
 
 public sealed class ConnectorStoreEntry
 {
-    internal ConnectorStoreEntry(ConnectorCatalogEntry? catalog, ConnectorInstallation? installed, bool compatible,
-        ConnectorStoreMetadata? metadata = null)
+    internal ConnectorStoreEntry(ConnectorCatalogEntry? catalog, ConnectorInstallation? installed, bool compatible)
     {
         Catalog = catalog;
         Installed = installed;
         Compatible = compatible;
-        Author = metadata?.Author;
-        Description = metadata?.Description;
         if (installed?.Definition is { RequiresApiKey: true } definition)
         {
             Credential = new ConnectorCredentialOption(
@@ -235,9 +227,9 @@ public sealed class ConnectorStoreEntry
     private bool Compatible { get; }
     public string Id => Catalog?.Id ?? Installed!.Id;
     public string Name => Installed?.Definition?.DisplayName ?? Catalog?.DisplayName ?? Id;
-    public string? Author { get; }
-    public string? Description { get; }
-    public bool HasMetadata => Author != null;
+    public string? Author => Catalog?.Author;
+    public string? Description => Catalog?.Description;
+    public bool HasMetadata => Author != null || Description != null;
     public string MediaKinds => Installed?.Definition is { } definition
         ? string.Join(", ", definition.MediaKinds.Select(kind => kind.DisplayName))
         : string.Join(", ", Catalog?.MediaKinds ?? []);

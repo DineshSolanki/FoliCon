@@ -22,20 +22,14 @@ public sealed class ConnectorMarketplaceTests : IDisposable
     public async Task ConnectorDeepLinkUsesTheOfficialCatalogAndRequiresExplicitApproval()
     {
         var (entry, package) = Package("1.0.0");
-        var requests = 0;
-        using var client = new HttpClient(new TestHandler(request => request.RequestUri!.AbsolutePath switch
+        entry = entry with { Author = "Fixture authors", Description = "Book search" };
+        var requests = new List<Uri?>();
+        using var client = new HttpClient(new TestHandler(request =>
         {
-            "/connectors/catalog.json" => CatalogBytes(entry),
-            "/connectors/metadata.json" => Encoding.UTF8.GetBytes("""
-                {"schemaVersion":1,"connectors":[{"id":"fixture-books","author":"Fixture authors","description":"Book search"}]}
-                """),
-            _ => ReadPackage()
+            requests.Add(request.RequestUri);
+            Assert.Contains(request.RequestUri, new[] { CatalogUrl, new Uri(CatalogUrl, entry.PackageUrl) });
+            return request.RequestUri == CatalogUrl ? CatalogBytes(entry) : package;
         }));
-        byte[] ReadPackage()
-        {
-            requests++;
-            return package;
-        }
 
         var repository = new ConnectorRepository(CatalogUrl, AppVersion, new DeclarativeConnectorTransport(client));
         var store = new ConnectorStore(_root.FullName, AppVersion);
@@ -60,9 +54,10 @@ public sealed class ConnectorMarketplaceTests : IDisposable
         Assert.Equal("DineshSolanki/FoliCon-Overlays", vm.Repository);
         Assert.Equal(entry.DisplayName, vm.TargetName);
         Assert.Equal(entry.Version, vm.TargetVersion);
-        Assert.Equal("Fixture authors", vm.TargetAuthor);
+        Assert.Equal(entry.Author, vm.TargetAuthor);
+        Assert.Equal(entry.Description, vm.TargetDescription);
         Assert.True(vm.InstallCommand.CanExecute());
-        Assert.Equal(0, requests);
+        Assert.Equal(CatalogUrl, Assert.Single(requests));
         Assert.Empty(store.ReadInstallations());
 
         await vm.ExecuteInstallAsync();
@@ -111,59 +106,50 @@ public sealed class ConnectorMarketplaceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("5.4.0", true, "1.0.1")]
-    [InlineData("5.4.1", true, "1.1.0")]
-    [InlineData("5.4.1", false, "1.0.1")]
-    [InlineData("5.4.2", true, "1.2.0")]
-    public async Task SupplementalCatalogSelectsTheLatestCompatibleVersion(string app, bool supplementalExists,
-        string expected)
+    [InlineData("5.4.1", false)]
+    [InlineData("5.4.2", true)]
+    public async Task FetchCatalogReadsOnlyTheConfiguredUrlAndKeepsCompatibilityMetadata(string app, bool compatible)
     {
-        var (original, _) = Package("1.0.1");
-        var (paging, _) = Package("1.1.0");
-        var (offsetPaging, _) = Package("1.2.0");
-        var supplementalUrl = new Uri(CatalogUrl, "catalog-5.4.1.json");
-        var offsetCatalogUrl = new Uri(CatalogUrl, "catalog-5.4.2.json");
-        using var client = new HttpClient(new TestHandler(request => request.RequestUri == CatalogUrl
-            ? CatalogBytes(original)
-            : request.RequestUri == supplementalUrl ? CatalogBytes(paging with { MinimumAppVersion = "5.4.1" })
-                : CatalogBytes(offsetPaging with { MinimumAppVersion = "5.4.2" }),
-            request => request.RequestUri != CatalogUrl && !supplementalExists ? HttpStatusCode.NotFound : HttpStatusCode.OK));
-        var repository = new ConnectorRepository(CatalogUrl, Version.Parse(app), new DeclarativeConnectorTransport(client),
-            [supplementalUrl, offsetCatalogUrl]);
+        var (entry, _) = Package("1.0.0");
+        var requests = new List<Uri?>();
+        using var client = new HttpClient(new TestHandler(request =>
+        {
+            requests.Add(request.RequestUri);
+            return CatalogBytes(entry with { MinimumAppVersion = "5.4.2" });
+        }));
+        var repository = new ConnectorRepository(CatalogUrl, Version.Parse(app), new DeclarativeConnectorTransport(client));
 
-        Assert.Equal(expected, Assert.Single(await repository.FetchCatalogAsync()).Version);
+        var result = Assert.Single(await repository.FetchCatalogAsync());
+        Assert.Equal(CatalogUrl, Assert.Single(requests));
+        Assert.Equal(compatible, repository.IsCompatible(result));
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.OK, true)]
-    [InlineData(HttpStatusCode.NotFound, false)]
-    public async Task OptionalStoreMetadataDoesNotControlCatalogAvailability(HttpStatusCode metadataStatus, bool expected)
+    [InlineData("Fixture Team", "Book cover search.", true)]
+    [InlineData(null, null, false)]
+    [InlineData(" ", "\u0001", false)]
+    public async Task StoreLoadsOptionalDescriptionsAndAuthorsWithOneRequest(string? author, string? description,
+        bool hasMetadata)
     {
         var (entry, _) = Package("1.0.0");
-        var metadataUrl = new Uri(CatalogUrl, "metadata.json");
-        using var client = new HttpClient(new TestHandler(
-            request => request.RequestUri == metadataUrl
-                ? Encoding.UTF8.GetBytes("""
-                    {"schemaVersion":1,"connectors":[
-                      {"id":"fixture-books","author":"Fixture Team","description":"Book cover search."}
-                    ]}
-                    """)
-                : CatalogBytes(entry),
-            request => request.RequestUri == metadataUrl ? metadataStatus : HttpStatusCode.OK));
+        var requests = new List<Uri?>();
+        using var client = new HttpClient(new TestHandler(request =>
+        {
+            requests.Add(request.RequestUri);
+            return CatalogBytes(entry with { Author = author, Description = description });
+        }));
         var repository = new ConnectorRepository(CatalogUrl, AppVersion, new DeclarativeConnectorTransport(client));
+        var vm = new ConnectorStoreViewModel(repository, new ConnectorStore(_root.FullName, AppVersion), _ => { });
 
-        var metadata = await repository.FetchMetadataAsync(CancellationToken.None);
-        Assert.Equal(entry.Id, Assert.Single(await repository.FetchCatalogAsync()).Id);
-        if (expected)
-        {
-            var item = Assert.Single(metadata!);
-            Assert.Equal("Fixture Team", item.Value.Author);
-            Assert.Equal("Book cover search.", item.Value.Description);
-        }
-        else
-        {
-            Assert.Null(metadata);
-        }
+        await vm.LoadAsync();
+
+        Assert.Equal(CatalogUrl, Assert.Single(requests));
+        var item = Assert.Single(vm.Entries);
+        Assert.Equal(entry.Id, item.Id);
+        Assert.Equal(hasMetadata, item.HasMetadata);
+        Assert.Equal(hasMetadata ? author : null, item.Author);
+        Assert.Equal(hasMetadata ? description : null, item.Description);
+        vm.Close();
     }
 
     [Fact]

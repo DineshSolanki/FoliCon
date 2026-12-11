@@ -265,11 +265,8 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
 
     private async Task ResolveConnectorAsync(CancellationToken token)
     {
-        var catalogTask = _connectorRepository.FetchCatalogAsync(token);
-        var metadataTask = _connectorRepository.FetchMetadataAsync(token);
-        await Task.WhenAll(catalogTask, metadataTask);
+        var catalog = await _connectorRepository.FetchCatalogAsync(token);
         token.ThrowIfCancellationRequested();
-        var catalog = await catalogTask;
         _connector = catalog.FirstOrDefault(entry => entry.Id == TargetId);
         if (_connector == null)
         {
@@ -279,9 +276,8 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
 
         TargetName = _connector.DisplayName;
         TargetVersion = _connector.Version;
-        var metadata = (await metadataTask)?.GetValueOrDefault(TargetId);
-        TargetAuthor = metadata?.Author;
-        TargetDescription = metadata?.Description;
+        TargetAuthor = _connector.Author;
+        TargetDescription = _connector.Description;
         if (!_connectorRepository.IsCompatible(_connector))
         {
             SetStatus("PackageConnectorIncompatible");

@@ -1,6 +1,6 @@
 # Declarative connectors
 
-Install Open Library or Comic Vine from **Store → Connectors** to add **Books** or **Comics** to the Poster search modes. Previously saved folder references and API keys still use the same connector IDs after installation. For development, put local definitions in `%LocalAppData%\FoliCon\Connectors\<connector-id>\connector.json` and restart the app.
+Install Open Library, Comic Vine, AniList, or MangaDex from **Store → Connectors** to add Books, Comics, Anime, and Manga to the Poster search modes. Previously saved folder references and API keys still use the same connector IDs after installation. For development, put local definitions in `%LocalAppData%\FoliCon\Connectors\<connector-id>\connector.json` and restart the app.
 
 Use [connector.schema.json](connector.schema.json) for authoring. The host validates the same structural fields when loading a definition, then checks reserved IDs, operation-specific inputs, JSON Pointers, and declared HTTPS origins. File names are for discovery. The `id` in the definition controls routing and persistence.
 
@@ -11,7 +11,7 @@ Use [connector.schema.json](connector.schema.json) for authoring. The host valid
 - `poster` selects a string or positive integer from a result and substitutes it into the `{value}` part of the HTTPS artwork URLs. `alternateArtwork` selects an array from the lookup response. For cover IDs, provide thumbnail and full URL templates. For image objects, provide JSON Pointers in url.full and optionally url.thumbnail. Declare each initial artwork origin in the manifest. The selected result can load its synopsis through lookup when the search response has no overview. The overview selector accepts a string or an object with a string in its value field.
 - The host resolves requests on declared public origins and limits response sizes and image dimensions. Optional artworkRedirects rules allow image redirects to a declared host and exact path or path prefix. A host may use {digits} in its first label for numbered CDN hosts. The host applies those rules only after the first artwork request and checks each redirect. Thumbnails are saved as temporary local files before presentation. The icon workflow fetches the chosen full-size cover through the same transport.
 
-The [Open Library package](https://github.com/DineshSolanki/FoliCon-Overlays/blob/main/connectors/packages/open-library/1.1.0.json) uses its title search, work lookup, and Covers API. It requests a small page and uses the stable work ID, so the folder can reopen even if its name changes. For a disposable live test, select a parent with a folder named `The Hobbit` and choose **Books** in Poster mode. Enable **Show Poster Window** to inspect candidates, select a cover, and generate the icon. To reprocess the same folder, enable **Include Already Processed** in the app. CLI launches also accept `--mode book`.
+The [Open Library package](https://github.com/DineshSolanki/FoliCon-Overlays/blob/main/connectors/packages/open-library/1.0.0.json) uses its title search, work lookup, and Covers API. It requests a small page and uses the stable work ID, so the folder can reopen even if its name changes. For a disposable live test, select a parent with a folder named `The Hobbit` and choose **Books** in Poster mode. Enable **Show Poster Window** to inspect candidates, select a cover, and generate the icon. To reprocess the same folder, enable **Include Already Processed** in the app. CLI launches also accept `--mode book`.
 
 The [search fixture](examples/open-library-search.json) and [work lookup fixture](examples/open-library-work.json) illustrate the fields used by the reference definition.
 
@@ -35,7 +35,7 @@ The optional responseStatus object maps a provider's numeric response-envelope s
 
 ## Marketplace catalog format
 
-The connector repository accepts a configured public HTTPS catalog URL. A v1 catalog has schemaVersion set to 1 and a connectors array. Each entry provides id, displayName, mediaKinds (an array of media-kind IDs), version, minimumAppVersion, optional maximumAppVersion, packageUrl, and sha256. Versions use three numeric components and app compatibility bounds are inclusive.
+The connector repository accepts a configured public HTTPS catalog URL. A v1 catalog has schemaVersion set to 1 and a connectors array. Each entry provides id, displayName, mediaKinds (an array of media-kind IDs), version, minimumAppVersion, optional maximumAppVersion, packageUrl, and sha256. Optional author and description fields supply the Store listing and install dialog. Versions use three numeric components and app compatibility bounds are inclusive.
 
 Publish each release as a version-specific JSON file on the same HTTPS origin as the catalog. The sha256 field contains the 64-digit hexadecimal SHA-256 digest of the exact published bytes. The definition must match the catalog's ID, version, and media kinds.
 
@@ -45,13 +45,13 @@ Open **Store → Connectors** to install, update, enable, disable, roll back, co
 
 Use `folicon://connector/install?id=open-library` or `folicon://connector/install?id=comic-vine` to open the deep-link install dialog. It resolves the connector through the official catalog and asks for network approval when required.
 
-The app reads the [release catalog in the FoliCon Store repository](https://github.com/DineshSolanki/FoliCon-Overlays/blob/main/connectors/catalog.json). FoliCon 5.4.1 and later also read the [supplemental catalog](https://github.com/DineshSolanki/FoliCon-Overlays/blob/main/connectors/catalog-5.4.1.json) and show the latest compatible version of each connector. Publish paging packages in the supplemental catalog so FoliCon 5.4 can still install the earlier release. Publish the catalog and versioned package together and preserve LF line endings so the package digest matches the bytes served by GitHub.
+The app reads the [release catalog in the FoliCon Store repository](https://github.com/DineshSolanki/FoliCon-Overlays/blob/main/connectors/catalog.json). The initial release packages use version `1.0.0` and declare their minimum compatible app version. Publish the catalog and versioned package together and preserve LF line endings so the package digest matches the bytes served by GitHub.
 
-Publish offset-paged packages in [`catalog-5.4.2.json`](https://github.com/DineshSolanki/FoliCon-Overlays/blob/main/connectors/catalog-5.4.2.json). The Store reads connector descriptions and author credits from the optional [`metadata.json`](https://github.com/DineshSolanki/FoliCon-Overlays/blob/main/connectors/metadata.json) file alongside the catalogs. It uses `schemaVersion: 1` and a `connectors` array of objects with `id`, `author`, and `description`. Metadata is keyed by connector ID and does not change package versions or download digests.
+For the official Store, edit the connector's `manifest.json` to update its author or description. Store CI generates these fields in the catalog. Updating a credit or description leaves the package version and digest intact.
 
 ## Comic Vine
 
-The [Comic Vine package](https://github.com/DineshSolanki/FoliCon-Overlays/blob/main/connectors/packages/comic-vine/1.9.0.json) adds **Comics** with **Volumes** selected by default. A folder such as Batman v2016 searches for Batman and matches the volume's start year. Volume results show the publisher and issue count. Select **Issues** for queries such as Batman #50. CLI launches accept --mode comic-volume for volumes, while --mode comic continues to search issues. FoliCon saves the selected volume or issue ID and uses its corresponding endpoint when reopening a folder.
+The [Comic Vine package](https://github.com/DineshSolanki/FoliCon-Overlays/blob/main/connectors/packages/comic-vine/1.0.0.json) adds **Comics** with **Volumes** selected by default. A folder such as Batman v2016 searches for Batman and matches the volume's start year. Volume results show the publisher and issue count. Select **Issues** for queries such as Batman #50. CLI launches accept --mode comic-volume for volumes, while --mode comic continues to search issues. FoliCon saves the selected volume or issue ID and uses its corresponding endpoint when reopening a folder.
 
 For an existing hierarchy such as DC > Batman > Batman v2016, choose **Publisher & series** and select the DC folder. Pick the publisher's artwork, then choose a representative cover for each immediate series folder. Volume and issue folders deeper in the hierarchy are untouched. CLI launches can use `--mode comic-publisher`.
 
