@@ -168,11 +168,13 @@ public sealed class ConnectorStoreViewModel : BindableBase
     {
         var installed = _store.ReadInstallations().ToDictionary(item => item.Id, StringComparer.Ordinal);
         var catalog = _catalog.ToDictionary(item => item.Id, StringComparer.Ordinal);
-        Entries = catalog.Keys.Union(installed.Keys, StringComparer.Ordinal)
-            .Select(id => new ConnectorStoreEntry(catalog.GetValueOrDefault(id), installed.GetValueOrDefault(id),
-                catalog.TryGetValue(id, out var entry) && _repository.IsCompatible(entry)))
-            .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToArray();
+        Entries =
+        [
+            .. catalog.Keys.Union(installed.Keys, StringComparer.Ordinal)
+                .Select(id => new ConnectorStoreEntry(catalog.GetValueOrDefault(id), installed.GetValueOrDefault(id),
+                    catalog.TryGetValue(id, out var entry) && _repository.IsCompatible(entry)))
+                .OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
+        ];
     }
 
     private void ChangeApplied(ConnectorStoreEntry item, string action)
@@ -186,10 +188,13 @@ public sealed class ConnectorStoreViewModel : BindableBase
         Application.Current.Dispatcher.InvokeAsync(() =>
         {
             token.ThrowIfCancellationRequested();
-            var lines = new List<string> { $"API: {definition.ApiOrigin}" };
-            lines.AddRange(definition.ArtworkOrigins.Select(origin => $"Artwork: {origin}"));
-            lines.AddRange((definition.ArtworkRedirects ?? []).Select(rule =>
-                $"Artwork redirect: https://{rule.Host}{rule.Path ?? rule.PathPrefix}"));
+            List<string> lines =
+            [
+                $"API: {definition.ApiOrigin}",
+                .. definition.ArtworkOrigins.Select(origin => $"Artwork: {origin}"),
+                .. (definition.ArtworkRedirects ?? []).Select(rule =>
+                    $"Artwork redirect: https://{rule.Host}{rule.Path ?? rule.PathPrefix}")
+            ];
             if (definition.RequiresApiKey)
             {
                 var scope = ConnectorCredentialScope.From(definition.Id, definition.ApiOrigin, definition.Auth);

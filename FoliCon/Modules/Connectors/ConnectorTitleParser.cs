@@ -29,7 +29,9 @@ internal sealed class ConnectorTitleParser
             throw new InvalidDataException("A search must declare one to eight title patterns.");
         }
 
-        return new ConnectorTitleParser(patterns.Select(Compile).ToArray());
+        return new ConnectorTitleParser([
+            .. patterns.Select(Compile)
+        ]);
     }
 
     private static Regex Compile(string pattern)

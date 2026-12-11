@@ -40,7 +40,9 @@ internal sealed record ConnectorSearchResult(IReadOnlyList<ConnectorMedia> Items
             return this;
         }
 
-        var result = Items.Count == 0 ? this : FromItems(Items.Where(item => item.PublisherId == publisherId).ToArray());
+        var result = Items.Count == 0 ? this : FromItems([
+            .. Items.Where(item => item.PublisherId == publisherId)
+        ]);
         return result with
         {
             ConnectorId = ConnectorId,
@@ -155,8 +157,11 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         _community = connectors;
     }
 
-    public IReadOnlyList<ConnectorMode> CommunityModes => _community.Values
-        .SelectMany(connector => connector.Modes).DistinctBy(mode => mode.Id).ToArray();
+    public IReadOnlyList<ConnectorMode> CommunityModes =>
+    [
+        .. _community.Values
+            .SelectMany(connector => connector.Modes).DistinctBy(mode => mode.Id)
+    ];
 
     public IEnumerable<ConnectorMode> CommunitySearchModes
     {
@@ -182,15 +187,21 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             ? connector.FindOptions.FirstOrDefault(option => option.Kind == kind)
             : null;
 
-    internal IReadOnlyList<ConnectorFindOption> GetFindOptions(string mediaType) => FindOptions
-        .Where(option => option.MediaType == mediaType)
-        .OrderByDescending(option => mediaType == MediaTypes.comic && option.Kind == MediaTypes.comicVolume)
-        .ThenByDescending(option => option.IsDefault).ToArray();
+    internal IReadOnlyList<ConnectorFindOption> GetFindOptions(string mediaType) =>
+    [
+        .. FindOptions
+            .Where(option => option.MediaType == mediaType)
+            .OrderByDescending(option => mediaType == MediaTypes.comic && option.Kind == MediaTypes.comicVolume)
+            .ThenByDescending(option => option.IsDefault)
+    ];
 
     public string MediaKindName(string id) => CommunityModes.FirstOrDefault(mode => mode.Id == id)?.DisplayName;
 
-    public IReadOnlyList<ConnectorCredentialOption> CredentialOptions => _community.Values
-        .Select(connector => connector.CredentialOption).OfType<ConnectorCredentialOption>().ToArray();
+    public IReadOnlyList<ConnectorCredentialOption> CredentialOptions =>
+    [
+        .. _community.Values
+            .Select(connector => connector.CredentialOption).OfType<ConnectorCredentialOption>()
+    ];
 
     public string ProviderName(string id) => id switch
     {

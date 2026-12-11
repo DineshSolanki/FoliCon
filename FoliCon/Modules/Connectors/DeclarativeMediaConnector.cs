@@ -13,7 +13,10 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         ? Services.Settings.ReadConnectorKey(ConnectorCredentialScope.From(definition.Id, definition.ApiOrigin, definition.Auth))
         : null);
     private readonly Uri _apiOrigin = new(definition.ApiOrigin);
-    private readonly Uri[] _artworkOrigins = definition.ArtworkOrigins.Select(origin => new Uri(origin)).ToArray();
+    private readonly Uri[] _artworkOrigins =
+    [
+        .. definition.ArtworkOrigins.Select(origin => new Uri(origin))
+    ];
     private readonly IReadOnlyList<ConnectorArtworkRedirect> _artworkRedirects = definition.ArtworkRedirects ?? [];
     private readonly SemaphoreSlim _apiGate = new(1);
     private long _lastApiRequest;
@@ -59,7 +62,10 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
                 SeriesKind: MediaTypes.comicVolume, SkipTitleKinds: titleKinds));
         }
 
-        return options.ToArray();
+        return
+        [
+            .. options
+        ];
     }
 
     public Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title) =>
@@ -195,13 +201,15 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
     }
 
     private ConnectorArtwork[] ReadArtworkUrls(JsonElement values, ConnectorArtworkUrlMapping urls) =>
-        values.ValueKind != JsonValueKind.Array ? [] : values.EnumerateArray()
-            .Select(value => CreateArtworkReference(GetPublicUri(Select(value, urls.Thumbnail)),
-                GetPublicUri(Select(value, urls.Full)), requireFull: true,
-                originalUri: GetPublicUri(Select(value, urls.Original))))
-            .OfType<ConnectorArtwork>()
-            .DistinctBy(artwork => artwork.FullUrl, StringComparer.Ordinal)
-            .ToArray();
+        values.ValueKind != JsonValueKind.Array ? [] :
+        [
+            .. values.EnumerateArray()
+                .Select(value => CreateArtworkReference(GetPublicUri(Select(value, urls.Thumbnail)),
+                    GetPublicUri(Select(value, urls.Full)), requireFull: true,
+                    originalUri: GetPublicUri(Select(value, urls.Original))))
+                .OfType<ConnectorArtwork>()
+                .DistinctBy(artwork => artwork.FullUrl, StringComparer.Ordinal)
+        ];
 
     private async Task<ConnectorArtwork[]> GetArtworkGalleryAsync(ConnectorArtworkSource source, string itemId,
         ConnectorArtworkMapping mapping, CancellationToken token)
@@ -238,9 +246,11 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
                 .Where(IsItemId).Distinct(StringComparer.Ordinal).Take(3);
             var editions = await Task.WhenAll(ids.Select(id => GetArtworkGalleryAsync(related.Source, id!, mapping, token)))
                 .ConfigureAwait(false);
-            return gallery.Concat(editions.SelectMany(images => images))
-                .DistinctBy(image => image.FullUrl, StringComparer.Ordinal)
-                .ToArray();
+            return
+            [
+                .. gallery.Concat(editions.SelectMany(images => images))
+                    .DistinctBy(image => image.FullUrl, StringComparer.Ordinal)
+            ];
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or JsonException)
         {
