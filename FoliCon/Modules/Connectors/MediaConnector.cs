@@ -2,7 +2,8 @@ namespace FoliCon.Modules.Connectors;
 
 internal sealed record MediaReference(string ConnectorId, string Kind, string ItemId, int? Season = null);
 
-internal sealed record ConnectorArtwork(string ThumbnailUrl, string FullUrl, string PreviewSourceUrl = null);
+internal sealed record ConnectorArtwork(string ThumbnailUrl, string FullUrl, string PreviewSourceUrl = null,
+    string OriginalUrl = null);
 
 internal sealed record SearchProvider(string Id, string Name, bool IsConfigured);
 
@@ -214,9 +215,9 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         return connector.DownloadPosterAsync(uri, destination, token);
     }
 
-    public Task<string> PreviewPosterAsync(string id, string url, CancellationToken token) =>
+    public Task<string> PreviewPosterAsync(string id, string url, CancellationToken token, bool original = false) =>
         _community.TryGetValue(id, out var connector)
-            ? connector.PreviewPosterAsync(new Uri(url), token)
+            ? connector.PreviewPosterAsync(new Uri(url), token, original)
             : Task.FromResult(url);
 
     private IMediaConnector GetConnector(string id) => id switch

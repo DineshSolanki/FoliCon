@@ -18,7 +18,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
     private readonly IReadOnlyList<ConnectorArtworkRedirect> _artworkRedirects = definition.ArtworkRedirects ?? [];
     private readonly SemaphoreSlim _apiGate = new(1);
     private long _lastApiRequest;
-    private readonly Dictionary<Uri, CachedResponse> _responseCache = new();
+    private readonly Dictionary<(Uri Uri, string? Body), CachedResponse> _responseCache = new();
     private readonly Dictionary<string, Queue<DateTimeOffset>> _requestsByOperation = new();
     private string? _activeApiKey;
     private sealed record CachedResponse(JsonElement Document, DateTimeOffset ExpiresAt);
@@ -68,6 +68,11 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
     public Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title, CancellationToken token)
     {
+        if (!Modes.Any(kind => kind.Id == mode))
+        {
+            return Task.FromResult(ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Unavailable));
+        }
+
         var operation = definition.ForKind(mode).Search;
         var parsed = operation.TitleParser?.Parse(title.Title);
         var query = parsed is { Issue: null } ? parsed.Title : title.Title;
@@ -80,7 +85,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         var (mode, operation, query, parsed, requestedYear) = search;
         try
         {
-            var root = await FetchJsonAsync(operation, BuildUri(operation, query, null, page), token).ConfigureAwait(false);
+            var root = await FetchJsonAsync(operation, query, null, page, token).ConfigureAwait(false);
             var items = Select(root, operation.ItemsPointer);
             if (items.ValueKind != JsonValueKind.Array)
             {
@@ -98,7 +103,9 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
                 ? count : (int?)null;
             var result = ConnectorSearchResult.FromItems(results, requestedYear == null ? totalCount : null);
             if (operation.Pagination is { } paging && page < int.MaxValue &&
-                items.GetArrayLength() >= paging.PageSize && (totalCount == null || (long)page * paging.PageSize < totalCount))
+                (operation.NextPagePointer is { } pointer
+                    ? Select(root, pointer).ValueKind == JsonValueKind.True
+                    : items.GetArrayLength() >= paging.PageSize && (totalCount == null || (long)page * paging.PageSize < totalCount)))
             {
                 return result with { NextPage = nextToken => SearchPageAsync(search, page + 1, nextToken) };
             }
@@ -117,15 +124,16 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
     public async Task<ConnectorSearchResult> LookupAsync(MediaReference reference, CancellationToken token)
     {
-        if (!Modes.Any(mode => mode.Id == reference.Kind) || !IsItemId(reference.ItemId))
+        var lookup = definition.LookupForKind(reference.Kind);
+        if (lookup == null || !IsItemId(reference.ItemId))
         {
             return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Empty);
         }
 
         try
         {
-            var root = await GetLookupAsync(reference, token).ConfigureAwait(false);
-            var result = Map(root, definition.ForKind(reference.Kind).LookupById.Mapping, reference.Kind);
+            var root = await GetLookupAsync(lookup, reference.ItemId, token).ConfigureAwait(false);
+            var result = Map(root, lookup.Mapping, reference.Kind);
             if (result?.Reference != reference)
             {
                 return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Empty);
@@ -146,16 +154,16 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
     public async Task<IReadOnlyList<ConnectorArtwork>> GetArtworkAsync(ConnectorMedia item, CancellationToken token)
     {
-        var lookupMapping = definition.ForKind(item.Reference.Kind).LookupById.Mapping;
-        var mapping = lookupMapping.AlternateArtwork;
+        var lookup = definition.LookupForKind(item.Reference.Kind);
+        var mapping = lookup?.Mapping.AlternateArtwork;
         if (mapping == null || !IsItemId(item.Reference.ItemId))
         {
             return item.Poster == null ? [] : [item.Poster];
         }
 
-        var root = await GetLookupAsync(item.Reference, token).ConfigureAwait(false);
+        var root = await GetLookupAsync(lookup!, item.Reference.ItemId, token).ConfigureAwait(false);
         var values = Select(root, mapping.ItemsPointer);
-        if (GetItemId(root, lookupMapping) != item.Reference.ItemId || values.ValueKind != JsonValueKind.Array)
+        if (GetItemId(root, lookup!.Mapping) != item.Reference.ItemId || values.ValueKind != JsonValueKind.Array)
         {
             return item.Poster == null ? [] : [item.Poster];
         }
@@ -181,36 +189,56 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
     public async Task<string?> GetOverviewAsync(MediaReference reference, CancellationToken token)
     {
-        var mapping = definition.ForKind(reference.Kind).LookupById.Mapping;
-        if (mapping.Overview == null || !IsItemId(reference.ItemId))
+        var lookup = definition.LookupForKind(reference.Kind);
+        if (lookup?.Mapping.Overview == null || !IsItemId(reference.ItemId))
         {
             return null;
         }
 
-        var root = await GetLookupAsync(reference, token).ConfigureAwait(false);
+        var root = await GetLookupAsync(lookup, reference.ItemId, token).ConfigureAwait(false);
+        var mapping = lookup.Mapping;
         return GetItemId(root, mapping) == reference.ItemId ? ReadOverview(root, mapping.Overview, mapping.OverviewFormat) : null;
     }
 
-    public Task<List<MediaVideo>> GetVideosAsync(MediaReference reference) => Task.FromResult<List<MediaVideo>>([]);
+    public async Task<List<MediaVideo>> GetVideosAsync(MediaReference reference)
+    {
+        var lookup = definition.LookupForKind(reference.Kind);
+        if (lookup?.Mapping.Trailer is not { } trailer || !IsItemId(reference.ItemId))
+        {
+            return [];
+        }
+
+        var root = await GetLookupAsync(lookup, reference.ItemId, CancellationToken.None).ConfigureAwait(false);
+        var site = GetText(Select(root, trailer.Site));
+        var video = GetText(Select(root, trailer.Id))?.Trim();
+        return GetItemId(root, lookup.Mapping) == reference.ItemId &&
+            string.Equals(site, "YouTube", StringComparison.OrdinalIgnoreCase) &&
+            video is { Length: 11 } && video.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_')
+                ? [new MediaVideo("Trailer", $"https://www.youtube.com/embed/{video}")]
+                : [];
+    }
 
     public Task DownloadPosterAsync(Uri uri, string destination, CancellationToken token) =>
         _transport.DownloadImageAsync(uri, GetArtworkOrigin(uri), destination, _artworkRedirects, token);
 
-    public Task<string> PreviewPosterAsync(Uri uri, CancellationToken token) =>
-        _transport.CachePreviewAsync(uri, GetArtworkOrigin(uri), _artworkRedirects, token);
+    public Task<string> PreviewPosterAsync(Uri uri, CancellationToken token, bool original = false) =>
+        _transport.CachePreviewAsync(uri, GetArtworkOrigin(uri), _artworkRedirects, token, original);
 
     private Uri GetArtworkOrigin(Uri uri) =>
         _artworkOrigins.FirstOrDefault(origin => DeclarativeConnectorTransport.IsOnOrigin(uri, origin))
         ?? throw new InvalidDataException("The artwork URL left its declared HTTPS origin.");
 
-    private async Task<JsonElement> GetLookupAsync(MediaReference reference, CancellationToken token)
+    private async Task<JsonElement> GetLookupAsync(ConnectorOperation lookup, string itemId, CancellationToken token)
     {
-        var lookup = definition.ForKind(reference.Kind).LookupById;
-        var root = await FetchJsonAsync(lookup, BuildUri(lookup, null, reference.ItemId), token).ConfigureAwait(false);
+        var root = await FetchJsonAsync(lookup, null, itemId, 1, token).ConfigureAwait(false);
         return lookup.ResultPointer == null ? root : Select(root, lookup.ResultPointer);
     }
-    private async Task<JsonElement> FetchJsonAsync(ConnectorOperation operation, Uri uri, CancellationToken token)
+    private async Task<JsonElement> FetchJsonAsync(ConnectorOperation operation, string? title, string? itemId, int page,
+        CancellationToken token)
     {
+        var body = operation.GraphQl == null ? null : BuildGraphQlBody(operation, title, itemId, page);
+        var uri = body == null ? BuildUri(operation, title, itemId, page) : new Uri(_apiOrigin, operation.Path);
+        var cacheKey = (uri, body);
         await _apiGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
@@ -226,7 +254,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
                 _responseCache.Clear();
             }
 
-            if (_responseCache.TryGetValue(uri, out var cached) && cached.ExpiresAt > DateTimeOffset.UtcNow)
+            if (_responseCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresAt > DateTimeOffset.UtcNow)
             {
                 return cached.Document;
             }
@@ -242,11 +270,19 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
             TrackRequest(operation);
             _lastApiRequest = System.Diagnostics.Stopwatch.GetTimestamp();
-            var bytes = key == null
-                ? await _transport.GetJsonAsync(uri, _apiOrigin, token).ConfigureAwait(false)
-                : await _transport.GetAuthenticatedJsonAsync(uri, _apiOrigin, definition.Auth, key, token).ConfigureAwait(false);
+            var bytes = body != null
+                ? await _transport.PostGraphQlAsync(uri, _apiOrigin, body, token).ConfigureAwait(false)
+                : key == null
+                    ? await _transport.GetJsonAsync(uri, _apiOrigin, token).ConfigureAwait(false)
+                    : await _transport.GetAuthenticatedJsonAsync(uri, _apiOrigin, definition.Auth, key, token).ConfigureAwait(false);
 
             using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 32 });
+            if (body != null && document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("errors", out var errors) &&
+                errors.ValueKind == JsonValueKind.Array && errors.GetArrayLength() > 0)
+            {
+                throw new InvalidDataException("The GraphQL API reported an error.");
+            }
             if (definition.ResponseStatus is { } status)
             {
                 ValidateResponseStatus(document.RootElement, status);
@@ -257,7 +293,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
                 _responseCache.Clear();
             }
 
-            _responseCache[uri] = new CachedResponse(root, DateTimeOffset.UtcNow.AddMinutes(5));
+            _responseCache[cacheKey] = new CachedResponse(root, DateTimeOffset.UtcNow.AddMinutes(5));
             return root;
         }
         finally
@@ -312,7 +348,31 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             : System.Net.HttpStatusCode.BadGateway;
         throw new HttpRequestException("The connector provider returned an API error.", null, errorStatus);
     }
-    private Uri BuildUri(ConnectorOperation operation, string? title, string? itemId, int page = 1)
+    private static string BuildGraphQlBody(ConnectorOperation operation, string? title, string? itemId, int page)
+    {
+        var graphQl = operation.GraphQl!;
+        var variables = new Dictionary<string, object?>();
+        foreach (var (name, input) in graphQl.Variables)
+        {
+            variables[name] = input switch
+            {
+                "title" => title,
+                "id" => itemId,
+                "integerId" when int.TryParse(itemId, NumberStyles.None, CultureInfo.InvariantCulture, out var id) => id,
+                _ => throw new InvalidDataException("Invalid GraphQL variable value.")
+            };
+        }
+
+        if (operation.Pagination is { } paging)
+        {
+            variables[paging.PositionParameter] = paging.Position(page);
+            variables[paging.PageSizeParameter] = paging.PageSize;
+        }
+
+        return System.Text.Json.JsonSerializer.Serialize(new { operationName = "FoliCon", query = graphQl.Document, variables });
+    }
+
+    private Uri BuildUri(ConnectorOperation operation, string? title, string? itemId, int page)
     {
         var path = itemId == null ? operation.Path
             : operation.Path.Replace("{id}", Uri.EscapeDataString(itemId), StringComparison.Ordinal);
@@ -351,7 +411,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             }
 
             var matchesYear = parsed.Year.HasValue && GetYear(Select(item, mapping.Year)) == parsed.Year;
-            var issueTitle = GetText(Select(item, mapping.Title));
+            var issueTitle = ReadMappedTitle(item, mapping);
             var hasDistinctTitle = !string.IsNullOrWhiteSpace(issueTitle) &&
                 !string.Equals(issueTitle, seriesName, StringComparison.OrdinalIgnoreCase);
             return 1 + (matchesYear ? 2 : 0) + (hasDistinctTitle ? 1 : 0);
@@ -361,7 +421,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
     private static IEnumerable<JsonElement> RankYearResults(JsonElement items, ConnectorResultMapping mapping, string title, int? year) =>
         items.EnumerateArray()
             .Where(item => year == null || GetYear(Select(item, mapping.Year)) == year)
-            .OrderByDescending(item => string.Equals(GetText(Select(item, mapping.Title))?.Trim(), title.Trim(),
+            .OrderByDescending(item => string.Equals(ReadMappedTitle(item, mapping)?.Trim(), title.Trim(),
                 StringComparison.OrdinalIgnoreCase));
 
     private ConnectorMedia? Map(JsonElement item, ConnectorResultMapping mapping, string mode)
@@ -383,7 +443,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         }
 
         var poster = mapping.Poster is { } cover
-            ? CreateArtworkReference(Select(item, cover.ValuePointer), cover.Thumbnail, cover.Full)
+            ? MapCover(item, cover)
             : mapping.PosterUrl is { } urls
                 ? CreateArtworkReference(GetPublicUri(Select(item, urls.Thumbnail)), GetPublicUri(Select(item, urls.Full)))
                 : null;
@@ -397,7 +457,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
     internal static string? GetResultTitle(JsonElement item, ConnectorResultMapping mapping)
     {
-        var title = GetText(Select(item, mapping.Title));
+        var title = ReadMappedTitle(item, mapping);
         var series = GetText(Select(item, mapping.SeriesTitle));
         var issue = GetText(Select(item, mapping.IssueNumber));
         if (string.IsNullOrWhiteSpace(series))
@@ -408,6 +468,18 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         var heading = string.IsNullOrWhiteSpace(issue) ? series : $"{series} #{issue}";
         return string.IsNullOrWhiteSpace(title) || title == series ? heading : $"{heading} · {title}";
     }
+
+    private static string? ReadMappedTitle(JsonElement item, ConnectorResultMapping mapping)
+    {
+        var title = GetText(Select(item, mapping.Title));
+        return string.IsNullOrWhiteSpace(title) && mapping.TitleFallbacks is { } fallbacks
+            ? fallbacks.Select(pointer => ReadFallbackTitle(Select(item, pointer))).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
+            : title;
+    }
+
+    private static string? ReadFallbackTitle(JsonElement value) => value.ValueKind == JsonValueKind.Object
+        ? value.EnumerateObject().Select(entry => GetText(entry.Value)).FirstOrDefault(title => !string.IsNullOrWhiteSpace(title))
+        : GetText(value);
 
     internal static int? GetYear(JsonElement value)
     {
@@ -441,7 +513,48 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
         return DeclarativeConnectorTransport.IsPublicHttpsUri(uri) ? uri : null;
     }
-    private ConnectorArtwork? CreateArtworkReference(JsonElement value, string thumbnail, string full)
+    private ConnectorArtwork? MapCover(JsonElement item, ConnectorCoverMapping cover)
+    {
+        if (cover.Values == null)
+        {
+            return CreateArtworkReference(Select(item, cover.ValuePointer), cover.Thumbnail, cover.Full, cover.Original);
+        }
+
+        var thumbnail = cover.Thumbnail;
+        var full = cover.Full;
+        var original = cover.Original;
+        foreach (var (name, selector) in cover.Values)
+        {
+            var value = Select(item, selector.Pointer);
+            if (selector.FirstMatch is { } match)
+            {
+                if (value.ValueKind != JsonValueKind.Array)
+                {
+                    return null;
+                }
+
+                value = value.EnumerateArray().FirstOrDefault(entry =>
+                    GetText(Select(entry, match.Pointer)) == match.EqualsValue);
+                value = Select(value, match.ValuePointer);
+            }
+
+            var key = GetArtworkKey(value);
+            if (key == null)
+            {
+                return null;
+            }
+
+            var placeholder = "{" + name + "}";
+            thumbnail = thumbnail.Replace(placeholder, key, StringComparison.Ordinal);
+            full = full.Replace(placeholder, key, StringComparison.Ordinal);
+            original = original?.Replace(placeholder, key, StringComparison.Ordinal);
+        }
+
+        return CreateArtworkReference(new Uri(thumbnail), new Uri(full),
+            originalUri: original == null ? null : new Uri(original));
+    }
+
+    private static string? GetArtworkKey(JsonElement value)
     {
         var key = value.ValueKind switch
         {
@@ -450,22 +563,25 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             JsonValueKind.String => value.GetString(),
             _ => null
         };
-        if (!IsItemId(key))
-        {
-            return null;
-        }
-
-        var encodedKey = Uri.EscapeDataString(key!);
-        var thumbnailUri = new Uri(thumbnail.Replace("{value}", encodedKey, StringComparison.Ordinal));
-        var fullUri = new Uri(full.Replace("{value}", encodedKey, StringComparison.Ordinal));
-        return CreateArtworkReference(thumbnailUri, fullUri);
+        return IsItemId(key) ? Uri.EscapeDataString(key!) : null;
     }
 
-    private ConnectorArtwork? CreateArtworkReference(Uri? thumbnailUri, Uri? fullUri, bool requireFull = false)
+    private ConnectorArtwork? CreateArtworkReference(JsonElement value, string thumbnail, string full, string? original = null)
+    {
+        var key = GetArtworkKey(value);
+        return key == null ? null : CreateArtworkReference(
+            new Uri(thumbnail.Replace("{value}", key, StringComparison.Ordinal)),
+            new Uri(full.Replace("{value}", key, StringComparison.Ordinal)),
+            originalUri: original == null ? null : new Uri(original.Replace("{value}", key, StringComparison.Ordinal)));
+    }
+
+    private ConnectorArtwork? CreateArtworkReference(Uri? thumbnailUri, Uri? fullUri, bool requireFull = false,
+        Uri? originalUri = null)
     {
         thumbnailUri = GetAllowedArtworkUri(thumbnailUri);
         fullUri = GetAllowedArtworkUri(fullUri) ?? (requireFull ? null : thumbnailUri);
-        return fullUri == null ? null : new ConnectorArtwork("", fullUri.AbsoluteUri, (thumbnailUri ?? fullUri).AbsoluteUri);
+        return fullUri == null ? null : new ConnectorArtwork("", fullUri.AbsoluteUri, (thumbnailUri ?? fullUri).AbsoluteUri,
+            GetAllowedArtworkUri(originalUri)?.AbsoluteUri);
     }
 
     private async Task<ConnectorArtwork?> CacheArtworkPreviewAsync(ConnectorArtwork? artwork, CancellationToken token)

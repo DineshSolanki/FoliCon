@@ -23,6 +23,10 @@
   <ItemGroup>
     <ProjectReference Include="..\FoliCon\FoliCon.csproj" />
     <None Update="Fixtures\Connectors\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\FoliCon\ConnectorDefinitions\examples\anilist\connector.json"
+          Link="Fixtures\DirectConnectors\anilist\connector.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\FoliCon\ConnectorDefinitions\examples\mangadex\connector.json"
+          Link="Fixtures\DirectConnectors\mangadex\connector.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\FoliCon\Themes\**\*.*">

@@ -226,18 +226,19 @@
           "type": "object",
           "properties": {
             "method": {
-              "const": "GET"
+              "enum": ["GET", "POST"]
             },
             "path": {
               "type": "string",
-              "pattern": "^/(?!/)[^?#%\\\\]*$"
+              "pattern": "^/(?!/)[^{}?#%\\\\]*$"
             },
+            "graphQl": { "$ref": "#/$defs/graphQl" },
             "query": {
               "type": "object",
               "maxProperties": 12,
               "propertyNames": {
-                "pattern": "^(?:[a-zA-Z0-9_]+|[a-z0-9]+(?:-[a-z0-9]+)*)$",
-                "maxLength": 64
+                "pattern": "^(?:[a-zA-Z0-9_]+|[a-z0-9]+(?:-[a-z0-9]+)*)(?:\\[\\])?$",
+                "maxLength": 66
               },
               "additionalProperties": {
                 "oneOf": [
@@ -283,6 +284,7 @@
               "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
               "maxLength": 200
             },
+            "nextPagePointer": { "$ref": "#/$defs/pointer" },
             "matchTitleYear": {
               "type": "boolean"
             },
@@ -323,9 +325,20 @@
           "required": [
             "method",
             "path",
-            "query",
             "itemsPointer",
             "mapping"
+          ],
+          "oneOf": [
+            {
+              "properties": { "method": { "const": "GET" } },
+              "required": ["query"],
+              "not": { "required": ["graphQl"] }
+            },
+            {
+              "properties": { "method": { "const": "POST" } },
+              "required": ["graphQl"],
+              "not": { "required": ["query"] }
+            }
           ],
           "additionalProperties": false
         },
@@ -333,18 +346,19 @@
           "type": "object",
           "properties": {
             "method": {
-              "const": "GET"
+              "enum": ["GET", "POST"]
             },
             "path": {
               "type": "string",
               "pattern": "^/(?!/)[^?#%\\\\]*$"
             },
+            "graphQl": { "$ref": "#/$defs/graphQl" },
             "query": {
               "type": "object",
               "maxProperties": 12,
               "propertyNames": {
-                "pattern": "^(?:[a-zA-Z0-9_]+|[a-z0-9]+(?:-[a-z0-9]+)*)$",
-                "maxLength": 64
+                "pattern": "^(?:[a-zA-Z0-9_]+|[a-z0-9]+(?:-[a-z0-9]+)*)(?:\\[\\])?$",
+                "maxLength": 66
               },
               "additionalProperties": {
                 "oneOf": [
@@ -394,6 +408,17 @@
             "method",
             "path",
             "mapping"
+          ],
+          "oneOf": [
+            {
+              "properties": { "method": { "const": "GET" }, "path": { "pattern": "\\{id\\}" } },
+              "not": { "required": ["graphQl"] }
+            },
+            {
+              "properties": { "method": { "const": "POST" }, "path": { "pattern": "^[^{}]+$" } },
+              "required": ["graphQl"],
+              "not": { "required": ["query"] }
+            }
           ],
           "additionalProperties": false
         }
@@ -471,6 +496,48 @@
   ],
   "additionalProperties": false,
   "$defs": {
+    "pointer": {
+      "type": "string",
+      "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+      "maxLength": 200
+    },
+    "graphQl": {
+      "type": "object",
+      "properties": {
+        "document": {
+          "type": "string",
+          "maxLength": 4096,
+          "pattern": "^\\s*query\\s+FoliCon\\s*[(\\{]"
+        },
+        "variables": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 8,
+          "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,63}$" },
+          "additionalProperties": { "enum": ["title", "id", "integerId"] }
+        }
+      },
+      "required": ["document", "variables"],
+      "additionalProperties": false
+    },
+    "artworkValue": {
+      "type": "object",
+      "properties": {
+        "pointer": { "$ref": "#/$defs/pointer" },
+        "firstMatch": {
+          "type": "object",
+          "properties": {
+            "pointer": { "$ref": "#/$defs/pointer" },
+            "equalsValue": { "type": "string", "minLength": 1, "maxLength": 100 },
+            "valuePointer": { "$ref": "#/$defs/pointer" }
+          },
+          "required": ["pointer", "equalsValue", "valuePointer"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["pointer"],
+      "additionalProperties": false
+    },
     "kindId": {
       "type": "string",
       "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
@@ -488,6 +555,25 @@
           "type": "string",
           "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
           "maxLength": 200
+        },
+        "titleFallbacks": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+            "maxLength": 200
+          }
+        },
+        "trailer": {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/pointer" },
+            "site": { "$ref": "#/$defs/pointer" }
+          },
+          "required": ["id", "site"],
+          "additionalProperties": false
         },
         "idPrefix": {
           "type": "string",
@@ -526,19 +612,33 @@
               "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
               "maxLength": 200
             },
+            "values": {
+              "type": "object",
+              "minProperties": 1,
+              "maxProperties": 4,
+              "propertyNames": { "pattern": "^[A-Za-z0-9_]{1,64}$" },
+              "additionalProperties": { "$ref": "#/$defs/artworkValue" }
+            },
             "thumbnail": {
               "type": "string",
-              "pattern": "^https://[^/]+/.*\\{value\\}"
+              "pattern": "^https://[^/]+/.*\\{[A-Za-z0-9_]+\\}"
             },
             "full": {
               "type": "string",
-              "pattern": "^https://[^/]+/.*\\{value\\}"
+              "pattern": "^https://[^/]+/.*\\{[A-Za-z0-9_]+\\}"
+            },
+            "original": {
+              "type": "string",
+              "pattern": "^https://[^/]+/.*\\{[A-Za-z0-9_]+\\}"
             }
           },
           "required": [
-            "valuePointer",
             "thumbnail",
             "full"
+          ],
+          "oneOf": [
+            { "required": ["valuePointer"] },
+            { "required": ["values"] }
           ],
           "additionalProperties": false
         },

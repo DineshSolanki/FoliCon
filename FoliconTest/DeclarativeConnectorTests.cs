@@ -16,6 +16,181 @@ public sealed class DeclarativeConnectorTests
     private static string ReferencePath => Path.Combine(AppContext.BaseDirectory,
         "Fixtures", "Connectors", "open-library", "connector.json");
 
+    private static string DirectDefinition(string id) => Path.Combine(AppContext.BaseDirectory,
+        "Fixtures", "DirectConnectors", id, "connector.json");
+
+    [Fact]
+    public async Task AniListBindsTypedGraphQlVariablesAndKeepsQueriesAndPagesDistinct()
+    {
+        const string title = "Cowboy \"Bebop\"";
+        const string cover = "https://s4.anilist.co/file/folicon-test/cover-1.png";
+        const string item = """{"id":1,"title":{"english":null,"romaji":"Cowboy Bebop"},"startDate":{"year":1998},"description":"<p>A bounty hunter.</p>","coverImage":{"large":"https://s4.anilist.co/file/folicon-test/cover-1.png","extraLarge":"https://s4.anilist.co/file/folicon-test/cover-1.png"},"trailer":{"id":"OhNwckCLzis\t","site":"youtube"}}""";
+        const string mangaItem = """{"id":2,"title":{"english":"Berserk"}}""";
+        var calls = new List<(string Type, int Page)>();
+        using var http = new HttpClient(new FixtureHandler(async (request, token) =>
+        {
+            if (request.RequestUri!.AbsoluteUri == cover)
+            {
+                return ImageResponse();
+            }
+
+            Assert.Equal("https://graphql.anilist.co/", request.RequestUri.AbsoluteUri);
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("application/json", request.Content!.Headers.ContentType!.MediaType);
+            using var doc = JsonDocument.Parse(await request.Content.ReadAsStringAsync(token));
+            var root = doc.RootElement;
+            Assert.Equal("FoliCon", root.GetProperty("operationName").GetString());
+            var query = root.GetProperty("query").GetString()!;
+            var fields = root.GetProperty("variables");
+            var manga = query.Contains("type: MANGA", StringComparison.Ordinal);
+            if (fields.TryGetProperty("id", out var id))
+            {
+                if (manga)
+                {
+                    Assert.Equal(2, id.GetInt32());
+                    calls.Add(("manga lookup", 0));
+                    return JsonResponse("{\"data\":{\"Media\":" + mangaItem + "}}");
+                }
+
+                Assert.Equal(1, id.GetInt32());
+                Assert.Contains("trailer { id site }", query);
+                calls.Add(("lookup", 0));
+                return JsonResponse("{\"data\":{\"Media\":" + item + "}}");
+            }
+
+            Assert.Equal(manga ? "Berserk" : title, fields.GetProperty("title").GetString());
+            var page = fields.GetProperty("page").GetInt32();
+            Assert.Equal(12, fields.GetProperty("perPage").GetInt32());
+            Assert.Contains(manga ? "type: MANGA" : "type: ANIME", query);
+            calls.Add((manga ? "manga" : "anime", page));
+            var more = !manga && page == 1 ? "true" : "false";
+            return JsonResponse("{\"data\":{\"Page\":{\"pageInfo\":{\"hasNextPage\":" + more + "},\"media\":[" +
+                (manga ? mangaItem : item) + "]}}}");
+        }));
+        var connector = new DeclarativeMediaConnector(DeclarativeConnectorDefinition.Load(DirectDefinition("anilist")),
+            new DeclarativeConnectorTransport(http));
+        var parsed = new ParsedTitle(title, IdType.None, "", 0);
+        var first = await connector.SearchAsync("anime", parsed);
+        var match = Assert.Single(first.Items);
+        Assert.Equal(new MediaReference("anilist", "anime", "1"), match.Reference);
+        Assert.Equal("Cowboy Bebop", match.Title);
+        Assert.Equal(1998, match.Year);
+        Assert.Equal(cover, match.Poster.FullUrl);
+        Assert.Equal("A bounty hunter.", match.Overview);
+        Assert.NotNull(first.NextPage);
+        Assert.Null((await first.NextPage!(CancellationToken.None)).NextPage);
+        var mangaMatch = Assert.Single((await connector.SearchAsync("manga",
+            new ParsedTitle("Berserk", IdType.None, "", 0))).Items);
+        Assert.Equal(new MediaReference("anilist", "manga", "2"), mangaMatch.Reference);
+        Assert.Equal("Berserk", mangaMatch.Title);
+        Assert.Equal("https://www.youtube.com/embed/OhNwckCLzis",
+            Assert.Single(await connector.GetVideosAsync(match.Reference)).Url);
+        var reopened = Assert.Single((await connector.LookupAsync(match.Reference)).Items);
+        Assert.Equal(match.Reference, reopened.Reference);
+        Assert.True(File.Exists(reopened.Poster.ThumbnailUrl));
+        Assert.Equal(mangaMatch.Reference, Assert.Single((await connector.LookupAsync(mangaMatch.Reference)).Items).Reference);
+        Assert.Empty(await connector.GetVideosAsync(mangaMatch.Reference));
+        Assert.Equal([("anime", 1), ("anime", 2), ("manga", 1), ("lookup", 0), ("manga lookup", 0)], calls);
+
+        var registry = new ConnectorRegistry();
+        registry.LoadDefinitions(Path.Combine(AppContext.BaseDirectory, "Fixtures", "DirectConnectors"));
+        Assert.Equal(["anilist", "mangadex"], registry.GetSearchProviders("manga").Select(provider => provider.Id).ToArray());
+    }
+
+    [Fact]
+    public async Task MangaDexSelectsTheCoverRelationshipAndReopensByStableId()
+    {
+        const string id = "259dfd8a-f06a-4825-8fa6-a2dcd7274230";
+        const int originalLength = 9 * 1024 * 1024;
+        var filename = Guid.NewGuid().ToString("N") + ".png";
+        var cover = $"https://uploads.mangadex.org/covers/{id}/{filename}";
+        var item = $$$"""{"id":"{{{id}}}","attributes":{"title":{"ja-ro":"Berserk"}},"relationships":[{"type":"author","attributes":{"fileName":"wrong.jpg"}},{"type":"cover_art","attributes":{"fileName":"{{{filename}}}"}}]}""";
+        using var http = new HttpClient(new FixtureHandler((request, _) =>
+        {
+            var uri = request.RequestUri!;
+            HttpResponseMessage response;
+            if (uri.AbsoluteUri == cover + ".256.jpg" || uri.AbsoluteUri == cover + ".512.jpg")
+            {
+                response = ImageResponse();
+            }
+            else if (uri.AbsoluteUri == cover)
+            {
+                response = ImageResponse(originalLength);
+            }
+            else
+            {
+                Assert.Equal(HttpMethod.Get, request.Method);
+                Assert.Equal("api.mangadex.org", uri.Host);
+                Assert.Contains("includes%5B%5D=cover_art", uri.Query, StringComparison.Ordinal);
+                if (uri.AbsolutePath == "/manga")
+                {
+                    Assert.Contains("title=Berserk", uri.Query, StringComparison.Ordinal);
+                    Assert.Contains("offset=0", uri.Query, StringComparison.Ordinal);
+                    response = JsonResponse("{\"total\":1,\"data\":[" + item + "]}");
+                }
+                else
+                {
+                    Assert.Equal($"/manga/{id}", uri.AbsolutePath);
+                    response = JsonResponse("{\"data\":" + item + "}");
+                }
+            }
+
+            return Task.FromResult(response);
+        }));
+        var connector = new DeclarativeMediaConnector(DeclarativeConnectorDefinition.Load(DirectDefinition("mangadex")),
+            new DeclarativeConnectorTransport(http));
+
+        var result = await connector.SearchAsync("manga", new ParsedTitle("Berserk", IdType.None, "", 0));
+        var match = Assert.Single(result.Items);
+        Assert.Equal(new MediaReference("mangadex", "manga", id), match.Reference);
+        Assert.Equal("Berserk", match.Title);
+        Assert.Equal(cover + ".512.jpg", match.Poster.FullUrl);
+        var reopened = Assert.Single((await connector.LookupAsync(match.Reference)).Items);
+        Assert.Equal(match.Reference, reopened.Reference);
+        Assert.Equal(cover + ".512.jpg", reopened.Poster.FullUrl);
+        Assert.Equal(cover, match.Poster.OriginalUrl);
+        Assert.Equal(cover, reopened.Poster.OriginalUrl);
+        Assert.True(File.Exists(reopened.Poster.ThumbnailUrl));
+        var original = new Uri(reopened.Poster.OriginalUrl);
+        var preview = await connector.PreviewPosterAsync(original, CancellationToken.None, original: true);
+        Assert.Equal(originalLength, new FileInfo(preview).Length);
+        await Assert.ThrowsAsync<InvalidDataException>(() => connector.PreviewPosterAsync(original, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("mutation FoliCon { mutate }")]
+    [InlineData("query Arbitrary { data }")]
+    public void RejectsGraphQlDocumentsWithoutTheReadOnlyOperation(string document)
+    {
+        var manifest = JsonNode.Parse(File.ReadAllText(DirectDefinition("anilist")))!;
+        manifest["operations"]!["search"]!["graphQl"]!["document"] = document;
+        Assert.Throws<InvalidDataException>(() => DeclarativeConnectorDefinition.Parse(JsonSerializer.SerializeToUtf8Bytes(manifest)));
+    }
+
+    private static HttpResponseMessage JsonResponse(string json) =>
+        new(HttpStatusCode.OK) { Content = new StringContent(json) };
+
+    private static HttpResponseMessage ImageResponse(int minimumLength = 0)
+    {
+        var bytes = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pnQAAAAASUVORK5CYII=");
+        if (bytes.Length < minimumLength)
+        {
+            Array.Resize(ref bytes, minimumLength);
+        }
+
+        var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+    }
+
+    private sealed class FixtureHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond)
+        : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            respond(request, cancellationToken);
+    }
+
     [Theory]
     [InlineData("pageParameter", "page", 1, 2)]
     [InlineData("offsetParameter", "offset", 0, 2)]
@@ -66,7 +241,7 @@ public sealed class DeclarativeConnectorTests
     private sealed class PagingHandler(Func<Uri, string> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(respond(request.RequestUri!)) });
+            Task.FromResult(JsonResponse(respond(request.RequestUri!)));
     }
 
     [Fact]

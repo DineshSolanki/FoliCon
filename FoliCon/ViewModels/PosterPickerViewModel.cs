@@ -121,7 +121,7 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         try
         {
             var location = await _connectors.PreviewPosterAsync(_item.ConnectorMedia.Reference.ConnectorId,
-                selectedImage.Url, request.Token);
+                selectedImage.OriginalUrl ?? selectedImage.Url, request.Token, original: true);
             if (!_closed)
             {
                 UiUtils.ShowImageBrowser(location);
@@ -238,7 +238,7 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         for (var index = start; index < end; index++)
         {
             var artwork = _artwork[index];
-            var image = new DArtImageList(artwork.FullUrl, artwork.ThumbnailUrl);
+            var image = new DArtImageList(artwork.FullUrl, artwork.ThumbnailUrl) { OriginalUrl = artwork.OriginalUrl };
             if (_isCommunity && string.IsNullOrEmpty(artwork.ThumbnailUrl) && artwork.PreviewSourceUrl is { } source)
             {
                 _pendingThumbnails[image] = LoadThumbnailAsync(image, source, _thumbnailCancellation.Token);
