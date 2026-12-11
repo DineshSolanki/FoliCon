@@ -6,6 +6,8 @@ public class SearchResultDialogParams : DialogParamContainer
 {
     public string SearchMode { get; set; }
     internal string? SearchProviderId { get; init; }
+    internal string? PublisherId { get; init; }
+    internal bool IsHierarchySearch { get; init; }
     public string Query { get; set; }
     public string FolderPath { get; set; }
     internal ConnectorRegistry Connectors { get; init; }

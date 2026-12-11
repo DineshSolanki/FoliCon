@@ -31,6 +31,36 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         : null;
     public IReadOnlyList<ConnectorMode> Modes => definition.MediaKinds;
 
+    internal IReadOnlyList<ConnectorFindOption> FindOptions { get; } =
+        definition.FindOptions ?? LegacyFindOptions(definition);
+
+    internal bool MatchesExcludedTitle(ConnectorFindOption option, string title) =>
+        option.SkipTitleKinds?.Any(kind => definition.ForKind(kind).Search.TitleParser?.Parse(title) != null) == true;
+
+    private static ConnectorFindOption[] LegacyFindOptions(DeclarativeConnectorDefinition definition)
+    {
+        var kinds = definition.MediaKinds.Select(mode => mode.Id).ToHashSet(StringComparer.Ordinal);
+        var options = new List<ConnectorFindOption>();
+        if (kinds.Contains(MediaTypes.comicVolume))
+        {
+            options.Add(new(MediaTypes.comic, MediaTypes.comicVolume, "Volumes", IsDefault: true));
+        }
+
+        if (kinds.Contains(MediaTypes.comic))
+        {
+            options.Add(new(MediaTypes.comic, MediaTypes.comic, "Issues"));
+        }
+
+        if (kinds.Contains(MediaTypes.comicPublisher) && kinds.Contains(MediaTypes.comicVolume))
+        {
+            var titleKinds = new[] { MediaTypes.comicVolume, MediaTypes.comic }.Where(kinds.Contains).ToArray();
+            options.Add(new(MediaTypes.comic, MediaTypes.comicPublisher, "Publisher & series",
+                SeriesKind: MediaTypes.comicVolume, SkipTitleKinds: titleKinds));
+        }
+
+        return options.ToArray();
+    }
+
     public Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title) =>
         SearchAsync(mode, title, CancellationToken.None);
 
@@ -276,7 +306,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         if (operation.Query is { Count: > 0 } query)
         {
             uri.Query = string.Join("&", query.Select(pair =>
-                $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value.Literal ?? title ?? "")}"));
+                $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value.Literal ?? (pair.Value.Prefix + title))}"));
         }
 
         return uri.Uri;
@@ -342,7 +372,8 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             CultureInfo.InvariantCulture, out var issues) ? issues : (int?)null;
         return new ConnectorMedia(new MediaReference(Id, mode, id!), title, year, null, overview ?? "", poster,
             SourceUrl: source?.AbsoluteUri, SourceName: source == null ? null : Name,
-            Publisher: GetText(Select(item, mapping.Publisher)), IssueCount: count);
+            Publisher: GetText(Select(item, mapping.Publisher)), IssueCount: count,
+            PublisherId: GetText(Select(item, mapping.PublisherId)));
     }
 
     internal static string? GetResultTitle(JsonElement item, ConnectorResultMapping mapping)

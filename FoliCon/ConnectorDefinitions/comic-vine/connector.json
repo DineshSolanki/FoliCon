@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "comic-vine",
-  "version": "1.5.0",
+  "version": "1.8.0",
   "displayName": "Comic Vine",
   "mediaKinds": [
     {
@@ -11,6 +11,49 @@
     {
       "id": "comic-volume",
       "displayName": "Comic Volumes"
+    },
+    {
+      "id": "comic-publisher",
+      "displayName": "Comic Publishers"
+    }
+  ],
+  "findOptions": [
+    {
+      "mediaType": "comic",
+      "kind": "comic-volume",
+      "displayName": "Volumes",
+      "isDefault": true,
+      "translations": {
+        "hi": { "displayName": "खंड" },
+        "es": { "displayName": "Volúmenes" }
+      }
+    },
+    {
+      "mediaType": "comic",
+      "kind": "comic",
+      "displayName": "Issues",
+      "translations": {
+        "hi": { "displayName": "अंक" },
+        "es": { "displayName": "Números" }
+      }
+    },
+    {
+      "mediaType": "comic",
+      "kind": "comic-publisher",
+      "displayName": "Publisher & series",
+      "description": "Select the publisher folder. Artwork is applied to it and its immediate series folders.",
+      "translations": {
+        "hi": {
+          "displayName": "प्रकाशक और शृंखलाएँ",
+          "description": "प्रकाशक का फ़ोल्डर चुनें। चित्र उस फ़ोल्डर और उसके सीधे अंदर के शृंखला फ़ोल्डरों पर लगाए जाएँगे।"
+        },
+        "es": {
+          "displayName": "Editorial y series",
+          "description": "Selecciona la carpeta de la editorial. Las imágenes se aplicarán a esa carpeta y a sus subcarpetas directas de series."
+        }
+      },
+      "seriesKind": "comic-volume",
+      "skipTitleKinds": ["comic-volume", "comic"]
     }
   ],
   "apiOrigin": "https://comicvine.gamespot.com",
@@ -128,6 +171,7 @@
           "title": "/name",
           "year": "/start_year",
           "publisher": "/publisher/name",
+          "publisherId": "/publisher/id",
           "issueCount": "/count_of_issues",
           "overview": "/deck",
           "overviewFormat": "html",
@@ -152,7 +196,55 @@
           "title": "/name",
           "year": "/start_year",
           "publisher": "/publisher/name",
+          "publisherId": "/publisher/id",
           "issueCount": "/count_of_issues",
+          "overview": "/description",
+          "overviewFormat": "html",
+          "sourceUrl": "/site_detail_url",
+          "posterUrl": {
+            "thumbnail": "/image/small_url",
+            "full": "/image/original_url"
+          }
+        },
+        "requestsPerHour": 200
+      }
+    },
+    "comic-publisher": {
+      "search": {
+        "method": "GET",
+        "path": "/api/publishers/",
+        "query": {
+          "filter": { "input": "title", "prefix": "name:" },
+          "format": { "literal": "json" },
+          "field_list": { "literal": "id,name,deck,image,site_detail_url" },
+          "limit": { "literal": "32" }
+        },
+        "itemsPointer": "/results",
+        "totalPointer": "/number_of_total_results",
+        "mapping": {
+          "id": "/id",
+          "title": "/name",
+          "overview": "/deck",
+          "overviewFormat": "html",
+          "sourceUrl": "/site_detail_url",
+          "posterUrl": {
+            "thumbnail": "/image/small_url",
+            "full": "/image/original_url"
+          }
+        },
+        "requestsPerHour": 200
+      },
+      "lookupById": {
+        "method": "GET",
+        "path": "/api/publisher/4010-{id}/",
+        "query": {
+          "format": { "literal": "json" },
+          "field_list": { "literal": "id,name,description,image,site_detail_url" }
+        },
+        "resultPointer": "/results",
+        "mapping": {
+          "id": "/id",
+          "title": "/name",
           "overview": "/description",
           "overviewFormat": "html",
           "sourceUrl": "/site_detail_url",

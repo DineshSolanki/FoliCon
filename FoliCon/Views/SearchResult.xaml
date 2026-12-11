@@ -231,7 +231,8 @@
                     </StackPanel>
 
                     <!-- Right: Enable Subfolder Processing Option -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                Visibility="{Binding ShowSubfolderProcessing, Converter={StaticResource BoolToVis}}">
                         <ToggleButton VerticalAlignment="Center"
                                       IsChecked="{Binding SubfolderProcessingEnabled}"
                                       Style="{StaticResource ToggleButtonSwitch}" />
@@ -743,6 +744,7 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- Pick Selected (Primary Action) -->
                         <Button Command="{Binding PickCommand}"
+                                AutomationProperties.AutomationId="PickSearchResultButton"
                                 IsDefault="True"
                                 Style="{StaticResource ButtonPrimary}"
                                 Margin="0,0,8,0"

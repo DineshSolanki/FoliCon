@@ -1,6 +1,7 @@
 #nullable enable
 
 using System.IO;
+using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -163,6 +164,85 @@ public sealed class ComicVineConnectorTests
         var result = await connector.SearchAsync("comic", new ParsedTitle(query, IdType.None, "", 0));
         Assert.Equal(17, result.Items.Count);
         Assert.Equal(expectedId, result.Items[0].Reference.ItemId);
+    }
+
+    [Fact]
+    public void FindTranslationsUseRegionalParentAndBaseTextIndependently()
+    {
+        var manifest = JsonNode.Parse(File.ReadAllText(ManifestPath))!;
+        var option = manifest["findOptions"]!.AsArray().Single(node =>
+            node!["kind"]!.GetValue<string>() == MediaTypes.comicPublisher)!;
+        option["translations"] = JsonNode.Parse("""
+            {
+              "es": { "displayName": "Editorial y series", "description": "Selecciona la carpeta." },
+              "es-mx": { "description": "Elige la carpeta." },
+              "hi": { "displayName": "प्रकाशक और शृंखलाएँ" }
+            }
+            """);
+
+        var definition = DeclarativeConnectorDefinition.Parse(Encoding.UTF8.GetBytes(manifest.ToJsonString()));
+        var publisher = Assert.Single(definition.FindOptions!, entry => entry.Kind == MediaTypes.comicPublisher);
+        var spanish = publisher.Localize(CultureInfo.GetCultureInfo("es-MX"));
+        Assert.Equal("Editorial y series", spanish.DisplayName);
+        Assert.Equal("Elige la carpeta.", spanish.Description);
+        Assert.Equal("Selecciona la carpeta.", publisher.Localize(CultureInfo.GetCultureInfo("es-ES")).Description);
+        var hindi = publisher.Localize(CultureInfo.GetCultureInfo("hi-IN"));
+        Assert.Equal("प्रकाशक और शृंखलाएँ", hindi.DisplayName);
+        Assert.Equal(publisher.Description, hindi.Description);
+        Assert.Equal(publisher.DisplayName, publisher.Localize(CultureInfo.GetCultureInfo("pt-PT")).DisplayName);
+    }
+
+    [Fact]
+    public async Task PublisherArtworkUsesPublisherLookupAndLimitsSeriesCoversToTheSelectedPublisher()
+    {
+        using var http = new HttpClient(new FixtureHandler(uri =>
+        {
+            const string publisher = """
+                {"id":10,"name":"DC Comics","image":{"original_url":"https://comicvine1.cbsistatic.com/a/uploads/original/dc.png"}}
+                """;
+            string response;
+            switch (uri.AbsolutePath)
+            {
+                case "/api/publishers/":
+                    Assert.Contains("filter=name%3ADC%20%26%20Partners&", uri.Query, StringComparison.Ordinal);
+                    response = $$"""{"status_code":1,"results":[{{publisher}}]}""";
+                    break;
+                case "/api/publisher/4010-10/":
+                    response = $$"""{"status_code":1,"results":{{publisher}}}""";
+                    break;
+                case "/a/uploads/original/dc.png":
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                case "/api/search/":
+                    response = """
+                        {"status_code":1,"number_of_total_results":170,"results":[
+                          {"id":796,"name":"Batman","start_year":"1940","publisher":{"id":10,"name":"DC Comics"}},
+                          {"id":900,"name":"Batman","start_year":"2016","publisher":{"id":40,"name":"Other"}},
+                          {"id":901,"name":"Batman","start_year":"2016"}
+                        ]}
+                        """;
+                    break;
+                default:
+                    throw new InvalidOperationException(uri.AbsolutePath);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response) };
+        }));
+        var connector = new DeclarativeMediaConnector(LoadDefinition(), new DeclarativeConnectorTransport(http), () => TestKey);
+
+        var publisherResult = await connector.SearchAsync(MediaTypes.comicPublisher,
+            new ParsedTitle("DC & Partners", IdType.None, "", 0));
+        var selected = Assert.Single(publisherResult.Items);
+        Assert.Equal(new MediaReference("comic-vine", MediaTypes.comicPublisher, "10"), selected.Reference);
+        Assert.EndsWith("/dc.png", Assert.Single((await connector.LookupAsync(selected.Reference)).Items).Poster.FullUrl);
+
+        var series = await connector.SearchAsync(MediaTypes.comicVolume, new ParsedTitle("Batman", IdType.None, "", 0));
+        var matches = series.RestrictToPublisher(selected.Reference.ItemId);
+        Assert.Equal(1, matches.TotalCount);
+        Assert.Equal("796", Assert.Single(matches.Items).Reference.ItemId);
+        var option = Assert.Single(connector.FindOptions, option => option.Kind == MediaTypes.comicPublisher);
+        Assert.Equal(MediaTypes.comicVolume, option.SeriesKind);
+        Assert.True(connector.MatchesExcludedTitle(option, "Batman v2016"));
+        Assert.False(connector.MatchesExcludedTitle(option, "Batman"));
     }
 
     [Theory]

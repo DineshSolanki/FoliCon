@@ -2106,4 +2106,12 @@
   <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>Основной акцент</value></data>
   <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>Дополнительный акцент</value></data>
   <data name="ThemeStoreSwatchText" xml:space="preserve"><value>Цвет текста</value></data>
+  <data name="ConnectorFind" xml:space="preserve"><value>Найти</value></data>
+  <data name="ConnectorProvider" xml:space="preserve"><value>Поставщик</value></data>
+  <data name="ConnectorProviderLabel" xml:space="preserve"><value>Поставщик: {0}</value></data>
+  <data name="ConnectorProviderCount" xml:space="preserve"><value>{0} · поставщиков: {1}</value></data>
+  <data name="ConnectorAutomaticSetup" xml:space="preserve"><value>Автоматически · требуется настройка</value></data>
+  <data name="ConnectorAutomaticFirst" xml:space="preserve"><value>Автоматически · сначала {0}</value></data>
+  <data name="ConnectorProviderNeedsKey" xml:space="preserve"><value>{0} · требуется ключ API</value></data>
+  <data name="ConnectorProviderUnavailable" xml:space="preserve"><value>{0} · недоступен</value></data>
 </root>

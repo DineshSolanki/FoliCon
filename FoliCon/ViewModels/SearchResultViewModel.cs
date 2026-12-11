@@ -29,6 +29,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
     private ConnectorRegistry _connectors;
     private string _searchProviderId;
+    private string _publisherId;
     private Action<ListItem, string> _pickPoster;
 
     #endregion Variables
@@ -106,6 +107,8 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         get;
         set => SetProperty(ref field, value);
     }
+
+    public bool ShowSubfolderProcessing { get; private set; }
 
     public bool SubfolderProcessingEnabled
     {
@@ -193,8 +196,11 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     {
         SearchTitle = parameters.GetValue<string>("query");
         var result = parameters.GetValue<ConnectorSearchResult>("result");
-        SearchMode = parameters.GetValue<string>("searchmode");
         _searchProviderId = parameters.GetValue<string>("searchProviderId");
+        _publisherId = parameters.GetValue<string>("publisherId");
+        SearchMode = parameters.GetValue<string>("searchmode");
+        ShowSubfolderProcessing = !parameters.GetValue<bool>("isHierarchySearch");
+        RaisePropertyChanged(nameof(ShowSubfolderProcessing));
         _connectors = parameters.GetValue<ConnectorRegistry>("connectors");
         _pickPoster = parameters.GetValue<Action<ListItem, string>>("pickPoster");
         _fullFolderPath = parameters.GetValue<string>("folderpath");
@@ -223,9 +229,11 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
     private async Task<ConnectorSearchResult> FindResultsAsync(string title, CancellationToken cancellationToken)
     {
-        var searchTitle = title.Replace(@"\", " ");
-        return await _connectors.SearchAsync(SearchMode, new ParsedTitle(searchTitle, IdType.None, "", 0),
-            cancellationToken, _searchProviderId);
+        var query = new ParsedTitle(title.Replace(@"\", " "), IdType.None, "", 0);
+        return _publisherId == null
+            ? await _connectors.SearchAsync(SearchMode, query, cancellationToken, _searchProviderId)
+            : (await _connectors.SearchOperationAsync(SearchMode, query, _searchProviderId, cancellationToken))
+                .RestrictToPublisher(_publisherId);
     }
     private void LoadData(ConnectorSearchResult result)
     {

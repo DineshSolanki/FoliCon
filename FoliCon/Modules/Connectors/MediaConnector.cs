@@ -8,7 +8,8 @@ internal sealed record SearchProvider(string Id, string Name, bool IsConfigured)
 
 internal sealed record ConnectorMedia(MediaReference Reference, string Title, int? Year, double? Rating,
     string Overview, ConnectorArtwork Poster, IReadOnlyList<ConnectorArtwork> EmbeddedArtwork = null,
-    string SourceUrl = null, string SourceName = null, string Publisher = null, int? IssueCount = null);
+    string SourceUrl = null, string SourceName = null, string Publisher = null, int? IssueCount = null,
+    string PublisherId = null);
 
 internal enum ConnectorSearchStatus
 {
@@ -29,6 +30,10 @@ internal sealed record ConnectorSearchResult(IReadOnlyList<ConnectorMedia> Items
             : new(items, Math.Max(items.Count, totalCount ?? 0), ConnectorSearchStatus.Found);
 
     public static ConnectorSearchResult WithoutItems(ConnectorSearchStatus status) => new([], 0, status);
+
+    public ConnectorSearchResult RestrictToPublisher(string publisherId) => publisherId == null || Items.Count == 0
+        ? this
+        : FromItems(Items.Where(item => item.PublisherId == publisherId).ToArray()) with { ConnectorId = ConnectorId };
 }
 
 internal interface IMediaConnector
@@ -129,6 +134,35 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     public IReadOnlyList<ConnectorMode> CommunityModes => _community.Values
         .SelectMany(connector => connector.Modes).DistinctBy(mode => mode.Id).ToArray();
 
+    public IEnumerable<ConnectorMode> CommunitySearchModes
+    {
+        get
+        {
+            var options = FindOptions.ToArray();
+            return CommunityModes
+                .Where(mode => KnowsSearchMode(mode.Id) && !options.Any(option =>
+                    option.Kind == mode.Id || option.SeriesKind == mode.Id))
+                .Concat(options.Select(option => new ConnectorMode(option.MediaType,
+                    MediaKindName(option.MediaType) ?? (option.MediaType == MediaTypes.comic ? "Comics" : option.MediaType))))
+                .DistinctBy(mode => mode.Id);
+        }
+    }
+
+    private IEnumerable<ConnectorFindOption> FindOptions => _community.Values
+        .SelectMany(connector => connector.FindOptions).DistinctBy(option => option.Kind);
+
+    internal ConnectorFindOption GetFindOption(string kind) => FindOptions.FirstOrDefault(option => option.Kind == kind);
+
+    internal ConnectorFindOption GetFindOption(string kind, string connectorId) =>
+        _community.TryGetValue(connectorId, out var connector) && SupportsCommunitySearch(connector, kind)
+            ? connector.FindOptions.FirstOrDefault(option => option.Kind == kind)
+            : null;
+
+    internal IReadOnlyList<ConnectorFindOption> GetFindOptions(string mediaType) => FindOptions
+        .Where(option => option.MediaType == mediaType)
+        .OrderByDescending(option => mediaType == MediaTypes.comic && option.Kind == MediaTypes.comicVolume)
+        .ThenByDescending(option => option.IsDefault).ToArray();
+
     public string MediaKindName(string id) => CommunityModes.FirstOrDefault(mode => mode.Id == id)?.DisplayName;
 
     public IReadOnlyList<ConnectorCredentialOption> CredentialOptions => _community.Values
@@ -142,6 +176,10 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     };
 
     public bool IsCommunity(string id) => id != null && _community.ContainsKey(id);
+
+    internal bool MatchesExcludedTitle(string connectorId, ConnectorFindOption option, string title) =>
+        _community.TryGetValue(connectorId, out var connector) &&
+        connector.MatchesExcludedTitle(option, title);
 
     public Task DownloadPosterAsync(string id, Uri uri, string destination, CancellationToken token)
     {
@@ -167,7 +205,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     };
 
     public bool KnowsSearchMode(string mode) =>
-        (mode != MediaTypes.collection && GetBuiltInSearchId(mode) != null) || CommunityModes.Any(kind => kind.Id == mode);
+        (mode != MediaTypes.collection && GetBuiltInSearchId(mode) != null) || FindCommunitySearchConnectors(mode).Any();
 
     public IReadOnlyList<SearchProvider> GetSearchProviders(string mode)
     {
@@ -194,11 +232,28 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         var builtIn = GetBuiltInSearchId(mode);
         return builtIn != null
             ? builtIn == id
-            : _community.TryGetValue(id, out var connector) && connector.Modes.Any(kind => kind.Id == mode);
+            : _community.TryGetValue(id, out var connector) && SupportsCommunitySearch(connector, mode);
     }
 
     private IEnumerable<DeclarativeMediaConnector> FindCommunitySearchConnectors(string mode) =>
-        _community.Values.Where(connector => connector.Modes.Any(kind => kind.Id == mode));
+        _community.Values.Where(connector => SupportsCommunitySearch(connector, mode));
+
+    private bool SupportsCommunitySearch(DeclarativeMediaConnector connector, string mode)
+    {
+        if (!connector.Modes.Any(kind => kind.Id == mode))
+        {
+            return false;
+        }
+
+        var option = GetFindOption(mode);
+        if (option == null)
+        {
+            return mode != MediaTypes.comicPublisher;
+        }
+
+        return connector.FindOptions.Any(candidate => candidate.Kind == mode && candidate.MediaType == option.MediaType &&
+            (candidate.SeriesKind == null) == (option.SeriesKind == null));
+    }
 
     public bool IsConfigured(string mode, string preferredConnectorId = null) => GetConnector(GetSearchConnectorId(mode, preferredConnectorId)) switch
     {
@@ -208,6 +263,12 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     };
 
     private static string GetBuiltInSearchId(string mode) => mode == MediaTypes.mtv ? TmdbId : GetBuiltInId(mode);
+
+    internal Task<ConnectorSearchResult> SearchOperationAsync(string kind, ParsedTitle title, string connectorId,
+        CancellationToken token) => SearchWithAsync(connectorId, connector =>
+        connector is DeclarativeMediaConnector declarative && declarative.Modes.Any(mode => mode.Id == kind)
+            ? declarative.SearchAsync(kind, title, token)
+            : Task.FromResult(ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Unavailable)));
 
     public async Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title, CancellationToken token = default,
         string preferredConnectorId = null)

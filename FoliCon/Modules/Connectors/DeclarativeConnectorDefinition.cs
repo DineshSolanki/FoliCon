@@ -11,11 +11,37 @@ public sealed record ConnectorMode(string Id, string DisplayName)
     public override string ToString() => DisplayName;
 }
 
+internal sealed record ConnectorFindOption(string MediaType, string Kind, string DisplayName,
+    bool IsDefault = false, string? SeriesKind = null, string[]? SkipTitleKinds = null, string? Description = null,
+    Dictionary<string, ConnectorFindTranslation>? Translations = null)
+{
+    internal ConnectorFindTranslation Localize(CultureInfo culture)
+    {
+        string? name = null;
+        string? description = null;
+        for (var current = culture; Translations != null && current.Name.Length > 0; current = current.Parent)
+        {
+            var translation = Translations.FirstOrDefault(pair =>
+                string.Equals(pair.Key, current.Name, StringComparison.OrdinalIgnoreCase)).Value;
+            name ??= translation?.DisplayName;
+            description ??= translation?.Description;
+            if (name != null && description != null)
+            {
+                break;
+            }
+        }
+
+        return new(name ?? DisplayName, description ?? Description);
+    }
+}
+
+internal sealed record ConnectorFindTranslation(string? DisplayName = null, string? Description = null);
+
 internal sealed record DeclarativeConnectorDefinition(
     int SchemaVersion, string Id, string Version, string DisplayName, ConnectorMode[] MediaKinds,
     string ApiOrigin, string[] ArtworkOrigins, ConnectorAuthentication Auth, ConnectorOperations Operations,
     ConnectorArtworkRedirect[]? ArtworkRedirects = null, ConnectorResponseStatus? ResponseStatus = null,
-    Dictionary<string, ConnectorOperations>? OperationsByKind = null)
+    Dictionary<string, ConnectorOperations>? OperationsByKind = null, ConnectorFindOption[]? FindOptions = null)
 {
     internal const int MaxDefinitionBytes = 64 * 1024;
 
@@ -100,7 +126,56 @@ internal sealed record DeclarativeConnectorDefinition(
             ValidateOperation(operations!.Search, isSearch: true);
             ValidateOperation(operations.LookupById, isSearch: false);
         }
+
+        if (FindOptions == null)
+        {
+            return;
+        }
+
+        var kinds = MediaKinds.Select(mode => mode.Id).ToHashSet(StringComparer.Ordinal);
+        Require(FindOptions.Length is > 0 and <= 8 && FindOptions.All(option => option != null &&
+            IsMediaKind(option.MediaType) && (option.MediaType == MediaTypes.comic || kinds.Contains(option.MediaType)) &&
+            kinds.Contains(option.Kind) && IsLabel(option.DisplayName)), "Invalid Find option.");
+        Require(FindOptions.Select(option => option.Kind).Distinct(StringComparer.Ordinal).Count() == FindOptions.Length &&
+            FindOptions.Where(option => option.IsDefault).GroupBy(option => option.MediaType).All(group => group.Count() == 1),
+            "Find options must use distinct kinds and have at most one default per media type.");
+        foreach (var option in FindOptions)
+        {
+            Require(IsFindDescription(option.Description),
+                "Find option descriptions must contain up to 160 printable characters.");
+            if (option.Translations is { } translations)
+            {
+                Require(translations.Count is > 0 and <= 32 &&
+                    translations.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() == translations.Count &&
+                    translations.All(pair => IsLanguageTag(pair.Key) && pair.Value != null &&
+                        (pair.Value.DisplayName != null || pair.Value.Description != null) &&
+                        (pair.Value.DisplayName == null || IsLabel(pair.Value.DisplayName)) &&
+                        IsFindDescription(pair.Value.Description)), "Invalid Find option translation.");
+            }
+            if (option.SeriesKind is not { } seriesKind)
+            {
+                Require(option.SkipTitleKinds == null, "Title exclusions require a publisher and series Find option.");
+                continue;
+            }
+
+            Require(seriesKind != option.Kind && kinds.Contains(seriesKind) &&
+                ForKind(seriesKind).Search.Mapping.PublisherId != null &&
+                ForKind(seriesKind).LookupById.Mapping.PublisherId != null,
+                "Publisher and series Find options require a distinct series kind with publisher ID mappings.");
+            Require(option.SkipTitleKinds == null || option.SkipTitleKinds.Length <= kinds.Count &&
+                option.SkipTitleKinds.All(kind => kinds.Contains(kind) && ForKind(kind).Search.TitleParser != null) &&
+                option.SkipTitleKinds.Distinct(StringComparer.Ordinal).Count() == option.SkipTitleKinds.Length,
+                "Title exclusions must use distinct declared kinds with title patterns.");
+        }
     }
+
+    private static bool IsFindDescription(string? value) => value == null ||
+        value.Length <= 160 && !string.IsNullOrWhiteSpace(value) && !value.Any(char.IsControl);
+
+    private static bool IsLanguageTag(string value) => value.Length is >= 2 and <= 35 &&
+        value.Split('-') is [var language, .. var subtags] &&
+        language.Length is >= 2 and <= 8 && language.All(char.IsAsciiLetter) &&
+        subtags.All(part => part.Length is >= 1 and <= 8 && part.All(char.IsAsciiLetterOrDigit));
 
     private void ValidateOperation(ConnectorOperation operation, bool isSearch)
     {
@@ -117,8 +192,9 @@ internal sealed record DeclarativeConnectorDefinition(
         Require(operation.Query == null || operation.Query.Count <= 12 &&
             operation.Query.All(pair => IsSlug(pair.Key) || IsQueryName(pair.Key)) &&
             operation.Query.Values.All(binding => binding != null &&
-                (binding.Literal is { Length: <= 200 } && binding.Input == null ||
-                 isSearch && binding.Literal == null && binding.Input == "title")),
+                (binding.Literal is { Length: <= 200 } && binding.Input == null && binding.Prefix == null ||
+                 isSearch && binding.Literal == null && binding.Input == "title" &&
+                 (binding.Prefix == null || binding.Prefix.Length <= 64 && !binding.Prefix.Any(char.IsControl)))),
             "Invalid query binding.");
         Require(operation.RequestsPerHour is null or (>= 1 and <= 3600), "Invalid connector request quota.");
         Require(Auth.Placement != "query" ||
@@ -152,6 +228,7 @@ internal sealed record DeclarativeConnectorDefinition(
             (mapping.SeriesTitle == null || IsPointer(mapping.SeriesTitle)) &&
             (mapping.IssueNumber == null || IsPointer(mapping.IssueNumber)) &&
             (mapping.Publisher == null || IsPointer(mapping.Publisher)) &&
+            (mapping.PublisherId == null || IsPointer(mapping.PublisherId)) &&
             (mapping.IssueCount == null || IsPointer(mapping.IssueCount)) &&
             (mapping.SourceUrl == null || IsPointer(mapping.SourceUrl)) &&
             mapping.OverviewFormat is null or "html" &&
@@ -287,11 +364,12 @@ internal sealed record ConnectorOperation(string Method, string Path, ConnectorR
 {
     internal ConnectorTitleParser? TitleParser { get; set; }
 }
-internal sealed record ConnectorQueryBinding(string? Input = null, string? Literal = null);
+internal sealed record ConnectorQueryBinding(string? Input = null, string? Literal = null, string? Prefix = null);
 internal sealed record ConnectorResultMapping(string Id, string Title, string? IdPrefix = null, string? Year = null,
     string? Overview = null, ConnectorCoverMapping? Poster = null, ConnectorArtworkMapping? AlternateArtwork = null,
     ConnectorArtworkUrlMapping? PosterUrl = null, string? SeriesTitle = null, string? IssueNumber = null,
-    string? SourceUrl = null, string? OverviewFormat = null, string? Publisher = null, string? IssueCount = null);
+    string? SourceUrl = null, string? OverviewFormat = null, string? Publisher = null, string? IssueCount = null,
+    string? PublisherId = null);
 internal sealed record ConnectorArtworkUrlMapping(string Full, string? Thumbnail = null);
 internal sealed record ConnectorCoverMapping(string ValuePointer, string Thumbnail, string Full);
 internal sealed record ConnectorArtworkMapping(string ItemsPointer, string? Thumbnail = null, string? Full = null,

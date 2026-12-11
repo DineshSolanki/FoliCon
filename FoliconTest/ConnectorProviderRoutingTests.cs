@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using FoliCon.Models.Data;
 using FoliCon.Models.Enums;
 using FoliCon.Modules.Configuration;
@@ -55,6 +56,46 @@ public sealed class ConnectorProviderRoutingTests : IDisposable
         var unavailable = await registry.SearchAsync("fixture-comic", title, preferredConnectorId: "removed");
         Assert.Equal(ConnectorSearchStatus.Unavailable, unavailable.Status);
         Assert.Empty(requests);
+    }
+
+    [Fact]
+    public async Task FindOptionsGroupOperationsAndRouteOnlyToProvidersThatDeclareTheOption()
+    {
+        using var http = new HttpClient(new FixtureHandler(uri =>
+        {
+            Assert.Equal("first.example.test", uri.Host);
+            Assert.Equal("/archives", uri.AbsolutePath);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"items":[{"id":"42","title":"Archive edition"}]}""")
+            };
+        }));
+        WriteManifest("a-first", "first.example.test");
+        WriteManifest("b-second", "second.example.test");
+        var path = Path.Combine(_fixture.FullName, "a-first", "connector.json");
+        var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+        manifest["mediaKinds"]!.AsArray().Add(JsonNode.Parse("""{"id":"fixture-archive","displayName":"Archive"}"""));
+        manifest["findOptions"] = JsonNode.Parse("""
+            [{"mediaType":"fixture-comic","kind":"fixture-archive","displayName":"Archive editions",
+              "description":"Search archived comic editions."}]
+            """);
+        var operations = manifest["operations"]!.DeepClone();
+        operations["search"]!["path"] = "/archives";
+        manifest["operationsByKind"] = new JsonObject { ["fixture-archive"] = operations };
+        File.WriteAllText(path, manifest.ToJsonString());
+
+        var registry = new ConnectorRegistry(new DeclarativeConnectorTransport(http));
+        registry.LoadDefinitions(_fixture.FullName);
+        Assert.Equal("fixture-comic", Assert.Single(registry.CommunitySearchModes).Id);
+        var option = Assert.Single(registry.GetFindOptions("fixture-comic"));
+        Assert.Equal("Archive editions", option.DisplayName);
+        Assert.Equal("Search archived comic editions.", registry.GetFindOption(option.Kind, "a-first").Description);
+        Assert.Equal("a-first", Assert.Single(registry.GetSearchProviders(option.Kind)).Id);
+        var title = new ParsedTitle("Fixture comic", IdType.None, "", 0);
+        var result = await registry.SearchAsync(option.Kind, title);
+        Assert.Equal(new MediaReference("a-first", "fixture-archive", "42"), Assert.Single(result.Items).Reference);
+        Assert.Equal(ConnectorSearchStatus.Unavailable,
+            (await registry.SearchAsync(option.Kind, title, preferredConnectorId: "b-second")).Status);
     }
 
     [Fact]

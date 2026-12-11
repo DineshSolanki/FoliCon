@@ -823,24 +823,27 @@
                                   IsTextSearchEnabled="True" TextSearch.TextPath="DisplayName"
                                   SelectedValuePath="Id" SelectedValue="{Binding SearchMode, Mode=TwoWay}" />
                             <DockPanel Margin="0,6,0,0"
-                                       Visibility="{Binding ShowComicSearchScope, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <TextBlock x:Name="ComicScopeLabel" DockPanel.Dock="Left" Text="Find"
+                                       Visibility="{Binding ShowFindOptions, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock x:Name="ComicScopeLabel" DockPanel.Dock="Left"
+                                           Text="{extension:Lang Key={x:Static langs:LangKeys.ConnectorFind}}"
                                            FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0"
                                            Foreground="{DynamicResource SecondaryTextBrush}" />
                                 <ComboBox x:Name="ComicSearchScopePicker" MinHeight="28"
                                           AutomationProperties.LabeledBy="{Binding ElementName=ComicScopeLabel}"
-                                          SelectedIndex="{Binding ComicSearchScopeIndex, Mode=TwoWay}">
-                                    <ComboBoxItem Content="Volumes" />
-                                    <ComboBoxItem Content="Issues" />
-                                </ComboBox>
+                                          ItemsSource="{Binding FindOptions}" DisplayMemberPath="DisplayName"
+                                          SelectedValuePath="Id" SelectedValue="{Binding SelectedFindKind, Mode=TwoWay}" />
                             </DockPanel>
-                            <TextBlock x:Name="SearchProviderLabel" Text="{Binding SearchProviderName, StringFormat='Provider: {0}'}"
+                            <TextBlock x:Name="FindOptionDescription" Text="{Binding FindOptionDescription}"
+                                       FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Visibility="{Binding HasFindOptionDescription, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <TextBlock x:Name="SearchProviderLabel" Text="{Binding SearchProviderLabelText}"
                                    FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
                                    Visibility="{Binding ShowSearchProviderPicker, Converter={StaticResource InvertedBoolToVis}}"
                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding SearchProviderName}" Margin="0,4,0,0" />
                             <StackPanel Visibility="{Binding ShowSearchProviderPicker, Converter={StaticResource BoolToVisibilityConverter}}"
                                         Margin="0,8,0,0">
-                                <TextBlock x:Name="SearchProviderPickerLabel" Text="Provider"
+                                <TextBlock x:Name="SearchProviderPickerLabel" Text="{extension:Lang Key={x:Static langs:LangKeys.ConnectorProvider}}"
                                            Style="{StaticResource SectionHeaderStyle}" Margin="0,0,0,6" />
                                 <ComboBox x:Name="SearchProviderPicker"
                                           AutomationProperties.LabeledBy="{Binding ElementName=SearchProviderPickerLabel}"

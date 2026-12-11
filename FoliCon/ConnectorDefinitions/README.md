@@ -45,6 +45,18 @@ The app reads [the release catalog](../../distribution/connectors/catalog.json) 
 
 The [Comic Vine definition](comic-vine/connector.json) adds **Comics** with **Volumes** selected by default. A folder such as Batman v2016 searches for Batman and matches the volume's start year. Volume results show the publisher and issue count. Select **Issues** for queries such as Batman #50. CLI launches accept --mode comic-volume for volumes, while --mode comic continues to search issues. FoliCon saves the selected volume or issue ID and uses its corresponding endpoint when reopening a folder.
 
+For an existing hierarchy such as DC > Batman > Batman v2016, choose **Publisher & series** and select the DC folder. Pick the publisher's artwork, then choose a representative cover for each immediate series folder. Volume and issue folders deeper in the hierarchy are untouched. CLI launches can use `--mode comic-publisher`.
+
+A connector can add a **Find** option by declaring its kind under `mediaKinds`, defining any endpoint overrides under `operationsByKind`, and adding an entry to `findOptions`. The entry's `mediaType` groups it in the main picker, `kind` identifies its operation and saved provider preference, and `displayName` labels the Find entry. Use `isDefault` for one option per media type. Comics opens on Volumes whenever that option is available. Providers share a Find entry when they use the same kind, media type, and workflow.
+
+For **Publisher & series**, the option's `kind` searches publishers and `seriesKind` searches for representative covers through the same provider. The series mappings supply `publisherId` using the same ID as the publisher result. Optional `skipTitleKinds` checks the declared title patterns before treating an immediate child folder as a series. FoliCon applies artwork to the selected publisher and eligible immediate series folders.
+
+An optional `description` displays below Find when the option is selected. When multiple providers share an option, the description comes from the selected provider, or from the first provider used by Automatic.
+
+Find options can supply a `translations` object keyed by language tag. Each entry can translate `displayName`, `description`, or both. FoliCon resolves each field separately using the selected UI culture, then its parent cultures, then the base text in the definition. For example, Spanish uses `es-MX` before `es`. Option and provider IDs stay fixed across languages. Translate shared controls such as Find and Provider in FoliCon's language resources.
+
+A title query binding can add a fixed `prefix` before URL encoding, such as `name:` for Comic Vine's publisher filter. Marketplace packages that use `findOptions` should declare the first FoliCon version that supports it as their minimum app version.
+
 Choose **Comic Vine** under **Settings → Connector credentials** to add or update your personal key. Previously saved Comic Vine keys are carried forward. Cover requests use the published artwork URLs. Results link back to the appropriate Comic Vine page.
 
 Comic Vine publishes its API for non-commercial use. See the [Comic Vine API page](https://comicvine.gamespot.com/api/) for account setup and terms and the [API reference](https://comicvine.gamespot.com/api/documentation) for supported fields.

@@ -45,6 +45,49 @@
         "additionalProperties": false
       }
     },
+    "findOptions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "properties": {
+          "mediaType": { "$ref": "#/$defs/kindId" },
+          "kind": { "$ref": "#/$defs/kindId" },
+          "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "description": { "type": "string", "minLength": 1, "maxLength": 160 },
+          "translations": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 32,
+            "propertyNames": {
+              "pattern": "^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$",
+              "maxLength": 35
+            },
+            "additionalProperties": {
+              "type": "object",
+              "minProperties": 1,
+              "properties": {
+                "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+                "description": { "type": "string", "minLength": 1, "maxLength": 160 }
+              },
+              "additionalProperties": false
+            }
+          },
+          "isDefault": { "type": "boolean" },
+          "seriesKind": { "$ref": "#/$defs/kindId" },
+          "skipTitleKinds": {
+            "type": "array",
+            "maxItems": 8,
+            "uniqueItems": true,
+            "items": { "$ref": "#/$defs/kindId" }
+          }
+        },
+        "required": ["mediaType", "kind", "displayName"],
+        "dependentRequired": { "skipTitleKinds": ["seriesKind"] },
+        "additionalProperties": false
+      }
+    },
     "apiOrigin": {
       "type": "string",
       "pattern": "^https://[^/?#]+/?$"
@@ -203,6 +246,10 @@
                     "properties": {
                       "input": {
                         "const": "title"
+                      },
+                      "prefix": {
+                        "type": "string",
+                        "maxLength": 64
                       }
                     },
                     "required": [
@@ -409,6 +456,11 @@
   ],
   "additionalProperties": false,
   "$defs": {
+    "kindId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
     "mapping": {
       "type": "object",
       "properties": {
@@ -432,6 +484,11 @@
           "maxLength": 200
         },
         "publisher": {
+          "type": "string",
+          "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
+          "maxLength": 200
+        },
+        "publisherId": {
           "type": "string",
           "pattern": "^(?:/(?:[^~/\\u0000-\\u001f]|~[01])*)+$",
           "maxLength": 200

@@ -77,6 +77,8 @@ public class LangProvider : INotifyPropertyChanged
         OnPropertyChanged(nameof(Close));
         OnPropertyChanged(nameof(ClosingApplication));
         OnPropertyChanged(nameof(Configuration));
+        OnPropertyChanged(nameof(ConnectorFind));
+        OnPropertyChanged(nameof(ConnectorProvider));
         OnPropertyChanged(nameof(Confirm));
         OnPropertyChanged(nameof(ConfirmExplorerRestart));
         OnPropertyChanged(nameof(ConfirmIconDeletion));
@@ -860,6 +862,8 @@ public class LangProvider : INotifyPropertyChanged
     public string Russian => Lang.Russian;
     public string Save => Lang.Save;
     public string SearchMode => Lang.SearchMode;
+    public string ConnectorFind => GetLang(LangKeys.ConnectorFind);
+    public string ConnectorProvider => GetLang(LangKeys.ConnectorProvider);
     public string SearchResult => Lang.SearchResult;
     public string Searching => Lang.Searching;
     public string SearchingWithCount => Lang.SearchingWithCount;
@@ -1524,6 +1528,14 @@ public static class LangKeys
     public static readonly string Russian = nameof(Russian);
     public static readonly string Save = nameof(Save);
     public static readonly string SearchMode = nameof(SearchMode);
+    public const string ConnectorFind = nameof(ConnectorFind);
+    public const string ConnectorProvider = nameof(ConnectorProvider);
+    public const string ConnectorProviderLabel = nameof(ConnectorProviderLabel);
+    public const string ConnectorProviderCount = nameof(ConnectorProviderCount);
+    public const string ConnectorAutomaticSetup = nameof(ConnectorAutomaticSetup);
+    public const string ConnectorAutomaticFirst = nameof(ConnectorAutomaticFirst);
+    public const string ConnectorProviderNeedsKey = nameof(ConnectorProviderNeedsKey);
+    public const string ConnectorProviderUnavailable = nameof(ConnectorProviderUnavailable);
     public static readonly string SearchResult = nameof(SearchResult);
     public static readonly string Searching = nameof(Searching);
     public static readonly string SearchingWithCount = nameof(SearchingWithCount);
