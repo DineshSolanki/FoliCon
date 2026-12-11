@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json.Serialization;
 using JsonSerializer = System.Text.Json.JsonSerializer;
@@ -39,16 +40,19 @@ internal sealed class ConnectorRepository
     };
 
     private readonly Uri _catalogUri;
+    private readonly Uri? _supplementalCatalogUri;
     private readonly DeclarativeConnectorTransport _transport;
     private readonly Version _appVersion;
 
     internal static ConnectorRepository ForCurrentApp() => new(
         new Uri($"{OverlayConstants.defaultBaseUrl}/connectors/catalog.json"),
-        typeof(ConnectorRepository).Assembly.GetName().Version!);
+        typeof(ConnectorRepository).Assembly.GetName().Version!,
+        supplementalCatalogUri: new Uri($"{OverlayConstants.defaultBaseUrl}/connectors/catalog-5.4.1.json"));
 
     internal bool IsCompatible(ConnectorCatalogEntry entry) => entry.IsCompatible(_appVersion);
 
-    public ConnectorRepository(Uri catalogUri, Version appVersion, DeclarativeConnectorTransport? transport = null)
+    public ConnectorRepository(Uri catalogUri, Version appVersion, DeclarativeConnectorTransport? transport = null,
+        Uri? supplementalCatalogUri = null)
     {
         if (!DeclarativeConnectorTransport.IsPublicHttpsUri(catalogUri) || catalogUri.Query.Length != 0)
         {
@@ -56,13 +60,42 @@ internal sealed class ConnectorRepository
         }
 
         _catalogUri = catalogUri;
+        if (supplementalCatalogUri != null && (!DeclarativeConnectorTransport.IsPublicHttpsUri(supplementalCatalogUri) ||
+            supplementalCatalogUri.Query.Length != 0 || new Uri(supplementalCatalogUri, ".") != new Uri(catalogUri, ".")))
+        {
+            throw new ArgumentException("The supplemental catalog must be in the same HTTPS directory.", nameof(supplementalCatalogUri));
+        }
+
+        _supplementalCatalogUri = supplementalCatalogUri;
         _appVersion = appVersion;
         _transport = transport ?? new DeclarativeConnectorTransport();
     }
 
     public async Task<IReadOnlyList<ConnectorCatalogEntry>> FetchCatalogAsync(CancellationToken token = default)
     {
-        var bytes = await _transport.GetJsonAsync(_catalogUri, _catalogUri, token).ConfigureAwait(false);
+        var current = await ReadCatalogAsync(_catalogUri, token).ConfigureAwait(false);
+        if (_supplementalCatalogUri == null)
+        {
+            return current;
+        }
+
+        try
+        {
+            var supplemental = await ReadCatalogAsync(_supplementalCatalogUri, token).ConfigureAwait(false);
+            return current.Concat(supplemental).GroupBy(entry => entry.Id, StringComparer.Ordinal)
+                .Select(versions => versions.OrderByDescending(IsCompatible)
+                    .ThenByDescending(entry => Version.Parse(entry.Version)).First())
+                .ToArray();
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return current;
+        }
+    }
+
+    private async Task<IReadOnlyList<ConnectorCatalogEntry>> ReadCatalogAsync(Uri catalogUri, CancellationToken token)
+    {
+        var bytes = await _transport.GetJsonAsync(catalogUri, _catalogUri, token).ConfigureAwait(false);
         var catalog = JsonSerializer.Deserialize<Catalog>(bytes, CatalogJson);
         if (catalog is not { SchemaVersion: 1, Connectors.Length: <= 300 })
         {

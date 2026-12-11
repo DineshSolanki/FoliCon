@@ -22,7 +22,8 @@ internal enum ConnectorSearchStatus
 }
 
 internal sealed record ConnectorSearchResult(IReadOnlyList<ConnectorMedia> Items, int TotalCount,
-    ConnectorSearchStatus Status, string ConnectorId = null)
+    ConnectorSearchStatus Status, string ConnectorId = null,
+    Func<CancellationToken, Task<ConnectorSearchResult>> NextPage = null)
 {
     public static ConnectorSearchResult FromItems(IReadOnlyList<ConnectorMedia> items, int? totalCount = null) =>
         items.Count == 0
@@ -33,7 +34,11 @@ internal sealed record ConnectorSearchResult(IReadOnlyList<ConnectorMedia> Items
 
     public ConnectorSearchResult RestrictToPublisher(string publisherId) => publisherId == null || Items.Count == 0
         ? this
-        : FromItems(Items.Where(item => item.PublisherId == publisherId).ToArray()) with { ConnectorId = ConnectorId };
+        : FromItems(Items.Where(item => item.PublisherId == publisherId).ToArray()) with
+        {
+            ConnectorId = ConnectorId,
+            NextPage = NextPage == null ? null : async token => (await NextPage(token)).RestrictToPublisher(publisherId)
+        };
 }
 
 internal interface IMediaConnector
@@ -310,7 +315,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         {
             token.ThrowIfCancellationRequested();
             outcome = await SearchWithAsync(connector.Id, _ => connector.SearchAsync(mode, title, token));
-            if (outcome.Status is not (ConnectorSearchStatus.Empty or ConnectorSearchStatus.RateLimited))
+            if (outcome.NextPage != null || outcome.Status is not (ConnectorSearchStatus.Empty or ConnectorSearchStatus.RateLimited))
             {
                 break;
             }
@@ -338,18 +343,25 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     public Task<List<MediaVideo>> GetVideosAsync(MediaReference reference) =>
         GetConnector(reference.ConnectorId)?.GetVideosAsync(reference) ?? Task.FromResult<List<MediaVideo>>([]);
 
-    private async Task<ConnectorSearchResult> SearchWithAsync(string id,
+    private Task<ConnectorSearchResult> SearchWithAsync(string id,
         Func<IMediaConnector, Task<ConnectorSearchResult>> search)
     {
         var connector = GetConnector(id);
-        if (connector == null)
-        {
-            return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Unavailable) with { ConnectorId = id };
-        }
+        return connector == null
+            ? Task.FromResult(ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Unavailable) with { ConnectorId = id })
+            : ReadResultsAsync(id, () => search(connector));
+    }
 
+    private static async Task<ConnectorSearchResult> ReadResultsAsync(string id, Func<Task<ConnectorSearchResult>> read)
+    {
         try
         {
-            return (await search(connector)) with { ConnectorId = id };
+            var result = await read();
+            return result with
+            {
+                ConnectorId = id,
+                NextPage = result.NextPage == null ? null : token => ReadResultsAsync(id, () => result.NextPage(token))
+            };
         }
         catch (HttpRequestException ex)
         {

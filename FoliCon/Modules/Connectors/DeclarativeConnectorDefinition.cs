@@ -199,8 +199,19 @@ internal sealed record DeclarativeConnectorDefinition(
         Require(operation.RequestsPerHour is null or (>= 1 and <= 3600), "Invalid connector request quota.");
         Require(Auth.Placement != "query" ||
             operation.Query?.Keys.Any(key => key.Equals(Auth.Name, StringComparison.OrdinalIgnoreCase)) != true,
-            "API keys are injected by FoliCon and must not also appear in query bindings.");        Require(!isSearch || operation.Query?.Values.Any(binding => binding.Input == "title") == true,
+            "API keys are injected by FoliCon and must not also appear in query bindings.");
+        Require(!isSearch || operation.Query?.Values.Any(binding => binding.Input == "title") == true,
             "Search requires a title query binding.");
+        if (operation.Pagination is { } paging)
+        {
+            var fields = new[] { paging.PageParameter, paging.PageSizeParameter };
+            Require(isSearch && paging.PageSize is >= 1 and <= 50 && fields.All(IsQueryName) &&
+                fields.Distinct(StringComparer.OrdinalIgnoreCase).Count() == fields.Length &&
+                fields.All(field =>
+                    (Auth.Placement != "query" || !field.Equals(Auth.Name, StringComparison.OrdinalIgnoreCase)) &&
+                    operation.Query?.Keys.Contains(field, StringComparer.OrdinalIgnoreCase) != true),
+                "Search pagination requires distinct, unused query parameters and a page size from 1 to 50.");
+        }
         Require(isSearch ? IsPointer(operation.ItemsPointer) : operation.ItemsPointer == null,
             "Only search has an items selector.");
         Require(operation.TotalPointer == null || isSearch && IsPointer(operation.TotalPointer),
@@ -358,9 +369,11 @@ internal sealed record ConnectorAuthentication(string Type, string? Placement = 
 internal sealed record ConnectorResponseStatus(string Pointer, int Success, int[]? AuthenticationErrors = null,
     int[]? NotFound = null, int[]? RateLimited = null);
 internal sealed record ConnectorOperations(ConnectorOperation Search, ConnectorOperation LookupById);
+internal sealed record ConnectorPagination(string PageParameter, string PageSizeParameter, int PageSize);
 internal sealed record ConnectorOperation(string Method, string Path, ConnectorResultMapping Mapping,
     Dictionary<string, ConnectorQueryBinding>? Query = null, string? ItemsPointer = null, string? TotalPointer = null,
-    string? ResultPointer = null, int? RequestsPerHour = null, bool MatchTitleYear = false, string[]? TitlePatterns = null)
+    string? ResultPointer = null, int? RequestsPerHour = null, bool MatchTitleYear = false, string[]? TitlePatterns = null,
+    ConnectorPagination? Pagination = null)
 {
     internal ConnectorTitleParser? TitleParser { get; set; }
 }

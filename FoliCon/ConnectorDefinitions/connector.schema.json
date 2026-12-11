@@ -286,6 +286,16 @@
             "matchTitleYear": {
               "type": "boolean"
             },
+            "pagination": {
+              "type": "object",
+              "properties": {
+                "pageParameter": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$" },
+                "pageSizeParameter": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$" },
+                "pageSize": { "type": "integer", "minimum": 1, "maximum": 50 }
+              },
+              "required": ["pageParameter", "pageSizeParameter", "pageSize"],
+              "additionalProperties": false
+            },
             "titlePatterns": {
               "type": "array",
               "minItems": 1,

@@ -1211,7 +1211,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     private async Task<(bool dialogResult, bool skipAll)> ProcessResultsAsync(string itemTitle,
         ConnectorSearchResult response, string fullFolderPath, string parsedTitle, bool savedSelection)
     {
-        if (response.TotalCount == 1 && !IsPosterWindowShown)
+        if (response.TotalCount == 1 && response.NextPage == null && !IsPosterWindowShown)
         {
             return (await ProcessSingleResultCaseAsync(itemTitle, response.Items[0], fullFolderPath), false);
         }
@@ -1221,7 +1221,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             return (false, false);
         }
 
-        if (response.TotalCount == 0)
+        if (response.TotalCount == 0 && response.NextPage == null)
         {
             MessageBox.Show(CustomMessageBox.Info(PosterSearchStatusMessage.Get(response, itemTitle, _posterWorkflow!.Connectors),
                 Lang.NoResultFound));

@@ -11,6 +11,8 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     private static readonly TimeSpan LiveSearchDelay = TimeSpan.FromMilliseconds(220);
     private int _searchVersion;
     private CancellationTokenSource _searchCancellation;
+    private CancellationTokenSource _providerPageCancellation;
+    private Func<CancellationToken, Task<ConnectorSearchResult>> _nextProviderPage;
     private CancellationTokenSource _overviewCancellation;
     private readonly SemaphoreSlim _previewSlots = new(2);
     private readonly Dictionary<ListItem, CancellationTokenSource> _pendingResultPreviews = [];
@@ -135,6 +137,8 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         ? $"{ResultListViewData.Data.Count} / {_orderedResults.Length}"
         : "";
     public int AvailableResultCount => _orderedResults.Length;
+    public bool HasNextProviderPage => _nextProviderPage != null;
+    public string ProviderPageError { get; private set => SetProperty(ref field, value); }
 
     #endregion Properties
 
@@ -146,6 +150,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     public DelegateCommand SearchAgainCommand { get; }
     public DelegateCommand ResetPosterCommand { get; }
     public DelegateCommand<string> SortCommand { get; }
+    public DelegateCommand LoadMoreResultsCommand { get; }
 
     #endregion Commands
 
@@ -158,6 +163,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         PickCommand = new DelegateCommand<MouseButtonEventArgs>(PickMethod);
         ResetPosterCommand = new DelegateCommand(ResetPoster);
         SortCommand = new DelegateCommand<string>(SortMethod);
+        LoadMoreResultsCommand = new DelegateCommand(() => _ = LoadNextProviderPageAsync(), CanLoadProviderPage);
         SkipAllCommand = new DelegateCommand(delegate
         {
             CloseDialog("false", true);
@@ -188,6 +194,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         _acceptLiveSearch = false;
         _searchVersion++;
         _searchCancellation?.Cancel();
+        _providerPageCancellation?.Cancel();
         _overviewCancellation?.Cancel();
         CancelResultPreviews();
         _overviewSelection = null;
@@ -212,7 +219,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         SearchAgainTitle = SearchTitle;
         _acceptLiveSearch = true;
         FileList = FileUtils.GetFileNamesFromFolder(_fullFolderPath);
-        if (result.Items.Count > 0)
+        if (result.Items.Count > 0 || result.NextPage != null)
         {
             LoadData(result);
         }
@@ -239,33 +246,38 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     {
         CancelResultPreviews();
         _failedResultPreviews.Clear();
-        _rankedResults = result.Items.Select(item => new ListItem
-        {
-            ConnectorMedia = item,
-            SearchProviderName = _connectors.ProviderName(item.Reference.ConnectorId),
-            ConnectorMediaKindLabel = _connectors.MediaKindName(item.Reference.Kind),
-            Id = item.Reference.ItemId,
-            Title = item.Title,
-            Year = item.Year?.ToString(CultureInfo.InvariantCulture) ?? "",
-            Rating = item.Rating?.ToString(CultureInfo.CurrentCulture) ?? "",
-            Overview = item.Overview,
-            Poster = string.IsNullOrEmpty(item.Poster?.ThumbnailUrl) ? null : item.Poster.ThumbnailUrl,
-            MediaType = item.Reference.Kind switch
-            {
-                MediaTypes.movie => MediaType.Movie,
-                MediaTypes.tv => MediaType.Tv,
-                _ => MediaType.Unknown
-            }
-        }).ToArray();
+        _nextProviderPage = result.NextPage;
+        ProviderPageError = null;
+        _rankedResults = result.Items.Select(CreateResultItem).ToArray();
         _orderedResults = _rankedResults;
         CurrentSort = defaultSortKey;
         ResetResultPage();
         RaisePropertyChanged(nameof(AvailableResultCount));
+        RefreshProviderPageControls();
     }
 
-    private void ResetResultPage(ListItem selected = null)
+    private ListItem CreateResultItem(ConnectorMedia item) => new()
     {
-        var page = new ObservableCollection<ListItem>(_orderedResults.Take(ResultPageSize));
+        ConnectorMedia = item,
+        SearchProviderName = _connectors.ProviderName(item.Reference.ConnectorId),
+        ConnectorMediaKindLabel = _connectors.MediaKindName(item.Reference.Kind),
+        Id = item.Reference.ItemId,
+        Title = item.Title,
+        Year = item.Year?.ToString(CultureInfo.InvariantCulture) ?? "",
+        Rating = item.Rating?.ToString(CultureInfo.CurrentCulture) ?? "",
+        Overview = item.Overview,
+        Poster = string.IsNullOrEmpty(item.Poster?.ThumbnailUrl) ? null : item.Poster.ThumbnailUrl,
+        MediaType = item.Reference.Kind switch
+        {
+            MediaTypes.movie => MediaType.Movie,
+            MediaTypes.tv => MediaType.Tv,
+            _ => MediaType.Unknown
+        }
+    };
+
+    private void ResetResultPage(ListItem selected = null, int visibleCount = ResultPageSize)
+    {
+        var page = new ObservableCollection<ListItem>(_orderedResults.Take(visibleCount));
         ResultListViewData.Data = page;
         ResultListViewData.SelectedItem = page.Contains(selected) ? selected : page.FirstOrDefault();
         RaisePropertyChanged(nameof(ResultPageCount));
@@ -289,6 +301,95 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         if (end > shown)
         {
             RaisePropertyChanged(nameof(ResultPageCount));
+        }
+    }
+
+    private bool CanLoadProviderPage() => _acceptLiveSearch && HasNextProviderPage &&
+        _providerPageCancellation == null && _searchCancellation == null;
+
+    private void RefreshProviderPageControls()
+    {
+        RaisePropertyChanged(nameof(HasNextProviderPage));
+        LoadMoreResultsCommand.RaiseCanExecuteChanged();
+    }
+
+    internal async Task LoadNextProviderPageAsync(bool retry = true)
+    {
+        if (!CanLoadProviderPage() || !retry && ProviderPageError != null)
+        {
+            return;
+        }
+
+        if (ResultListViewData.Data.Count < _orderedResults.Length)
+        {
+            if (retry)
+            {
+                AppendResultPage();
+            }
+
+            return;
+        }
+
+        var version = _searchVersion;
+        using var request = new CancellationTokenSource();
+        _providerPageCancellation = request;
+        ProviderPageError = null;
+        RefreshProviderPageControls();
+        try
+        {
+            var page = await _nextProviderPage(request.Token);
+            if (request.IsCancellationRequested || version != _searchVersion)
+            {
+                return;
+            }
+
+            if (page.Status is not (ConnectorSearchStatus.Empty or ConnectorSearchStatus.Found))
+            {
+                ProviderPageError = PosterSearchStatusMessage.Get(page, SearchAgainTitle, _connectors);
+                return;
+            }
+
+            var seen = _rankedResults.Select(item => item.ConnectorMedia.Reference).ToHashSet();
+            var added = page.Items.Where(item => seen.Add(item.Reference)).Select(CreateResultItem).ToArray();
+            _nextProviderPage = page.NextPage;
+            if (added.Length > 0)
+            {
+                var selected = ResultListViewData.SelectedItem;
+                _rankedResults = [.. _rankedResults, .. added];
+                _orderedResults = SortLoadedResults(CurrentSort);
+                if (CurrentSort == defaultSortKey)
+                {
+                    AppendResultPage();
+                    if (selected == null)
+                    {
+                        ResultListViewData.SelectedItem = ResultListViewData.Data.FirstOrDefault();
+                    }
+                }
+                else
+                {
+                    var visibleCount = Math.Max(ResultListViewData.Data.Count + ResultPageSize,
+                        Array.IndexOf(_orderedResults, selected) + 1);
+                    ResetResultPage(selected, visibleCount);
+                }
+
+                RaisePropertyChanged(nameof(AvailableResultCount));
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Could not load the next connector search page");
+            if (version == _searchVersion)
+            {
+                ProviderPageError = Lang.NetworkError;
+            }
+        }
+        finally
+        {
+            _providerPageCancellation = null;
+            RefreshProviderPageControls();
         }
     }
 
@@ -384,7 +485,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
                 return;
             }
 
-            if (result.Items.Count > 0)
+            if (result.Items.Count > 0 || result.NextPage != null)
             {
                 LoadData(result);
             }
@@ -412,6 +513,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             }
 
             IsBusy = false;
+            RefreshProviderPageControls();
         }
     }
     private void SortMethod(string sortKey)
@@ -423,16 +525,17 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
         _sortDescending = CurrentSort == sortKey ? !_sortDescending : sortKey != "Title";
         CurrentSort = sortKey;
-        _orderedResults = sortKey switch
-        {
-            "Rating" => SortResults(item => item.NumericRating),
-            "Year" => SortResults(item => item.NumericYear),
-            "Title" => SortResults(item => item.Title),
-            _ => _rankedResults
-        };
-
+        _orderedResults = SortLoadedResults(sortKey);
         ResetResultPage(ResultListViewData.SelectedItem);
     }
+
+    private ListItem[] SortLoadedResults(string sortKey) => sortKey switch
+    {
+        "Rating" => SortResults(item => item.NumericRating),
+        "Year" => SortResults(item => item.NumericYear),
+        "Title" => SortResults(item => item.Title),
+        _ => _rankedResults
+    };
 
     private ListItem[] SortResults<TKey>(Func<ListItem, TKey> key) => (_sortDescending
         ? _rankedResults.OrderByDescending(key)
@@ -442,8 +545,10 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     {
         var version = ++_searchVersion;
         _searchCancellation?.Cancel();
+        _providerPageCancellation?.Cancel();
         using var request = new CancellationTokenSource();
         _searchCancellation = request;
+        RefreshProviderPageControls();
         try
         {
             if (!immediate)
@@ -469,7 +574,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
                 return;
             }
 
-            if (result.Items.Count > 0)
+            if (result.Items.Count > 0 || result.NextPage != null)
             {
                 LoadData(result);
             }
@@ -490,6 +595,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             if (ReferenceEquals(_searchCancellation, request))
             {
                 _searchCancellation = null;
+                RefreshProviderPageControls();
             }
         }
     }

@@ -2,7 +2,11 @@
 
 using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using FoliCon.Models.Data;
+using FoliCon.Models.Enums;
 using FoliCon.Modules.Connectors;
 
 namespace FoliconTest;
@@ -11,6 +15,55 @@ public sealed class DeclarativeConnectorTests
 {
     private static string ReferencePath => Path.Combine(AppContext.BaseDirectory,
         "Fixtures", "Connectors", "open-library", "connector.json");
+
+    [Fact]
+    public async Task OpenLibrarySearchOnlyRequestsTheNextPageWhenInvoked()
+    {
+        var manifest = JsonNode.Parse(await File.ReadAllTextAsync(ReferencePath))!;
+        var search = manifest["operations"]!["search"]!;
+        search["query"]!.AsObject().Remove("limit");
+        search["pagination"] = JsonNode.Parse("""{"pageParameter":"page","pageSizeParameter":"limit","pageSize":2}""");
+        var definition = DeclarativeConnectorDefinition.Parse(JsonSerializer.SerializeToUtf8Bytes(manifest));
+        var pages = new List<int>();
+        using var http = new HttpClient(new PagingHandler(uri =>
+        {
+            Assert.Equal("openlibrary.org", uri.Host);
+            Assert.Contains("title=The%20Hobbit", uri.Query, StringComparison.Ordinal);
+            Assert.Contains("limit=2", uri.Query, StringComparison.Ordinal);
+            var page = uri.Query.Contains("page=1", StringComparison.Ordinal) ? 1 : 2;
+            pages.Add(page);
+            return page == 1
+                ? """{"numFound":3,"docs":[{"key":"/works/OL1W","title":"The Hobbit"},{"key":"/works/OL2W","title":"The Hobbit Companion"}]}"""
+                : """{"numFound":3,"docs":[{"key":"/works/OL3W","title":"A Guide to The Hobbit"}]}""";
+        }));
+        var connector = new DeclarativeMediaConnector(definition, new DeclarativeConnectorTransport(http));
+
+        var first = await connector.SearchAsync("book", new ParsedTitle("The Hobbit", IdType.None, "", 0));
+        Assert.Equal([1], pages);
+        Assert.Equal(3, first.TotalCount);
+        Assert.Equal(2, first.Items.Count);
+        Assert.NotNull(first.NextPage);
+
+        var second = await first.NextPage!(CancellationToken.None);
+        Assert.Equal([1, 2], pages);
+        Assert.Equal(new MediaReference("open-library", "book", "OL3W"), Assert.Single(second.Items).Reference);
+        Assert.Null(second.NextPage);
+    }
+
+    [Fact]
+    public void RejectsPageParametersThatCollideWithExistingQueryBindings()
+    {
+        var manifest = JsonNode.Parse(File.ReadAllText(ReferencePath))!;
+        manifest["operations"]!["search"]!["pagination"] =
+            JsonNode.Parse("""{"pageParameter":"page","pageSizeParameter":"limit","pageSize":2}""");
+        Assert.Throws<InvalidDataException>(() => DeclarativeConnectorDefinition.Parse(JsonSerializer.SerializeToUtf8Bytes(manifest)));
+    }
+
+    private sealed class PagingHandler(Func<Uri, string> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(respond(request.RequestUri!)) });
+    }
 
     [Fact]
     public async Task DiscoversTheReferenceDefinitionAndPreservesItsOpaqueSavedId()

@@ -7,7 +7,8 @@ public static class DialogServiceExtensions
 
     public static void ShowSearchResult(this IDialogService dialogService, SearchResultDialogParams searchResultDialogParams)
     {
-        Logger.Trace("ShowSearchResult called with query: {Query} and result: {@Result}", searchResultDialogParams.Query, searchResultDialogParams.SearchResult);
+        Logger.Trace("ShowSearchResult called with query: {Query} and {ResultCount} loaded results",
+            searchResultDialogParams.Query, searchResultDialogParams.SearchResult?.Items.Count ?? 0);
         var p = new DialogParameters
         {
             {"query", searchResultDialogParams.Query},

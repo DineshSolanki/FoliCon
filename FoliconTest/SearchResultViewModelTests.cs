@@ -99,6 +99,61 @@ public class SearchResultViewModelTests
     }
 
     [Fact]
+    public async Task NextProviderPageAppendsUniqueMatchesAndKeepsTheSelection()
+    {
+        var first = MakeResults("Original");
+        var next = MakeResults("New edition").Items[0];
+        next = next with { Reference = next.Reference with { ItemId = "43" } };
+        var requests = 0;
+        first = first with
+        {
+            NextPage = _ =>
+            {
+                requests++;
+                return Task.FromResult(ConnectorSearchResult.FromItems([first.Items[0], next]));
+            }
+        };
+        var vm = OpenDialog(new SearchConnector(_ => Task.FromResult(first)), first);
+        var selected = vm.ResultListViewData.SelectedItem;
+        Assert.Equal(0, requests);
+
+        await vm.LoadNextProviderPageAsync();
+
+        Assert.Equal(1, requests);
+        Assert.Same(selected, vm.ResultListViewData.SelectedItem);
+        Assert.Equal(new[] { "Original", "New edition" }, vm.ResultListViewData.Data.Select(item => item.Title));
+        Assert.False(vm.HasNextProviderPage);
+        vm.OnDialogClosed();
+    }
+
+    [Fact]
+    public async Task TypingANewTitleCancelsAnOutstandingProviderPage()
+    {
+        var page = new TaskCompletionSource<ConnectorSearchResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken pageToken = default;
+        var first = MakeResults("Original") with
+        {
+            NextPage = token =>
+            {
+                pageToken = token;
+                return page.Task;
+            }
+        };
+        var vm = OpenDialog(new SearchConnector(title => Task.FromResult(MakeResults(title))), first);
+        var pending = vm.LoadNextProviderPageAsync();
+
+        vm.SearchAgainTitle = "New title";
+        await vm.SearchAgainAsync(immediate: true);
+        page.SetResult(MakeResults("Stale page"));
+        await pending;
+
+        Assert.True(pageToken.IsCancellationRequested);
+        Assert.Equal("New title", Assert.Single(vm.ResultListViewData.Data).Title);
+        Assert.False(vm.HasNextProviderPage);
+        vm.OnDialogClosed();
+    }
+
+    [Fact]
     public void AppendingResultPagesKeepsSelectionAndGlobalSortOrder()
     {
         var candidates = ConnectorSearchResult.FromItems(Enumerable.Range(1, 32).Select(index =>

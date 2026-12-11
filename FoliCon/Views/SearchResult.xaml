@@ -414,7 +414,17 @@
                         </ListView>
 
                         <!-- Subtle Divider -->
-                        <Border Grid.Row="2" Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10,0,10" />
+                        <StackPanel Grid.Row="2">
+                            <TextBlock Text="{Binding ProviderPageError}"
+                                       Visibility="{Binding ProviderPageError, Converter={StaticResource TextToVisibilityConverter}}"
+                                       Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" />
+                            <Button Content="{extension:Lang Key={x:Static langs:LangKeys.ShowMore}}"
+                                    Command="{Binding LoadMoreResultsCommand}"
+                                    Visibility="{Binding HasNextProviderPage, Converter={StaticResource BoolToVis}}"
+                                    AutomationProperties.AutomationId="LoadMoreConnectorResultsButton"
+                                    Style="{DynamicResource ButtonDefault}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10,0,10" />
+                        </StackPanel>
 
                         <!-- Refine Search Section -->
                         <StackPanel Grid.Row="3">

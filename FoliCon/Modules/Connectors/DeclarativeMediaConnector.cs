@@ -22,6 +22,8 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
     private readonly Dictionary<string, Queue<DateTimeOffset>> _requestsByOperation = new();
     private string? _activeApiKey;
     private sealed record CachedResponse(JsonElement Document, DateTimeOffset ExpiresAt);
+    private sealed record SearchQuery(string Kind, ConnectorOperation Operation, string Title,
+        ConnectorTitleMatch? ParsedTitle, int? RequestedYear);
 
     public string Id => definition.Id;
     public string Name => definition.DisplayName;
@@ -64,16 +66,21 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
     public Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title) =>
         SearchAsync(mode, title, CancellationToken.None);
 
-    public async Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title, CancellationToken token)
+    public Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title, CancellationToken token)
     {
         var operation = definition.ForKind(mode).Search;
         var parsed = operation.TitleParser?.Parse(title.Title);
         var query = parsed is { Issue: null } ? parsed.Title : title.Title;
         var requestedYear = operation.MatchTitleYear && parsed?.Issue == null ? parsed?.Year : null;
+        return SearchPageAsync(new SearchQuery(mode, operation, query, parsed, requestedYear), 1, token);
+    }
 
+    private async Task<ConnectorSearchResult> SearchPageAsync(SearchQuery search, int page, CancellationToken token)
+    {
+        var (mode, operation, query, parsed, requestedYear) = search;
         try
         {
-            var root = await FetchJsonAsync(operation, BuildUri(operation, query, null), token).ConfigureAwait(false);
+            var root = await FetchJsonAsync(operation, BuildUri(operation, query, null, page), token).ConfigureAwait(false);
             var items = Select(root, operation.ItemsPointer);
             if (items.ValueKind != JsonValueKind.Array)
             {
@@ -87,9 +94,16 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
                 .Select(item => Map(item, operation.Mapping, mode))
                 .OfType<ConnectorMedia>().ToArray();
             var total = Select(root, operation.TotalPointer);
-            return ConnectorSearchResult.FromItems(results,
-                requestedYear == null && total.ValueKind == JsonValueKind.Number && total.TryGetInt32(out var count)
-                    ? count : null);
+            var totalCount = total.ValueKind == JsonValueKind.Number && total.TryGetInt32(out var count) && count >= 0
+                ? count : (int?)null;
+            var result = ConnectorSearchResult.FromItems(results, requestedYear == null ? totalCount : null);
+            if (operation.Pagination is { } paging && page < int.MaxValue &&
+                items.GetArrayLength() >= paging.PageSize && (totalCount == null || (long)page * paging.PageSize < totalCount))
+            {
+                return result with { NextPage = nextToken => SearchPageAsync(search, page + 1, nextToken) };
+            }
+
+            return result;
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException)
         {
@@ -298,17 +312,22 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             : System.Net.HttpStatusCode.BadGateway;
         throw new HttpRequestException("The connector provider returned an API error.", null, errorStatus);
     }
-    private Uri BuildUri(ConnectorOperation operation, string? title, string? itemId)
+    private Uri BuildUri(ConnectorOperation operation, string? title, string? itemId, int page = 1)
     {
         var path = itemId == null ? operation.Path
             : operation.Path.Replace("{id}", Uri.EscapeDataString(itemId), StringComparison.Ordinal);
         var uri = new UriBuilder(new Uri(_apiOrigin, path));
-        if (operation.Query is { Count: > 0 } query)
+        var query = (operation.Query ?? []).Select(pair =>
+            $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value.Literal ?? (pair.Value.Prefix + title))}");
+        if (operation.Pagination is { } paging)
         {
-            uri.Query = string.Join("&", query.Select(pair =>
-                $"{Uri.EscapeDataString(pair.Key)}={Uri.EscapeDataString(pair.Value.Literal ?? (pair.Value.Prefix + title))}"));
+            query = query.Concat([
+                FormattableString.Invariant($"{paging.PageParameter}={page}"),
+                FormattableString.Invariant($"{paging.PageSizeParameter}={paging.PageSize}")
+            ]);
         }
 
+        uri.Query = string.Join("&", query);
         return uri.Uri;
     }
 

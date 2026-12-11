@@ -81,6 +81,10 @@ public partial class SearchResult
             scroller.ScrollableHeight - scroller.VerticalOffset <= 72)
         {
             viewModel.AppendResultPage();
+            if (scrolledDown)
+            {
+                _ = viewModel.LoadNextProviderPageAsync(retry: false);
+            }
         }
     }
 

@@ -11,7 +11,8 @@ internal sealed class ConnectorTitleParser
     private const int MaxTitleLength = 512;
     private const int MaxPatterns = 8;
     private const int MaxPatternLength = 256;
-    private static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(50);
+    // Non-backtracking patterns still build their matching state on the first search.
+    private static readonly TimeSpan MatchTimeout = TimeSpan.FromMilliseconds(250);
     private readonly Regex[] _patterns;
 
     // Compatibility for definitions written before titlePatterns was available.

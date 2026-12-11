@@ -21,14 +21,7 @@ public sealed class ConnectorMarketplaceTests : IDisposable
     public async Task CatalogDownloadsAndActivatesACompatibleConnector()
     {
         var (entry, bytes) = Package("1.0.0");
-        var catalog = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new
-        {
-            schemaVersion = 1,
-            connectors = new[] { entry }
-        }, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
-        {
-            DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
-        });
+        var catalog = CatalogBytes(entry);
         using var client = new HttpClient(new TestHandler(request => request.RequestUri == CatalogUrl ? catalog : bytes));
         var repository = new ConnectorRepository(CatalogUrl, AppVersion, new DeclarativeConnectorTransport(client));
         var store = new ConnectorStore(_root.FullName, AppVersion);
@@ -54,6 +47,26 @@ public sealed class ConnectorMarketplaceTests : IDisposable
         await store.SetEnabledAsync(entry.Id, true);
         registry.LoadInstalledDefinitions(store);
         Assert.True(registry.KnowsSearchMode("market-book"));
+    }
+
+    [Theory]
+    [InlineData("5.4.0", true, "1.0.1")]
+    [InlineData("5.4.1", true, "1.1.0")]
+    [InlineData("5.4.1", false, "1.0.1")]
+    public async Task SupplementalCatalogSelectsTheLatestCompatibleVersion(string app, bool supplementalExists,
+        string expected)
+    {
+        var (original, _) = Package("1.0.1");
+        var (paging, _) = Package("1.1.0");
+        var supplementalUrl = new Uri(CatalogUrl, "catalog-5.4.1.json");
+        using var client = new HttpClient(new TestHandler(request => request.RequestUri == CatalogUrl
+            ? CatalogBytes(original)
+            : CatalogBytes(paging with { MinimumAppVersion = "5.4.1" }),
+            request => request.RequestUri == supplementalUrl && !supplementalExists ? HttpStatusCode.NotFound : HttpStatusCode.OK));
+        var repository = new ConnectorRepository(CatalogUrl, Version.Parse(app), new DeclarativeConnectorTransport(client),
+            supplementalUrl);
+
+        Assert.Equal(expected, Assert.Single(await repository.FetchCatalogAsync()).Version);
     }
 
     [Fact]
@@ -250,7 +263,15 @@ public sealed class ConnectorMarketplaceTests : IDisposable
             $"packages/fixture-books/{version}.json", Convert.ToHexString(SHA256.HashData(bytes))), bytes);
     }
 
-    private sealed class TestHandler(Func<HttpRequestMessage, byte[]> response) : HttpMessageHandler
+    private static byte[] CatalogBytes(params ConnectorCatalogEntry[] entries) =>
+        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion = 1, connectors = entries },
+            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
+            {
+                DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+            });
+
+    private sealed class TestHandler(Func<HttpRequestMessage, byte[]> response,
+        Func<HttpRequestMessage, HttpStatusCode>? status = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -260,7 +281,7 @@ public sealed class ConnectorMarketplaceTests : IDisposable
                 content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
             }
 
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+            return Task.FromResult(new HttpResponseMessage(status?.Invoke(request) ?? HttpStatusCode.OK) { Content = content });
         }
     }
 }
