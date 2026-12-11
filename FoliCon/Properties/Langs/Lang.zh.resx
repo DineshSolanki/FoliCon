@@ -2105,4 +2105,10 @@ and refresh Icon Cache?</value>
   <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>主强调色</value></data>
   <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>次强调色</value></data>
   <data name="ThemeStoreSwatchText" xml:space="preserve"><value>前景文字</value></data>
+  <data name="PackageInstallConnector" xml:space="preserve"><value>安装连接器</value></data>
+  <data name="PackageConnectorType" xml:space="preserve"><value>连接器</value></data>
+  <data name="PackageVersionFormat" xml:space="preserve"><value>版本：{0}</value></data>
+  <data name="PackageConnectorInstalled" xml:space="preserve"><value>连接器已安装。请在海报模式中选择对应的媒体类型。</value></data>
+  <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>此版本已安装，可在商店中管理。</value></data>
+  <data name="PackageConnectorIncompatible" xml:space="preserve"><value>此连接器版本与当前 FoliCon 版本不兼容。</value></data>
 </root>

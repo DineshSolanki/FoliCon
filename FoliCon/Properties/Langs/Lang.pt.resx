@@ -2113,4 +2113,10 @@ e renovar o cache dos Ícones?</value>
   <data name="ConnectorAutomaticFirst" xml:space="preserve"><value>Automático · primeiro {0}</value></data>
   <data name="ConnectorProviderNeedsKey" xml:space="preserve"><value>{0} · requer uma chave de API</value></data>
   <data name="ConnectorProviderUnavailable" xml:space="preserve"><value>{0} · indisponível</value></data>
+  <data name="PackageInstallConnector" xml:space="preserve"><value>Instalar conector</value></data>
+  <data name="PackageConnectorType" xml:space="preserve"><value>Conector</value></data>
+  <data name="PackageVersionFormat" xml:space="preserve"><value>Versão: {0}</value></data>
+  <data name="PackageConnectorInstalled" xml:space="preserve"><value>Conector instalado. Selecione o tipo de conteúdo no modo Póster.</value></data>
+  <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>Esta versão já está instalada. Faça a gestão na loja.</value></data>
+  <data name="PackageConnectorIncompatible" xml:space="preserve"><value>Esta versão do conector não é compatível com esta versão do FoliCon.</value></data>
 </root>

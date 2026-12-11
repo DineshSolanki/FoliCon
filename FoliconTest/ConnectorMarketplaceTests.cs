@@ -8,6 +8,7 @@ using System.Text;
 using FoliCon.Models.Data;
 using FoliCon.Models.Enums;
 using FoliCon.Modules.Connectors;
+using FoliCon.ViewModels;
 
 namespace FoliconTest;
 
@@ -16,6 +17,66 @@ public sealed class ConnectorMarketplaceTests : IDisposable
     private static readonly Version AppVersion = new(5, 4);
     private static readonly Uri CatalogUrl = new("https://store.example.test/connectors/catalog.json");
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("folicon-connector-store-");
+
+    [Fact]
+    public async Task ConnectorDeepLinkUsesTheOfficialCatalogAndRequiresExplicitApproval()
+    {
+        var (entry, package) = Package("1.0.0");
+        var requests = 0;
+        using var client = new HttpClient(new TestHandler(request => request.RequestUri!.AbsolutePath switch
+        {
+            "/connectors/catalog.json" => CatalogBytes(entry),
+            "/connectors/metadata.json" => Encoding.UTF8.GetBytes("""
+                {"schemaVersion":1,"connectors":[{"id":"fixture-books","author":"Fixture authors","description":"Book search"}]}
+                """),
+            _ => ReadPackage()
+        }));
+        byte[] ReadPackage()
+        {
+            requests++;
+            return package;
+        }
+
+        var repository = new ConnectorRepository(CatalogUrl, AppVersion, new DeclarativeConnectorTransport(client));
+        var store = new ConnectorStore(_root.FullName, AppVersion);
+        var approval = false;
+        var approvals = 0;
+        var events = new Prism.Events.EventAggregator();
+        string? changed = null;
+        events.GetEvent<ConnectorStoreChangedEvent>().Subscribe(id => changed = id);
+        var vm = new DeepLinkInstallDialogViewModel(null!, null!, null!, null!, null!, repository, store, (definition, _) =>
+        {
+            Assert.Equal("https://books.example.test", definition.ApiOrigin);
+            approvals++;
+            return Task.FromResult(approval);
+        }, events);
+
+        vm.OnDialogOpened(new DialogParameters
+        {
+            { "TargetType", "Connector" }, { "TargetId", entry.Id }, { "Repository", "someone/else" }
+        });
+        await vm.ResolutionTask!;
+
+        Assert.Equal("DineshSolanki/FoliCon-Overlays", vm.Repository);
+        Assert.Equal(entry.DisplayName, vm.TargetName);
+        Assert.Equal(entry.Version, vm.TargetVersion);
+        Assert.Equal("Fixture authors", vm.TargetAuthor);
+        Assert.True(vm.InstallCommand.CanExecute());
+        Assert.Equal(0, requests);
+        Assert.Empty(store.ReadInstallations());
+
+        await vm.ExecuteInstallAsync();
+        Assert.Equal(1, approvals);
+        Assert.Empty(store.ReadInstallations());
+
+        approval = true;
+        await vm.ExecuteInstallAsync();
+        Assert.Equal(2, approvals);
+        Assert.Equal(entry.Id, Assert.Single(store.ReadInstallations()).Id);
+        Assert.Equal(entry.Id, changed);
+        Assert.True(vm.Installed);
+        vm.OnDialogClosed();
+    }
 
     [Fact]
     public async Task CatalogDownloadsAndActivatesACompatibleConnector()

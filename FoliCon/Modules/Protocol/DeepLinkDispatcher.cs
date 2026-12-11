@@ -1,5 +1,6 @@
 #nullable enable
 using FoliCon.Models.Protocol;
+using FoliCon.Modules.Connectors;
 
 namespace FoliCon.Modules.Protocol;
 
@@ -58,6 +59,14 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
         else if (host == "overlay")
         {
             ParseOverlayRoute(request, path, queryParams);
+        }
+        else if (host == "connector" && path == "install" && uri.UserInfo.Length == 0 && uri.IsDefaultPort &&
+                 uri.Fragment.Length == 0 && !uri.Query.Contains('&') && queryParams.Count == 1 &&
+                 queryParams.TryGetValue("id", out var connectorId) &&
+                 DeclarativeConnectorDefinition.IsConnectorId(connectorId))
+        {
+            request.TargetId = connectorId;
+            request.Action = DeepLinkAction.ConnectorInstall;
         }
         else if (host == "store")
         {
@@ -199,6 +208,21 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
                 };
 
                 dialogService.ShowDialog("DeepLinkInstallDialog", overlayParams, _ => { });
+                return true;
+
+            case DeepLinkAction.ConnectorInstall:
+                if (request.Repository != null || !DeclarativeConnectorDefinition.IsConnectorId(request.TargetId))
+                {
+                    return false;
+                }
+
+                var connectorParams = new DialogParameters
+                {
+                    { KnownDialogParameters.WindowName, nameof(DeepLinkInstallWindow) },
+                    { "TargetType", "Connector" },
+                    { "TargetId", request.TargetId }
+                };
+                dialogService.ShowDialog("DeepLinkInstallDialog", connectorParams, _ => { });
                 return true;
 
             case DeepLinkAction.OpenStore:

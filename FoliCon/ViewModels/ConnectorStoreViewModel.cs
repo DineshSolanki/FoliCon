@@ -187,7 +187,7 @@ public sealed class ConnectorStoreViewModel : BindableBase
         StatusMessage = $"{item.Name} {action}.";
     }
 
-    private static Task<bool> ApproveAccessAsync(DeclarativeConnectorDefinition definition, CancellationToken token) =>
+    internal static Task<bool> ApproveAccessAsync(DeclarativeConnectorDefinition definition, CancellationToken token) =>
         Application.Current.Dispatcher.InvokeAsync(() =>
         {
             token.ThrowIfCancellationRequested();

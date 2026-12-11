@@ -143,6 +143,7 @@
                             <Border Background="{DynamicResource RegionBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1.5" CornerRadius="16" Height="244">
                                 <Grid>
+                                  <Grid Visibility="{Binding ShowArtworkPreview, Converter={StaticResource BoolVisibility}}">
                                     <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[PackagePreviewUnavailable]}" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                                                Foreground="{DynamicResource SecondaryTextBrush}">
                                         <TextBlock.Style>
@@ -203,6 +204,16 @@
                                             </Border>
                                         </Grid>
                                     </Button>
+                                  </Grid>
+                                  <ScrollViewer Padding="16" VerticalScrollBarVisibility="Auto"
+                                                Visibility="{Binding IsConnector, Converter={StaticResource BoolVisibility}}">
+                                      <StackPanel VerticalAlignment="Center">
+                                          <TextBlock Text="{Binding TargetAuthor}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                     Foreground="{DynamicResource SecondaryTextBrush}" />
+                                          <TextBlock Text="{Binding TargetDescription}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                                     Foreground="{DynamicResource PrimaryTextBrush}" />
+                                      </StackPanel>
+                                  </ScrollViewer>
                                 </Grid>
                             </Border>
 
@@ -245,11 +256,22 @@
                                             <Path Style="{StaticResource DialogIcon}" Data="{StaticResource DownloadIcon}" />
                                         </Border>
                                         <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                   VerticalAlignment="Center" FontSize="15">
+                                                   VerticalAlignment="Center" FontSize="15"
+                                                   Visibility="{Binding ShowArtworkPreview, Converter={StaticResource BoolVisibility}}">
                                             <TextBlock.Text>
                                                 <MultiBinding Converter="{StaticResource LocalizedFormat}">
                                                     <Binding Source="{StaticResource FoliConLangs}" Path="[PackageSizeFormat]" />
                                                     <Binding Path="SizeDisplay" />
+                                                </MultiBinding>
+                                            </TextBlock.Text>
+                                        </TextBlock>
+                                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   VerticalAlignment="Center" FontSize="15"
+                                                   Visibility="{Binding IsConnector, Converter={StaticResource BoolVisibility}}">
+                                            <TextBlock.Text>
+                                                <MultiBinding Converter="{StaticResource LocalizedFormat}">
+                                                    <Binding Source="{StaticResource FoliConLangs}" Path="[PackageVersionFormat]" />
+                                                    <Binding Path="TargetVersion" />
                                                 </MultiBinding>
                                             </TextBlock.Text>
                                         </TextBlock>

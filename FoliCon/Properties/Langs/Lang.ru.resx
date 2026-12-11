@@ -2114,4 +2114,10 @@
   <data name="ConnectorAutomaticFirst" xml:space="preserve"><value>Автоматически · сначала {0}</value></data>
   <data name="ConnectorProviderNeedsKey" xml:space="preserve"><value>{0} · требуется ключ API</value></data>
   <data name="ConnectorProviderUnavailable" xml:space="preserve"><value>{0} · недоступен</value></data>
+  <data name="PackageInstallConnector" xml:space="preserve"><value>Установить коннектор</value></data>
+  <data name="PackageConnectorType" xml:space="preserve"><value>Коннектор</value></data>
+  <data name="PackageVersionFormat" xml:space="preserve"><value>Версия: {0}</value></data>
+  <data name="PackageConnectorInstalled" xml:space="preserve"><value>Коннектор установлен. Выберите его тип медиа в режиме постеров.</value></data>
+  <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>Эта версия уже установлена. Управлять ею можно в магазине.</value></data>
+  <data name="PackageConnectorIncompatible" xml:space="preserve"><value>Эта версия коннектора несовместима с текущей версией FoliCon.</value></data>
 </root>

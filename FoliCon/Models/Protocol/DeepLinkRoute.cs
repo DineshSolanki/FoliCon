@@ -10,7 +10,8 @@ public enum DeepLinkAction
     ThemeInstall,
     ThemePreview,
     OverlayInstall,
-    OpenStore
+    OpenStore,
+    ConnectorInstall
 }
 
 /// <summary>

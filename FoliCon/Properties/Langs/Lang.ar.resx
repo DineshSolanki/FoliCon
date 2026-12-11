@@ -2113,4 +2113,10 @@
   <data name="ConnectorAutomaticFirst" xml:space="preserve"><value>تلقائي · {0} أولاً</value></data>
   <data name="ConnectorProviderNeedsKey" xml:space="preserve"><value>{0} · يلزم مفتاح API</value></data>
   <data name="ConnectorProviderUnavailable" xml:space="preserve"><value>{0} · غير متاح</value></data>
+  <data name="PackageInstallConnector" xml:space="preserve"><value>تثبيت الموصل</value></data>
+  <data name="PackageConnectorType" xml:space="preserve"><value>الموصل</value></data>
+  <data name="PackageVersionFormat" xml:space="preserve"><value>الإصدار: {0}</value></data>
+  <data name="PackageConnectorInstalled" xml:space="preserve"><value>تم تثبيت الموصل. اختر نوع الوسائط الخاص به في وضع الملصق.</value></data>
+  <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>هذا الإصدار مثبت بالفعل. يمكنك إدارته من المتجر.</value></data>
+  <data name="PackageConnectorIncompatible" xml:space="preserve"><value>إصدار الموصل هذا غير متوافق مع هذا الإصدار من FoliCon.</value></data>
 </root>

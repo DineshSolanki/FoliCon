@@ -2,13 +2,15 @@
 using System.Security.Cryptography;
 using System.Text;
 using FoliCon.Models.Themes;
+using FoliCon.Modules.Connectors;
 using FoliCon.Modules.Themes;
+using Prism.Events;
 
 namespace FoliCon.ViewModels;
 
 /// <summary>
 /// ViewModel for the Universal Deeplink Install & Confirmation Dialog.
-/// Enforces user confirmation before installing any theme or overlay package.
+/// Enforces user confirmation before installing any marketplace package.
 /// </summary>
 public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
 {
@@ -19,10 +21,15 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     private readonly IThemeRepositoryService _defaultThemes;
     private readonly IOverlayRepositoryService _defaultOverlays;
     private readonly IOverlayProvider _overlayProvider;
+    private readonly ConnectorRepository _connectorRepository;
+    private readonly ConnectorStore _connectorStore;
+    private readonly Func<DeclarativeConnectorDefinition, CancellationToken, Task<bool>> _approveConnector;
+    private readonly IEventAggregator? _events;
     private IThemeRepositoryService? _themes;
     private IOverlayRepositoryService? _overlays;
     private ThemeCatalogEntry? _theme;
     private OverlayCatalogEntry? _overlay;
+    private ConnectorCatalogEntry? _connector;
     private readonly CancellationTokenSource _lifetime = new();
     private long _sizeBytes;
     private string? _statusKey;
@@ -31,13 +38,27 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     private LangProvider? _langProvider;
 
     public DeepLinkInstallDialogViewModel(IThemeStorageService themeStorage, IThemeParser themeParser,
-        IThemeRepositoryService themeRepository, IOverlayRepositoryService overlayRepository, IOverlayProvider overlayProvider)
+        IThemeRepositoryService themeRepository, IOverlayRepositoryService overlayRepository, IOverlayProvider overlayProvider,
+        IEventAggregator? events = null)
+        : this(themeStorage, themeParser, themeRepository, overlayRepository, overlayProvider,
+            ConnectorRepository.ForCurrentApp(), ConnectorStore.ForCurrentUser(), ConnectorStoreViewModel.ApproveAccessAsync, events)
+    {
+    }
+
+    internal DeepLinkInstallDialogViewModel(IThemeStorageService themeStorage, IThemeParser themeParser,
+        IThemeRepositoryService themeRepository, IOverlayRepositoryService overlayRepository, IOverlayProvider overlayProvider,
+        ConnectorRepository connectorRepository, ConnectorStore connectorStore,
+        Func<DeclarativeConnectorDefinition, CancellationToken, Task<bool>> approveConnector, IEventAggregator? events = null)
     {
         _themeStorage = themeStorage;
         _themeParser = themeParser;
         _defaultThemes = themeRepository;
         _defaultOverlays = overlayRepository;
         _overlayProvider = overlayProvider;
+        _connectorRepository = connectorRepository;
+        _connectorStore = connectorStore;
+        _approveConnector = approveConnector;
+        _events = events;
         InstallCommand = new DelegateCommand(async void () =>
             {
                 await ExecuteInstallAsync();
@@ -54,6 +75,9 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     public string TargetType { get; private set => SetProperty(ref field, value); } = "";
     public string TargetId { get; private set => SetProperty(ref field, value); } = "";
     public string TargetName { get; private set => SetProperty(ref field, value); } = "";
+    public string? TargetVersion { get; private set => SetProperty(ref field, value); }
+    public string? TargetAuthor { get; private set => SetProperty(ref field, value); }
+    public string? TargetDescription { get; private set => SetProperty(ref field, value); }
     public string Repository { get; private set => SetProperty(ref field, value); } = "";
     public string SizeDisplay => _sizeBytes switch
     {
@@ -84,9 +108,16 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     public bool CanApplyPreview { get; private set => SetProperty(ref field, value); }
     public int Progress { get; private set => SetProperty(ref field, value); }
     public bool IsTheme => TargetType == "Theme";
+    public bool IsConnector => TargetType == "Connector";
+    public bool ShowArtworkPreview => !IsConnector;
     public bool IsThirdParty => !string.Equals(Repository, defaultRepository, StringComparison.OrdinalIgnoreCase);
-    public string InstallLabel => LangProvider.GetLang(IsTheme ? "PackageInstallTheme" : "PackageInstallOverlay");
-    public string TypeDisplay => LangProvider.GetLang(IsTheme ? "Theme" : "Overlay");
+    public string InstallLabel => LangProvider.GetLang(TargetType switch
+    {
+        "Theme" => "PackageInstallTheme",
+        "Connector" => "PackageInstallConnector",
+        _ => "PackageInstallOverlay"
+    });
+    public string TypeDisplay => LangProvider.GetLang(IsConnector ? "PackageConnectorType" : IsTheme ? "Theme" : "Overlay");
     public DelegateCommand InstallCommand { get; }
     public DelegateCommand CancelCommand { get; }
     public DelegateCommand OpenRepositoryCommand { get; }
@@ -142,7 +173,7 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     {
         TargetType = parameters.GetValue<string>("TargetType");
         TargetId = parameters.GetValue<string>("TargetId");
-        Repository = parameters.GetValue<string>("Repository") ?? defaultRepository;
+        Repository = IsConnector ? defaultRepository : parameters.GetValue<string>("Repository") ?? defaultRepository;
         TargetName = TargetId;
         CanApplyPreview = IsTheme && parameters.GetValue<bool>("IsPreviewOnly") && _themeStorage.GetThemeById(TargetId) != null;
         if (Application.Current?.Dispatcher.CheckAccess() == true)
@@ -154,6 +185,8 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
             }
         }
         RaisePropertyChanged(nameof(IsTheme));
+        RaisePropertyChanged(nameof(IsConnector));
+        RaisePropertyChanged(nameof(ShowArtworkPreview));
         RaisePropertyChanged(nameof(IsThirdParty));
         RaisePropertyChanged(nameof(InstallLabel));
         RaisePropertyChanged(nameof(Title));
@@ -168,6 +201,12 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
         SetStatus("PackageLoading");
         try
         {
+            if (IsConnector)
+            {
+                await ResolveConnectorAsync(cancellationToken);
+                return;
+            }
+
             var (root, cache) = GetRepositoryLocation();
             string preview;
             string baseUrl;
@@ -222,6 +261,43 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
             SetStatus("PackageLoadFailed", ex.Message);
         }
         finally { IsLoading = false; }
+    }
+
+    private async Task ResolveConnectorAsync(CancellationToken token)
+    {
+        var catalogTask = _connectorRepository.FetchCatalogAsync(token);
+        var metadataTask = _connectorRepository.FetchMetadataAsync(token);
+        await Task.WhenAll(catalogTask, metadataTask);
+        token.ThrowIfCancellationRequested();
+        var catalog = await catalogTask;
+        _connector = catalog.FirstOrDefault(entry => entry.Id == TargetId);
+        if (_connector == null)
+        {
+            SetStatus("PackageNotFound");
+            return;
+        }
+
+        TargetName = _connector.DisplayName;
+        TargetVersion = _connector.Version;
+        var metadata = (await metadataTask)?.GetValueOrDefault(TargetId);
+        TargetAuthor = metadata?.Author;
+        TargetDescription = metadata?.Description;
+        if (!_connectorRepository.IsCompatible(_connector))
+        {
+            SetStatus("PackageConnectorIncompatible");
+            return;
+        }
+
+        var installed = _connectorStore.ReadInstallations().FirstOrDefault(entry => entry.Id == TargetId);
+        if (!new ConnectorStoreEntry(_connector, installed, compatible: true).CanInstall)
+        {
+            Installed = true;
+            SetStatus("PackageConnectorAlreadyInstalled");
+            return;
+        }
+
+        IsResolved = true;
+        SetStatus(null);
     }
 
     private (string Root, string CacheDirectory) GetRepositoryLocation()
@@ -329,7 +405,17 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
         });
         try
         {
-            if (IsTheme)
+            if (IsConnector)
+            {
+                if (!await _connectorStore.InstallAsync(_connectorRepository, _connector!, _approveConnector, cancellationToken))
+                {
+                    SetStatus(null);
+                    return;
+                }
+
+                _events?.GetEvent<ConnectorStoreChangedEvent>().Publish(_connector!.Id);
+            }
+            else if (IsTheme)
             {
                 await _themes!.InstallThemeAsync(_theme!, progress, cancellationToken);
             }
@@ -339,7 +425,7 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
             }
             Progress = 100;
             Installed = true;
-            SetStatus(IsTheme ? "PackageThemeInstalled" : "PackageOverlayInstalled");
+            SetStatus(IsConnector ? "PackageConnectorInstalled" : IsTheme ? "PackageThemeInstalled" : "PackageOverlayInstalled");
         }
         catch (Exception ex)
         {
