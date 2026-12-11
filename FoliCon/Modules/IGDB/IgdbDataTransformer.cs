@@ -12,8 +12,11 @@ public class IgdbDataTransformer(ref List<PickedListItem> listDataTable, ref Lis
 
     public static ObservableCollection<ListItem> ExtractGameDetailsIntoListItem(IEnumerable<Game> games)
     {
-        return new ObservableCollection<ListItem>(
-            games.Select(MakeListItemFromGame));
+        return
+        [
+
+            .. games.Select(MakeListItemFromGame)
+        ];
     }
 
     private static ListItem MakeListItemFromGame(Game game)

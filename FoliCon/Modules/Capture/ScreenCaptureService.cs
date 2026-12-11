@@ -157,7 +157,10 @@ public sealed class ScreenCaptureService(
         }
     }
 
-    private static HashSet<Window> OpenWindows() => Application.Current.Windows.OfType<Window>().ToHashSet();
+    private static HashSet<Window> OpenWindows() =>
+    [
+        .. Application.Current.Windows.OfType<Window>()
+    ];
 
     /// <summary>Runs a real Poster-mode search on CaptureFolder and captures Search Result + Poster Picker. Writes no icons.</summary>
     private static async Task CaptureSearchFlowAsync(MainWindowViewModel vm, string dir)

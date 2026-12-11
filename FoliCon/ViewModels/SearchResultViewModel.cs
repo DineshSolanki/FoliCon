@@ -161,7 +161,9 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         _dialogService = dialogService;
         SearchAgainCommand = new DelegateCommand(() => _ = SearchAgainAsync(immediate: true));
         SkipCommand = new DelegateCommand(delegate { CloseDialog("false"); });
-        ResultListViewData = new ListViewData { Data = new ObservableCollection<ListItem>(), SelectedItem = null };
+        ResultListViewData = new ListViewData { Data =
+        [
+        ], SelectedItem = null };
         PickCommand = new DelegateCommand<MouseButtonEventArgs>(PickMethod);
         ResetPosterCommand = new DelegateCommand(ResetPoster);
         SortCommand = new DelegateCommand<string>(SortMethod);
@@ -250,7 +252,10 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         _nextProviderPage = result.NextPage;
         _autoFilledAtResultCount = null;
         ProviderPageError = null;
-        _rankedResults = result.Items.Select(CreateResultItem).ToArray();
+        _rankedResults =
+        [
+            .. result.Items.Select(CreateResultItem)
+        ];
         _orderedResults = _rankedResults;
         CurrentSort = defaultSortKey;
         ResetResultPage();
@@ -524,9 +529,12 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         _ => _rankedResults
     };
 
-    private ListItem[] SortResults<TKey>(Func<ListItem, TKey> key) => (_sortDescending
-        ? _rankedResults.OrderByDescending(key)
-        : _rankedResults.OrderBy(key)).ToArray();
+    private ListItem[] SortResults<TKey>(Func<ListItem, TKey> key) =>
+    [
+        .. _sortDescending
+            ? _rankedResults.OrderByDescending(key)
+            : _rankedResults.OrderBy(key)
+    ];
 
     internal async Task SearchAgainAsync(bool immediate = false)
     {

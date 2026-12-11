@@ -71,5 +71,8 @@ public sealed class OverlayValidationResult
     /// <summary>
     /// Error messages only, in the legacy shape used by <see cref="Internal.OverlayValidator.Validate"/>.
     /// </summary>
-    public List<string> ToErrorMessages() => Errors.Select(e => e.Message).ToList();
+    public List<string> ToErrorMessages() =>
+    [
+        .. Errors.Select(e => e.Message)
+    ];
 }

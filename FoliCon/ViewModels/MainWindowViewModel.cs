@@ -223,8 +223,11 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     {
         _findOptions = _posterConnectors.GetFindOptions(SearchMode);
         var culture = FindCulture;
-        FindOptions = _findOptions.Select(option =>
-            new FindOptionChoice(option.Kind, option.Localize(culture).DisplayName ?? option.DisplayName)).ToArray();
+        FindOptions =
+        [
+            .. _findOptions.Select(option =>
+                new FindOptionChoice(option.Kind, option.Localize(culture).DisplayName ?? option.DisplayName))
+        ];
         RaisePropertyChanged(nameof(FindOptions));
         RaisePropertyChanged(nameof(ShowFindOptions));
         var selected = _selectedFindKinds.GetValueOrDefault(SearchMode);
@@ -318,13 +321,14 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     {
         var providers = _posterConnectors.GetSearchProviders(EffectiveSearchMode);
         var first = providers.FirstOrDefault(provider => provider.IsConfigured);
-        var choices = new List<SearchProviderChoice>
-        {
-            new("", first == null ? LangProvider.GetLang(LangKeys.ConnectorAutomaticSetup) :
-                LangProvider.GetLang(LangKeys.ConnectorAutomaticFirst).Format(first.Name))
-        };
-        choices.AddRange(providers.Select(provider => new SearchProviderChoice(provider.Id,
-            provider.IsConfigured ? provider.Name : LangProvider.GetLang(LangKeys.ConnectorProviderNeedsKey).Format(provider.Name))));
+        List<SearchProviderChoice> choices =
+        [
+
+            new("", first == null ? LangProvider.GetLang(LangKeys.ConnectorAutomaticSetup) : LangProvider.GetLang(LangKeys.ConnectorAutomaticFirst).Format(first.Name)),
+
+            .. providers.Select(provider => new SearchProviderChoice(provider.Id,
+                provider.IsConfigured ? provider.Name : LangProvider.GetLang(LangKeys.ConnectorProviderNeedsKey).Format(provider.Name)))
+        ];
         if (PreferredSearchProviderId is { } saved && providers.All(provider => provider.Id != saved))
         {
             choices.Add(new SearchProviderChoice(saved, LangProvider.GetLang(LangKeys.ConnectorProviderUnavailable).Format(saved)));
@@ -1787,8 +1791,11 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             IsBusy = true;
             var pickedItems = IconMode == professionalMode
                 ? _pickedListDataTable
-                : _pickedListDataTable.Where(item => downloadedPosters.ContainsKey(
-                    Path.Combine(item.Folder, $"{IconUtils.GetImageName()}.png"))).ToList();
+                :
+                [
+                    .. _pickedListDataTable.Where(item => downloadedPosters.ContainsKey(
+                        Path.Combine(item.Folder, $"{IconUtils.GetImageName()}.png")))
+                ];
             await MakeIcons(pickedItems);
         }
         else if (StopIconDownload)
