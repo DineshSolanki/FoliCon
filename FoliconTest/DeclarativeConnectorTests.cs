@@ -10,7 +10,7 @@ namespace FoliconTest;
 public sealed class DeclarativeConnectorTests
 {
     private static string ReferencePath => Path.Combine(AppContext.BaseDirectory,
-        "ConnectorDefinitions", "open-library", "connector.json");
+        "Fixtures", "Connectors", "open-library", "connector.json");
 
     [Fact]
     public async Task DiscoversTheReferenceDefinitionAndPreservesItsOpaqueSavedId()
@@ -20,7 +20,7 @@ public sealed class DeclarativeConnectorTests
         Assert.Equal("book", Assert.Single(definition.MediaKinds).Id);
 
         var registry = new ConnectorRegistry();
-        registry.LoadDefinitions(Path.Combine(AppContext.BaseDirectory, "ConnectorDefinitions"));
+        registry.LoadDefinitions(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Connectors"));
         Assert.Equal("open-library", registry.GetSearchConnectorId("book"));
         Assert.True(registry.IsConfigured("book"));
         Assert.False(registry.KnowsSearchMode("unknown"));

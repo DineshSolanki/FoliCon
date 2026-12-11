@@ -1,0 +1,9 @@
+{
+  "key": "/works/OL27448W",
+  "title": "The Hobbit",
+  "description": {
+    "type": "/type/text",
+    "value": "Bilbo Baggins joins a company of dwarves on a journey."
+  },
+  "covers": [8406786, 6979861]
+}

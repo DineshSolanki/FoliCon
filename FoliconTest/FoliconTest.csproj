@@ -22,6 +22,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\FoliCon\FoliCon.csproj" />
+    <None Update="Fixtures\Connectors\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\FoliCon\Themes\**\*.*">

@@ -5,6 +5,8 @@ using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
+using FoliCon.Models.Data;
+using FoliCon.Models.Enums;
 using FoliCon.Modules.Connectors;
 
 namespace FoliconTest;
@@ -128,6 +130,94 @@ public sealed class ConnectorMarketplaceTests : IDisposable
         Assert.Equal("1.1.0", Assert.Single(store.ReadInstalled()).Active!.Version);
     }
 
+    [Fact]
+    public async Task WorkflowKeepsItsOriginalLookupAndArtworkAfterUpdateAndUninstall()
+    {
+        var (original, firstBytes) = Package("1.0.0");
+        var (next, secondBytes) = Package("1.1.0", "https://new-books.example.test");
+        const string image = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pnQAAAAASUVORK5CYII=";
+        using var client = new HttpClient(new TestHandler(request =>
+        {
+            var uri = request.RequestUri!;
+            return uri.AbsolutePath switch
+            {
+                "/connectors/packages/fixture-books/1.0.0.json" => firstBytes,
+                "/connectors/packages/fixture-books/1.1.0.json" => secondBytes,
+                "/search" => Encoding.UTF8.GetBytes($$"""{"items":[{"id":"42","title":"{{uri.Host}}"}]}"""),
+                "/book/42" => Encoding.UTF8.GetBytes($$"""{"id":"42","title":"{{uri.Host}}"}"""),
+                "/cover.png" when uri.Host == "books.example.test" => Convert.FromBase64String(image),
+                _ => throw new InvalidOperationException(uri.Host + uri.AbsolutePath)
+            };
+        }));
+        var transport = new DeclarativeConnectorTransport(client);
+        var repository = new ConnectorRepository(CatalogUrl, AppVersion, transport);
+        var store = new ConnectorStore(_root.FullName, AppVersion);
+        var bundled = _root.CreateSubdirectory("bundled");
+        await File.WriteAllBytesAsync(Path.Combine(bundled.CreateSubdirectory(original.Id).FullName, "connector.json"), firstBytes);
+        await store.InstallAsync(repository, original, Approve);
+
+        var registry = new ConnectorRegistry(transport);
+        registry.LoadDefinitions(bundled.FullName);
+        registry.LoadInstalledDefinitions(store);
+        var workflow = registry.CaptureWorkflow();
+        var title = new ParsedTitle("Fixture book", IdType.None, "", 0);
+        var reference = Assert.Single((await workflow.SearchAsync("market-book", title)).Items).Reference;
+
+        await store.InstallAsync(repository, next, Approve);
+        registry.LoadInstalledDefinitions(store);
+        Assert.Equal("new-books.example.test", Assert.Single((await registry.LookupAsync(reference)).Items).Title);
+        Assert.Equal("books.example.test", Assert.Single((await workflow.LookupAsync(reference)).Items).Title);
+
+        await store.UninstallAsync(original.Id);
+        Assert.Empty(store.ReadInstallations());
+        var reloaded = new ConnectorRegistry(transport);
+        reloaded.LoadDefinitions(bundled.FullName);
+        reloaded.LoadInstalledDefinitions(store);
+        Assert.Equal(ConnectorSearchStatus.Unavailable, (await reloaded.LookupAsync(reference)).Status);
+        var cover = Path.Combine(_root.FullName, "cover.png");
+        await workflow.DownloadPosterAsync(original.Id, new Uri("https://books.example.test/cover.png"), cover, default);
+        Assert.True(File.Exists(cover));
+
+        Assert.True(await store.InstallAsync(repository, next, Approve));
+        reloaded.LoadInstalledDefinitions(store);
+        Assert.Equal("new-books.example.test", Assert.Single((await reloaded.LookupAsync(reference)).Items).Title);
+    }
+
+    [Fact]
+    public async Task StartupRecoveryKeepsActiveAndRollbackVersionsAndRemovesOnlyStoreStaging()
+    {
+        var (original, firstBytes) = Package("1.0.0");
+        var (next, secondBytes) = Package("1.1.0");
+        using var client = new HttpClient(new TestHandler(request =>
+            request.RequestUri!.AbsolutePath.EndsWith("1.0.0.json", StringComparison.Ordinal) ? firstBytes : secondBytes));
+        var repository = new ConnectorRepository(CatalogUrl, AppVersion, new DeclarativeConnectorTransport(client));
+        var store = new ConnectorStore(_root.FullName, AppVersion);
+        await store.InstallAsync(repository, original, Approve);
+        await store.InstallAsync(repository, next, Approve);
+        var directory = Path.Combine(_root.FullName, original.Id);
+        var interrupted = Path.Combine(directory, $"state.json.{Guid.NewGuid():N}.tmp");
+        var inactive = Path.Combine(directory, "1.2.0.json");
+        var unrelated = Path.Combine(directory, "other.tmp");
+        foreach (var path in new[] { interrupted, inactive, unrelated })
+        {
+            File.WriteAllText(path, "fixture");
+        }
+
+        store.RecoverStaging();
+        Assert.False(File.Exists(interrupted));
+        Assert.False(File.Exists(inactive));
+        Assert.True(File.Exists(unrelated));
+        Assert.Equal("1.1.0", Assert.Single(store.ReadInstallations()).Version);
+        await store.RollbackAsync(original.Id);
+        Assert.Equal("1.0.0", Assert.Single(store.ReadInstallations()).Version);
+
+        await store.UninstallAsync(original.Id);
+        Assert.False(File.Exists(Path.Combine(directory, "1.0.0.json")));
+        Assert.False(File.Exists(Path.Combine(directory, "1.1.0.json")));
+        Assert.True(File.Exists(unrelated));
+        Assert.Null(Assert.Single(store.ReadInstalled()).Active);
+    }
+
     public void Dispose() => _root.Delete(recursive: true);
 
     private static Task<bool> Approve(DeclarativeConnectorDefinition definition, CancellationToken token) =>
@@ -143,7 +233,7 @@ public sealed class ConnectorMarketplaceTests : IDisposable
               "displayName": "Fixture Books",
               "mediaKinds": [{"id":"market-book","displayName":"Fixture Books"}],
               "apiOrigin": "{{{origin}}}",
-              "artworkOrigins": [],
+              "artworkOrigins": ["{{{origin}}}"],
               "auth": {"type":"none"},
               "operations": {
                 "search": {
@@ -162,7 +252,15 @@ public sealed class ConnectorMarketplaceTests : IDisposable
 
     private sealed class TestHandler(Func<HttpRequestMessage, byte[]> response) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(response(request)) });
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var content = new ByteArrayContent(response(request));
+            if (request.RequestUri!.AbsolutePath.EndsWith(".png", StringComparison.Ordinal))
+            {
+                content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }
     }
 }

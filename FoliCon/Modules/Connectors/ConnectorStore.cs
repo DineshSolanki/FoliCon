@@ -35,16 +35,17 @@ internal sealed class ConnectorStore(string root, Version appVersion)
         var gate = await EnterWriteAsync(directory, token).ConfigureAwait(false);
         try
         {
-            var state = ReadState(directory);
+            var state = ReadState(directory) is { Active: not null } installed ? installed : null;
             var package = await repository.DownloadAsync(entry, token).ConfigureAwait(false);
-            if (state != null && Version.Parse(entry.Version) < Version.Parse(state.Active.Version))
+            var active = state?.Active;
+            if (active != null && Version.Parse(entry.Version) < Version.Parse(active.Version))
             {
                 throw new InvalidDataException("Use rollback to restore a previous connector version.");
             }
 
             var next = new InstalledVersion(entry.Version, entry.MinimumAppVersion, entry.MaximumAppVersion,
                 entry.Sha256.ToUpperInvariant());
-            var current = state == null ? null : ReadDefinition(directory, entry.Id, state.Active);
+            var current = active == null ? null : ReadDefinition(directory, entry.Id, active);
             if ((current == null || !HasSameNetworkAccess(current, package.Definition)) &&
                 !await approveNetworkAccess(package.Definition, token).ConfigureAwait(false))
             {
@@ -64,7 +65,7 @@ internal sealed class ConnectorStore(string root, Version appVersion)
                 WriteAtomic(versionFile, package.Bytes, overwrite: false, token);
             }
 
-            var previous = state?.Active.Version == next.Version ? state.Previous : state?.Active;
+            var previous = active?.Version == next.Version ? state?.Previous : active;
             SaveState(directory, new InstalledState(state?.Enabled ?? true, next, previous), token);
             return true;
         }
@@ -80,10 +81,14 @@ internal sealed class ConnectorStore(string root, Version appVersion)
         var gate = await EnterWriteAsync(directory, token).ConfigureAwait(false);
         try
         {
-            var state = ReadState(directory) ?? throw new InvalidOperationException("The connector is not installed.");
+            if (ReadState(directory) is not { Active: { } active } state)
+            {
+                throw new InvalidOperationException("The connector is not installed.");
+            }
+
             if (enabled)
             {
-                ValidateAvailable(directory, id, state.Active);
+                ValidateAvailable(directory, id, active);
             }
 
             SaveState(directory, state with { Enabled = enabled }, token);
@@ -115,30 +120,117 @@ internal sealed class ConnectorStore(string root, Version appVersion)
         }
     }
 
-    internal IEnumerable<(string Id, DeclarativeConnectorDefinition? Active)> ReadInstalled() =>
-        ReadInstallations().Select(item => (item.Id, item.Enabled && item.Compatible ? item.Definition : null));
-
-    internal IEnumerable<ConnectorInstallation> ReadInstallations()
+    public async Task UninstallAsync(string id, CancellationToken token = default)
     {
-        string[] directories;
+        var directory = GetDirectory(id);
+        var gate = await EnterWriteAsync(directory, token).ConfigureAwait(false);
         try
         {
-            directories = Directory.GetDirectories(_root);
+            if (!IsPlainDirectory(_root) || !IsPlainDirectory(directory) || !File.Exists(GetStatePath(directory)))
+            {
+                throw new InvalidOperationException("The connector is not installed.");
+            }
+
+            // The record also suppresses bundled copies of the same connector after a restart.
+            SaveState(directory, new InstalledState(false, null, null), token);
+            CleanStaging(directory, null);
         }
-        catch (DirectoryNotFoundException)
+        finally
         {
-            yield break;
+            gate.Release();
+        }
+    }
+
+    internal void RecoverStaging()
+    {
+        foreach (var directory in GetConnectorDirectories())
+        {
+            var gate = GetWriteGate(directory);
+            if (!gate.Wait(0))
+            {
+                continue;
+            }
+
+            try
+            {
+                CleanStaging(directory, ReadState(directory));
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException)
+            {
+                Logger.Warn(ex, "Could not recover staging for connector {ConnectorId}", Path.GetFileName(directory));
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+    }
+
+    private static void CleanStaging(string directory, InstalledState? state)
+    {
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(directory))
+            {
+                var name = Path.GetFileName(file);
+                if (IsStagingFile(name) || name.EndsWith(".json", StringComparison.Ordinal) &&
+                    ConnectorCatalogEntry.IsReleaseVersion(name[..^5]) &&
+                    name[..^5] != state?.Active?.Version && name[..^5] != state?.Previous?.Version)
+                {
+                    File.Delete(file);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Warn(ex, "Could not clean staging for connector {ConnectorId}", Path.GetFileName(directory));
+        }
+    }
+
+    private static bool IsStagingFile(string name)
+    {
+        const int stagingSuffixLength = 37; // "." + 32 hex characters + ".tmp"
+        if (name.Length <= stagingSuffixLength || !name.EndsWith(".tmp", StringComparison.Ordinal) ||
+            name[^(stagingSuffixLength)] != '.' || !Guid.TryParseExact(name.AsSpan(name.Length - 36, 32), "N", out _))
+        {
+            return false;
+        }
+
+        var destination = name[..^stagingSuffixLength];
+        return destination == "state.json" ||
+            destination.EndsWith(".json", StringComparison.Ordinal) &&
+            ConnectorCatalogEntry.IsReleaseVersion(destination[..^5]);
+    }
+
+    internal IEnumerable<(string Id, DeclarativeConnectorDefinition? Active)> ReadInstalled() =>
+        ReadInstallations(includeUninstalled: true).Select(item => (item.Id, item.Enabled && item.Compatible ? item.Definition : null));
+
+    private IEnumerable<string> GetConnectorDirectories()
+    {
+        try
+        {
+            return IsPlainDirectory(_root)
+                ? Directory.GetDirectories(_root)
+                    .Where(directory => DeclarativeConnectorDefinition.IsConnectorId(Path.GetFileName(directory)) &&
+                        IsPlainDirectory(directory)).Order(StringComparer.Ordinal).ToArray()
+                : [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Logger.Warn(ex, "Could not read the connector store");
-            yield break;
+            return [];
         }
+    }
 
-        foreach (var directory in directories.Order(StringComparer.Ordinal))
+    private static bool IsPlainDirectory(string path) => Directory.Exists(path) &&
+        (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
+
+    internal IEnumerable<ConnectorInstallation> ReadInstallations(bool includeUninstalled = false)
+    {
+        foreach (var directory in GetConnectorDirectories())
         {
             var id = Path.GetFileName(directory);
-            if (!DeclarativeConnectorDefinition.IsConnectorId(id) || !File.Exists(GetStatePath(directory)))
+            if (!File.Exists(GetStatePath(directory)))
             {
                 continue;
             }
@@ -147,11 +239,16 @@ internal sealed class ConnectorStore(string root, Version appVersion)
             try
             {
                 var state = ReadState(directory);
-                if (state != null)
+                if (state is { Active: null } && !includeUninstalled)
                 {
-                    installation = new ConnectorInstallation(id, state.Active.Version, state.Enabled,
-                        state.Active.IsCompatible(appVersion), state.Previous?.IsCompatible(appVersion) == true, null);
-                    installation = installation with { Definition = ReadDefinition(directory, id, state.Active) };
+                    continue;
+                }
+
+                if (state?.Active is { } active)
+                {
+                    installation = new ConnectorInstallation(id, active.Version, state.Enabled,
+                        active.IsCompatible(appVersion), state.Previous?.IsCompatible(appVersion) == true, null);
+                    installation = installation with { Definition = ReadDefinition(directory, id, active) };
                 }
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException)
@@ -190,7 +287,8 @@ internal sealed class ConnectorStore(string root, Version appVersion)
         }
 
         var state = JsonSerializer.Deserialize<InstalledState>(ReadBounded(path, 4096), StateJson);
-        if (state == null || !state.Active.IsValid() || (state.Previous != null && !state.Previous.IsValid()))
+        if (state == null || state.Active?.IsValid() == false || state.Previous?.IsValid() == false ||
+            state.Active == null && (state.Enabled || state.Previous != null))
         {
             throw new InvalidDataException("Invalid connector activation record.");
         }
@@ -253,10 +351,13 @@ internal sealed class ConnectorStore(string root, Version appVersion)
 
     private static async Task<SemaphoreSlim> EnterWriteAsync(string directory, CancellationToken token)
     {
-        var gate = WriteLocks.GetOrAdd(directory, _ => new SemaphoreSlim(1, 1));
+        var gate = GetWriteGate(directory);
         await gate.WaitAsync(token).ConfigureAwait(false);
         return gate;
     }
+
+    private static SemaphoreSlim GetWriteGate(string directory) =>
+        WriteLocks.GetOrAdd(directory, _ => new SemaphoreSlim(1, 1));
 
     private static bool HasSameNetworkAccess(DeclarativeConnectorDefinition current, DeclarativeConnectorDefinition next) =>
         Origin(current.ApiOrigin) == Origin(next.ApiOrigin) &&
@@ -269,7 +370,7 @@ internal sealed class ConnectorStore(string root, Version appVersion)
 
     private static string Origin(string url) => new Uri(url).GetLeftPart(UriPartial.Authority);
 
-    private sealed record InstalledState(bool Enabled, InstalledVersion Active, InstalledVersion? Previous);
+    private sealed record InstalledState(bool Enabled, InstalledVersion? Active, InstalledVersion? Previous);
 
     private sealed record InstalledVersion(string Version, string MinimumAppVersion, string? MaximumAppVersion, string Sha256)
     {

@@ -930,6 +930,12 @@
                                                     Visibility="{Binding CanToggle, Converter={StaticResource BoolToVis}}"
                                                     Command="{Binding DataContext.ConnectorsViewModel.ToggleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                     CommandParameter="{Binding}" />
+                                            <Button Content="Uninstall" Margin="0,0,6,0" Padding="10,0" Height="30"
+                                                    AutomationProperties.AutomationId="ConnectorUninstallButton"
+                                                    Style="{DynamicResource ButtonDefault}"
+                                                    Visibility="{Binding CanUninstall, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.ConnectorsViewModel.UninstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}" />
                                             <Button Content="{Binding InstallLabel}" MinWidth="74" Padding="10,0" Height="30"
                                                     AutomationProperties.AutomationId="ConnectorInstallButton"
                                                     Style="{DynamicResource ButtonPrimary}"

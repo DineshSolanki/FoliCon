@@ -63,6 +63,27 @@ public sealed class ConnectorStoreViewModel : BindableBase
                 });
             }
         });
+        UninstallCommand = new DelegateCommand<ConnectorStoreEntry>(async item =>
+        {
+            if (item?.CanUninstall != true)
+            {
+                return;
+            }
+
+            await RunAsync(async token =>
+            {
+                var confirmation = WpfMessageBox.Show(ActiveWindow(),
+                    $"Uninstall {item.Name}? Existing folder icons, saved references, and credentials will be kept.",
+                    "Uninstall connector", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+                if (confirmation != MessageBoxResult.Yes)
+                {
+                    return;
+                }
+
+                await _store.UninstallAsync(item.Id, token);
+                ChangeApplied(item, "uninstalled");
+            });
+        });
         ConfigureCommand = new DelegateCommand<ConnectorStoreEntry>(item =>
         {
             if (item?.Credential is not { } credential || IsBusy)
@@ -95,6 +116,7 @@ public sealed class ConnectorStoreViewModel : BindableBase
     public DelegateCommand<ConnectorStoreEntry> InstallCommand { get; }
     public DelegateCommand<ConnectorStoreEntry> ToggleCommand { get; }
     public DelegateCommand<ConnectorStoreEntry> RollbackCommand { get; }
+    public DelegateCommand<ConnectorStoreEntry> UninstallCommand { get; }
     public DelegateCommand<ConnectorStoreEntry> ConfigureCommand { get; }
 
     internal bool HasLoaded { get; private set; }
@@ -212,6 +234,7 @@ public sealed class ConnectorStoreEntry
         (Version.TryParse(Installed.Version, out var installed) && Version.Parse(Catalog.Version) > installed));
     public bool CanToggle => Installed is { Definition: not null } && (Installed.Enabled || Installed.Compatible);
     public bool CanRollback => Installed?.CanRollback == true;
+    public bool CanUninstall => Installed != null;
     public bool CanConfigure => Credential != null;
     public string InstallLabel => Installed == null ? "Install" : "Update";
     public string ToggleLabel => Installed?.Enabled == true ? "Disable" : "Enable";

@@ -19,7 +19,7 @@ public sealed class ComicVineConnectorTests
     private const string TestKey = "fixture-key-not-a-real-api-credential";
     private static readonly Uri ApiOrigin = new("https://comicvine.gamespot.com");
     private static readonly string ManifestPath =
-        Path.Combine(AppContext.BaseDirectory, "ConnectorDefinitions", "comic-vine", "connector.json");
+        Path.Combine(AppContext.BaseDirectory, "Fixtures", "Connectors", "comic-vine", "connector.json");
 
     private static DeclarativeConnectorDefinition LoadDefinition(string? volumeTitlePattern = null)
     {

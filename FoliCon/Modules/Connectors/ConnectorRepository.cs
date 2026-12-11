@@ -43,7 +43,7 @@ internal sealed class ConnectorRepository
     private readonly Version _appVersion;
 
     internal static ConnectorRepository ForCurrentApp() => new(
-        new Uri("https://raw.githubusercontent.com/DineshSolanki/FoliCon/master/distribution/connectors/catalog.json"),
+        new Uri($"{OverlayConstants.defaultBaseUrl}/connectors/catalog.json"),
         typeof(ConnectorRepository).Assembly.GetName().Version!);
 
     internal bool IsCompatible(ConnectorCatalogEntry entry) => entry.IsCompatible(_appVersion);

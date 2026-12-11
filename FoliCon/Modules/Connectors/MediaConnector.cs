@@ -55,6 +55,13 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     public IMediaConnector Tmdb { get; set; }
     public IMediaConnector Igdb { get; set; }
 
+    internal ConnectorRegistry CaptureWorkflow() => new(communityTransport)
+    {
+        _community = _community,
+        Tmdb = Tmdb,
+        Igdb = Igdb
+    };
+
     public static string GetBuiltInId(string kind) => kind switch
     {
         MediaTypes.game => IgdbId,
@@ -66,9 +73,10 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     {
         var localRoot = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "FoliCon", "Connectors");
-        LoadDefinitions(Path.Combine(AppContext.BaseDirectory, "ConnectorDefinitions"));
         LoadDefinitions(localRoot);
-        LoadInstalledDefinitions(ConnectorStore.ForCurrentUser());
+        var store = ConnectorStore.ForCurrentUser();
+        store.RecoverStaging();
+        LoadInstalledDefinitions(store);
     }
 
     internal void LoadInstalledDefinitions(ConnectorStore store, string? changedId = null)
@@ -101,6 +109,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             return;
         }
 
+        var connectors = new Dictionary<string, DeclarativeMediaConnector>(_community, StringComparer.Ordinal);
         try
         {
             foreach (var directory in Directory.EnumerateDirectories(root).Order(StringComparer.Ordinal))
@@ -114,7 +123,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
                 try
                 {
                     var definition = DeclarativeConnectorDefinition.Load(path);
-                    if (!_community.TryAdd(definition.Id, new DeclarativeMediaConnector(definition, communityTransport)))
+                    if (!connectors.TryAdd(definition.Id, new DeclarativeMediaConnector(definition, communityTransport)))
                     {
                         Logger.Warn("Duplicate connector ID {ConnectorId} in {Definition}", definition.Id, path);
                     }
@@ -129,6 +138,8 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         {
             Logger.Warn(ex, "Could not enumerate connector definitions in {Directory}", root);
         }
+
+        _community = connectors;
     }
 
     public IReadOnlyList<ConnectorMode> CommunityModes => _community.Values
