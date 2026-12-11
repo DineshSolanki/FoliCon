@@ -13,6 +13,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     private CancellationTokenSource _searchCancellation;
     private CancellationTokenSource _providerPageCancellation;
     private Func<CancellationToken, Task<ConnectorSearchResult>> _nextProviderPage;
+    private int? _autoFilledAtResultCount;
     private CancellationTokenSource _overviewCancellation;
     private readonly SemaphoreSlim _previewSlots = new(2);
     private readonly Dictionary<ListItem, CancellationTokenSource> _pendingResultPreviews = [];
@@ -137,7 +138,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         ? $"{ResultListViewData.Data.Count} / {_orderedResults.Length}"
         : "";
     public int AvailableResultCount => _orderedResults.Length;
-    public bool HasNextProviderPage => _nextProviderPage != null;
+    internal bool HasNextProviderPage => _nextProviderPage != null;
     public string ProviderPageError { get; private set => SetProperty(ref field, value); }
 
     #endregion Properties
@@ -150,7 +151,6 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     public DelegateCommand SearchAgainCommand { get; }
     public DelegateCommand ResetPosterCommand { get; }
     public DelegateCommand<string> SortCommand { get; }
-    public DelegateCommand LoadMoreResultsCommand { get; }
 
     #endregion Commands
 
@@ -163,7 +163,6 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         PickCommand = new DelegateCommand<MouseButtonEventArgs>(PickMethod);
         ResetPosterCommand = new DelegateCommand(ResetPoster);
         SortCommand = new DelegateCommand<string>(SortMethod);
-        LoadMoreResultsCommand = new DelegateCommand(() => _ = LoadNextProviderPageAsync(), CanLoadProviderPage);
         SkipAllCommand = new DelegateCommand(delegate
         {
             CloseDialog("false", true);
@@ -247,13 +246,13 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         CancelResultPreviews();
         _failedResultPreviews.Clear();
         _nextProviderPage = result.NextPage;
+        _autoFilledAtResultCount = null;
         ProviderPageError = null;
         _rankedResults = result.Items.Select(CreateResultItem).ToArray();
         _orderedResults = _rankedResults;
         CurrentSort = defaultSortKey;
         ResetResultPage();
         RaisePropertyChanged(nameof(AvailableResultCount));
-        RefreshProviderPageControls();
     }
 
     private ListItem CreateResultItem(ConnectorMedia item) => new()
@@ -304,37 +303,24 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         }
     }
 
-    private bool CanLoadProviderPage() => _acceptLiveSearch && HasNextProviderPage &&
-        _providerPageCancellation == null && _searchCancellation == null;
-
-    private void RefreshProviderPageControls()
+    internal async Task LoadNextProviderPageAsync(bool fromScroll = true)
     {
-        RaisePropertyChanged(nameof(HasNextProviderPage));
-        LoadMoreResultsCommand.RaiseCanExecuteChanged();
-    }
-
-    internal async Task LoadNextProviderPageAsync(bool retry = true)
-    {
-        if (!CanLoadProviderPage() || !retry && ProviderPageError != null)
+        if (!_acceptLiveSearch || _nextProviderPage == null || _providerPageCancellation != null ||
+            _searchCancellation != null || ResultListViewData.Data.Count < _orderedResults.Length ||
+            !fromScroll && (ProviderPageError != null || _autoFilledAtResultCount == AvailableResultCount))
         {
             return;
         }
 
-        if (ResultListViewData.Data.Count < _orderedResults.Length)
+        if (!fromScroll)
         {
-            if (retry)
-            {
-                AppendResultPage();
-            }
-
-            return;
+            _autoFilledAtResultCount = AvailableResultCount;
         }
 
         var version = _searchVersion;
         using var request = new CancellationTokenSource();
         _providerPageCancellation = request;
         ProviderPageError = null;
-        RefreshProviderPageControls();
         try
         {
             var page = await _nextProviderPage(request.Token);
@@ -389,7 +375,6 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         finally
         {
             _providerPageCancellation = null;
-            RefreshProviderPageControls();
         }
     }
 
@@ -513,7 +498,6 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             }
 
             IsBusy = false;
-            RefreshProviderPageControls();
         }
     }
     private void SortMethod(string sortKey)
@@ -548,7 +532,6 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         _providerPageCancellation?.Cancel();
         using var request = new CancellationTokenSource();
         _searchCancellation = request;
-        RefreshProviderPageControls();
         try
         {
             if (!immediate)
@@ -595,7 +578,6 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             if (ReferenceEquals(_searchCancellation, request))
             {
                 _searchCancellation = null;
-                RefreshProviderPageControls();
             }
         }
     }

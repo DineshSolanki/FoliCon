@@ -127,6 +127,40 @@ public class SearchResultViewModelTests
     }
 
     [Fact]
+    public async Task ShortViewportStopsAutoPagingWhenTheProviderPageAddsNoRows()
+    {
+        var first = MakeResults("Original");
+        var later = MakeResults("New edition").Items[0];
+        later = later with { Reference = later.Reference with { ItemId = "43" } };
+        var requests = 0;
+        first = first with
+        {
+            NextPage = _ =>
+            {
+                requests++;
+                return Task.FromResult(ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Empty) with
+                {
+                    NextPage = _ =>
+                    {
+                        requests++;
+                        return Task.FromResult(ConnectorSearchResult.FromItems([later]));
+                    }
+                });
+            }
+        };
+        var vm = OpenDialog(new SearchConnector(_ => Task.FromResult(first)), first);
+
+        await vm.LoadNextProviderPageAsync(fromScroll: false);
+        await vm.LoadNextProviderPageAsync(fromScroll: false);
+        Assert.Equal(1, requests);
+
+        await vm.LoadNextProviderPageAsync(fromScroll: true);
+        Assert.Equal(2, requests);
+        Assert.Equal(new[] { "Original", "New edition" }, vm.ResultListViewData.Data.Select(item => item.Title));
+        vm.OnDialogClosed();
+    }
+
+    [Fact]
     public async Task TypingANewTitleCancelsAnOutstandingProviderPage()
     {
         var page = new TaskCompletionSource<ConnectorSearchResult>(TaskCreationOptions.RunContinuationsAsynchronously);

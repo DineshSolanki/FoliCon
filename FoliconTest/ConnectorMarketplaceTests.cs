@@ -53,20 +53,56 @@ public sealed class ConnectorMarketplaceTests : IDisposable
     [InlineData("5.4.0", true, "1.0.1")]
     [InlineData("5.4.1", true, "1.1.0")]
     [InlineData("5.4.1", false, "1.0.1")]
+    [InlineData("5.4.2", true, "1.2.0")]
     public async Task SupplementalCatalogSelectsTheLatestCompatibleVersion(string app, bool supplementalExists,
         string expected)
     {
         var (original, _) = Package("1.0.1");
         var (paging, _) = Package("1.1.0");
+        var (offsetPaging, _) = Package("1.2.0");
         var supplementalUrl = new Uri(CatalogUrl, "catalog-5.4.1.json");
+        var offsetCatalogUrl = new Uri(CatalogUrl, "catalog-5.4.2.json");
         using var client = new HttpClient(new TestHandler(request => request.RequestUri == CatalogUrl
             ? CatalogBytes(original)
-            : CatalogBytes(paging with { MinimumAppVersion = "5.4.1" }),
-            request => request.RequestUri == supplementalUrl && !supplementalExists ? HttpStatusCode.NotFound : HttpStatusCode.OK));
+            : request.RequestUri == supplementalUrl ? CatalogBytes(paging with { MinimumAppVersion = "5.4.1" })
+                : CatalogBytes(offsetPaging with { MinimumAppVersion = "5.4.2" }),
+            request => request.RequestUri != CatalogUrl && !supplementalExists ? HttpStatusCode.NotFound : HttpStatusCode.OK));
         var repository = new ConnectorRepository(CatalogUrl, Version.Parse(app), new DeclarativeConnectorTransport(client),
-            supplementalUrl);
+            [supplementalUrl, offsetCatalogUrl]);
 
         Assert.Equal(expected, Assert.Single(await repository.FetchCatalogAsync()).Version);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, true)]
+    [InlineData(HttpStatusCode.NotFound, false)]
+    public async Task OptionalStoreMetadataDoesNotControlCatalogAvailability(HttpStatusCode metadataStatus, bool expected)
+    {
+        var (entry, _) = Package("1.0.0");
+        var metadataUrl = new Uri(CatalogUrl, "metadata.json");
+        using var client = new HttpClient(new TestHandler(
+            request => request.RequestUri == metadataUrl
+                ? Encoding.UTF8.GetBytes("""
+                    {"schemaVersion":1,"connectors":[
+                      {"id":"fixture-books","author":"Fixture Team","description":"Book cover search."}
+                    ]}
+                    """)
+                : CatalogBytes(entry),
+            request => request.RequestUri == metadataUrl ? metadataStatus : HttpStatusCode.OK));
+        var repository = new ConnectorRepository(CatalogUrl, AppVersion, new DeclarativeConnectorTransport(client));
+
+        var metadata = await repository.FetchMetadataAsync(CancellationToken.None);
+        Assert.Equal(entry.Id, Assert.Single(await repository.FetchCatalogAsync()).Id);
+        if (expected)
+        {
+            var item = Assert.Single(metadata!);
+            Assert.Equal("Fixture Team", item.Value.Author);
+            Assert.Equal("Book cover search.", item.Value.Description);
+        }
+        else
+        {
+            Assert.Null(metadata);
+        }
     }
 
     [Fact]

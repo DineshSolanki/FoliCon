@@ -290,10 +290,15 @@
               "type": "object",
               "properties": {
                 "pageParameter": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$" },
+                "offsetParameter": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$" },
                 "pageSizeParameter": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$" },
                 "pageSize": { "type": "integer", "minimum": 1, "maximum": 50 }
               },
-              "required": ["pageParameter", "pageSizeParameter", "pageSize"],
+              "required": ["pageSizeParameter", "pageSize"],
+              "oneOf": [
+                { "required": ["pageParameter"] },
+                { "required": ["offsetParameter"] }
+              ],
               "additionalProperties": false
             },
             "titlePatterns": {

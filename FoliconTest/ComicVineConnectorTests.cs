@@ -193,6 +193,22 @@ public sealed class ComicVineConnectorTests
     }
 
     [Fact]
+    public async Task PublisherRestrictionStaysInEffectAfterAnEmptyPage()
+    {
+        var reference = new MediaReference("comic-vine", MediaTypes.comicVolume, "796");
+        var belonging = new ConnectorMedia(reference, "Batman", 1940, null, "", null, PublisherId: "10");
+        var other = belonging with { Reference = reference with { ItemId = "123" }, PublisherId = "40" };
+        var first = ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Empty) with
+        {
+            NextPage = _ => Task.FromResult(ConnectorSearchResult.FromItems([other, belonging]))
+        };
+
+        var filtered = first.RestrictToPublisher("10");
+
+        Assert.Equal(belonging, Assert.Single((await filtered.NextPage!(CancellationToken.None)).Items));
+    }
+
+    [Fact]
     public async Task PublisherArtworkUsesPublisherLookupAndLimitsSeriesCoversToTheSelectedPublisher()
     {
         using var http = new HttpClient(new FixtureHandler(uri =>

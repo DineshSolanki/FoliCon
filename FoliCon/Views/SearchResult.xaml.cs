@@ -41,6 +41,28 @@ public partial class SearchResult
         }
     }
 
+    private void Candidates_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Delta < 0)
+        {
+            ScheduleDownwardCandidateNavigation();
+        }
+    }
+
+    private void Candidates_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key is Key.Down or Key.PageDown or Key.End)
+        {
+            ScheduleDownwardCandidateNavigation();
+        }
+    }
+
+    private void ScheduleDownwardCandidateNavigation()
+    {
+        _candidatesScrolledDown = true;
+        ScheduleCandidateViewport();
+    }
+
     private void ScheduleCandidateViewport()
     {
         if (_candidateViewportQueued)
@@ -77,14 +99,11 @@ public partial class SearchResult
         }
 
         viewModel.UpdateVisibleResultPreviews(visible);
-        if (visible.Count > 0 && (scrolledDown || scroller.ScrollableHeight == 0) &&
+        if ((scrolledDown || scroller.ScrollableHeight == 0) &&
             scroller.ScrollableHeight - scroller.VerticalOffset <= 72)
         {
             viewModel.AppendResultPage();
-            if (scrolledDown)
-            {
-                _ = viewModel.LoadNextProviderPageAsync(retry: false);
-            }
+            _ = viewModel.LoadNextProviderPageAsync(fromScroll: scrolledDown);
         }
     }
 

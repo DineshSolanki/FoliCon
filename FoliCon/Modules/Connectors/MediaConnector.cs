@@ -32,13 +32,20 @@ internal sealed record ConnectorSearchResult(IReadOnlyList<ConnectorMedia> Items
 
     public static ConnectorSearchResult WithoutItems(ConnectorSearchStatus status) => new([], 0, status);
 
-    public ConnectorSearchResult RestrictToPublisher(string publisherId) => publisherId == null || Items.Count == 0
-        ? this
-        : FromItems(Items.Where(item => item.PublisherId == publisherId).ToArray()) with
+    public ConnectorSearchResult RestrictToPublisher(string publisherId)
+    {
+        if (publisherId == null)
+        {
+            return this;
+        }
+
+        var result = Items.Count == 0 ? this : FromItems(Items.Where(item => item.PublisherId == publisherId).ToArray());
+        return result with
         {
             ConnectorId = ConnectorId,
             NextPage = NextPage == null ? null : async token => (await NextPage(token)).RestrictToPublisher(publisherId)
         };
+    }
 }
 
 internal interface IMediaConnector

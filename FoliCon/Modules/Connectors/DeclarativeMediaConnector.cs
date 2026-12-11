@@ -322,7 +322,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         if (operation.Pagination is { } paging)
         {
             query = query.Concat([
-                FormattableString.Invariant($"{paging.PageParameter}={page}"),
+                FormattableString.Invariant($"{paging.PositionParameter}={paging.Position(page)}"),
                 FormattableString.Invariant($"{paging.PageSizeParameter}={paging.PageSize}")
             ]);
         }

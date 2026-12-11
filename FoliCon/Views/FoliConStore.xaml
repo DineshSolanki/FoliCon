@@ -908,6 +908,14 @@
                                         <StackPanel Margin="0,0,14,0">
                                             <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"
                                                        Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Visibility="{Binding HasMetadata, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding Author}" AutomationProperties.AutomationId="ConnectorAuthor"
+                                                           FontSize="11.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                <TextBlock Text="{Binding Description}" AutomationProperties.AutomationId="ConnectorDescription"
+                                                           FontSize="12" Margin="0,5,0,1" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            </StackPanel>
                                             <TextBlock Text="{Binding MediaKinds}" FontSize="12" Margin="0,3,0,0"
                                                        Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding Status}" FontSize="11.5" Margin="0,4,0,0"

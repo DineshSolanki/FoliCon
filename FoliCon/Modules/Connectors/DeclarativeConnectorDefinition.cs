@@ -204,8 +204,9 @@ internal sealed record DeclarativeConnectorDefinition(
             "Search requires a title query binding.");
         if (operation.Pagination is { } paging)
         {
-            var fields = new[] { paging.PageParameter, paging.PageSizeParameter };
-            Require(isSearch && paging.PageSize is >= 1 and <= 50 && fields.All(IsQueryName) &&
+            var fields = new[] { paging.PositionParameter, paging.PageSizeParameter };
+            Require(isSearch && (paging.PageParameter == null) != (paging.OffsetParameter == null) &&
+                paging.PageSize is >= 1 and <= 50 && fields.All(IsQueryName) &&
                 fields.Distinct(StringComparer.OrdinalIgnoreCase).Count() == fields.Length &&
                 fields.All(field =>
                     (Auth.Placement != "query" || !field.Equals(Auth.Name, StringComparison.OrdinalIgnoreCase)) &&
@@ -310,7 +311,7 @@ internal sealed record DeclarativeConnectorDefinition(
     internal static bool IsMediaKind(string? value) =>
         IsSlug(value) && value is not ("game" or "movie" or "tv" or "auto" or "collection" or "professional");
 
-    private static bool IsQueryName(string value) => value is { Length: > 0 and <= 64 } &&
+    private static bool IsQueryName(string? value) => value is { Length: > 0 and <= 64 } &&
         value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
 
     private static bool IsLabel(string? value) => !string.IsNullOrWhiteSpace(value) &&
@@ -369,7 +370,12 @@ internal sealed record ConnectorAuthentication(string Type, string? Placement = 
 internal sealed record ConnectorResponseStatus(string Pointer, int Success, int[]? AuthenticationErrors = null,
     int[]? NotFound = null, int[]? RateLimited = null);
 internal sealed record ConnectorOperations(ConnectorOperation Search, ConnectorOperation LookupById);
-internal sealed record ConnectorPagination(string PageParameter, string PageSizeParameter, int PageSize);
+internal sealed record ConnectorPagination(string PageSizeParameter, int PageSize,
+    string? PageParameter = null, string? OffsetParameter = null)
+{
+    internal string PositionParameter => PageParameter ?? OffsetParameter!;
+    internal long Position(int page) => PageParameter != null ? page : (long)(page - 1) * PageSize;
+}
 internal sealed record ConnectorOperation(string Method, string Path, ConnectorResultMapping Mapping,
     Dictionary<string, ConnectorQueryBinding>? Query = null, string? ItemsPointer = null, string? TotalPointer = null,
     string? ResultPointer = null, int? RequestsPerHour = null, bool MatchTitleYear = false, string[]? TitlePatterns = null,

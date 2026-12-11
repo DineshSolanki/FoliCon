@@ -362,6 +362,8 @@
                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                   ScrollViewer.CanContentScroll="True"
                                   ScrollViewer.ScrollChanged="Candidates_ScrollChanged"
+                                  PreviewMouseWheel="Candidates_PreviewMouseWheel"
+                                  PreviewKeyDown="Candidates_PreviewKeyDown"
                                   VirtualizingPanel.IsVirtualizing="True"
                                   VirtualizingPanel.VirtualizationMode="Recycling"
                                   VirtualizingPanel.ScrollUnit="Pixel"
@@ -418,11 +420,6 @@
                             <TextBlock Text="{Binding ProviderPageError}"
                                        Visibility="{Binding ProviderPageError, Converter={StaticResource TextToVisibilityConverter}}"
                                        Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" />
-                            <Button Content="{extension:Lang Key={x:Static langs:LangKeys.ShowMore}}"
-                                    Command="{Binding LoadMoreResultsCommand}"
-                                    Visibility="{Binding HasNextProviderPage, Converter={StaticResource BoolToVis}}"
-                                    AutomationProperties.AutomationId="LoadMoreConnectorResultsButton"
-                                    Style="{DynamicResource ButtonDefault}" HorizontalAlignment="Left" Margin="0,6,0,0" />
                             <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10,0,10" />
                         </StackPanel>
 
