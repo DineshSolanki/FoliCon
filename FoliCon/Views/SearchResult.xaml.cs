@@ -1,5 +1,4 @@
 #nullable enable
-using FoliCon.ViewModels;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Window = System.Windows.Window;
@@ -49,7 +48,7 @@ public partial class SearchResult
         }
     }
 
-    private void Candidates_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    private void Candidates_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key is Key.Down or Key.PageDown or Key.End)
         {

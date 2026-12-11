@@ -1,7 +1,6 @@
 #nullable enable
 
 using System.Security.Cryptography;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 
@@ -32,7 +31,7 @@ internal sealed class ConnectorRepository
 {
     private static readonly JsonSerializerOptions CatalogJson = new()
     {
-        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
         RespectNullableAnnotations = true,
@@ -128,7 +127,7 @@ internal sealed class ConnectorRepository
             entry.MediaKinds.Distinct(StringComparer.Ordinal).Count() != entry.MediaKinds.Length ||
             !ConnectorCatalogEntry.IsReleaseVersion(entry.MinimumAppVersion) ||
             (entry.MaximumAppVersion != null && (!ConnectorCatalogEntry.IsReleaseVersion(entry.MaximumAppVersion) ||
-                System.Version.Parse(entry.MaximumAppVersion) < System.Version.Parse(entry.MinimumAppVersion))) ||
+                Version.Parse(entry.MaximumAppVersion) < Version.Parse(entry.MinimumAppVersion))) ||
             entry.Sha256 is not { Length: 64 } || !entry.Sha256.All(char.IsAsciiHexDigit) ||
             string.IsNullOrWhiteSpace(entry.PackageUrl) || !Uri.TryCreate(_catalogUri, entry.PackageUrl, out var uri) ||
             !DeclarativeConnectorTransport.IsOnOrigin(uri, _catalogUri) || uri.Query.Length != 0)

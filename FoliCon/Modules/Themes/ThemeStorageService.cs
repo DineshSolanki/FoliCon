@@ -19,7 +19,7 @@ public class ThemeStorageService : IThemeStorageService
     private readonly string _themesDirectory;
     private readonly string _customizationsFilePath;
     private readonly IThemeParser _themeParser;
-    private readonly System.Threading.Lock _lock = new();
+    private readonly Lock _lock = new();
 
     private List<ThemeManifest> _userThemes = [];
     private IReadOnlyList<ThemeManifest>? _allThemesCache;

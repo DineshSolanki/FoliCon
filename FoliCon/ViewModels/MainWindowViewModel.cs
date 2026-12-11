@@ -873,7 +873,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             return;
         }
 
-        var dialog = new FoliCon.Views.ConnectorCredentialsWindow(options, connectorId ?? "");
+        var dialog = new ConnectorCredentialsWindow(options, connectorId ?? "");
         if (Application.Current?.MainWindow is { IsLoaded: true } owner)
         {
             dialog.Owner = owner;

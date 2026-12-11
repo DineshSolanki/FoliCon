@@ -1,7 +1,5 @@
 #nullable enable
 
-using System.Text.RegularExpressions;
-
 namespace FoliCon.Modules.Connectors;
 
 internal sealed record ConnectorTitleMatch(string Title, int? Year, string? Issue);

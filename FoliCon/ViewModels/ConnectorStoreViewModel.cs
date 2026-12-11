@@ -91,7 +91,7 @@ public sealed class ConnectorStoreViewModel : BindableBase
                 return;
             }
 
-            var dialog = new Views.ConnectorCredentialsWindow([credential], item.Id) { Owner = ActiveWindow() };
+            var dialog = new ConnectorCredentialsWindow([credential], item.Id) { Owner = ActiveWindow() };
             if (dialog.ShowDialog() == true)
             {
                 ChangeApplied(item, "credentials saved");

@@ -59,5 +59,5 @@ public partial class ConnectorCredentialsWindow
 
     private void ShowError(string message) =>
         System.Windows.MessageBox.Show(this, message, Title,
-            System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+            MessageBoxButton.OK, MessageBoxImage.Warning);
 }

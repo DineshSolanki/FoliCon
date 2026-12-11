@@ -45,9 +45,9 @@ internal sealed record DeclarativeConnectorDefinition(
 {
     internal const int MaxDefinitionBytes = 64 * 1024;
 
-    private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new()
+    private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
         RespectNullableAnnotations = true,
@@ -200,7 +200,7 @@ internal sealed record DeclarativeConnectorDefinition(
             var validInput = isSearch ? "title" : "id";
             Require(Auth.Type == "none" && operation.Query == null &&
                 graphQl.Document.Length is > 0 and <= 4096 &&
-                System.Text.RegularExpressions.Regex.IsMatch(graphQl.Document, @"\A\s*query\s+FoliCon\s*[(\{]") &&
+                Regex.IsMatch(graphQl.Document, @"\A\s*query\s+FoliCon\s*[(\{]") &&
                 graphQl.Variables.Count is >= 1 and <= 8 &&
                 graphQl.Variables.Keys.All(IsGraphQlName) &&
                 graphQl.Variables.Values.All(input => input == validInput || !isSearch && input == "integerId"),
@@ -346,10 +346,10 @@ internal sealed record DeclarativeConnectorDefinition(
         DeclarativeConnectorTransport.IsPublicHttpsUri(uri) && uri.AbsolutePath == "/" && uri.Query.Length == 0;
 
     private static bool IsPointer(string? value) => value is { Length: > 0 and <= 200 } && value[0] == '/' &&
-        System.Text.RegularExpressions.Regex.IsMatch(value, @"\A(?:[^~\p{Cc}]|~[01])+\z");
+        Regex.IsMatch(value, @"\A(?:[^~\p{Cc}]|~[01])+\z");
 
     private static bool IsSlug(string? value) => value is { Length: > 0 and <= 64 } &&
-        System.Text.RegularExpressions.Regex.IsMatch(value, @"\A[a-z0-9]+(?:-[a-z0-9]+)*\z");
+        Regex.IsMatch(value, @"\A[a-z0-9]+(?:-[a-z0-9]+)*\z");
 
     internal static bool IsConnectorId(string? value) =>
         IsSlug(value) && value is not ("tmdb" or "igdb" or "deviantart" or "professional") &&

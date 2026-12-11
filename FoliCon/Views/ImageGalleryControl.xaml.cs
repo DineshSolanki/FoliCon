@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Windows.Threading;
 using WpfScrollViewer = System.Windows.Controls.ScrollViewer;
 
 namespace FoliCon.Views;

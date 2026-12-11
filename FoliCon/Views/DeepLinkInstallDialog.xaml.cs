@@ -1,8 +1,4 @@
 #nullable enable
-using System.Windows.Interop;
-using System.Windows.Media;
-using Vanara.PInvoke;
-
 namespace FoliCon.Views;
 
 /// <summary>
@@ -44,7 +40,7 @@ public partial class DeepLinkInstallDialog : UserControl
         }
     }
 
-    private void Header_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ClickCount == 1 && System.Windows.Window.GetWindow(this) is { } window)
         {
@@ -73,7 +69,7 @@ public partial class DeepLinkInstallDialog : UserControl
 
     private void Preview_Click(object sender, RoutedEventArgs e)
     {
-        if (DataContext is not ViewModels.DeepLinkInstallDialogViewModel { PreviewImage: { } image })
+        if (DataContext is not DeepLinkInstallDialogViewModel { PreviewImage: { } image })
         {
             return;
         }
@@ -82,12 +78,12 @@ public partial class DeepLinkInstallDialog : UserControl
         var closeButton = new Button
         {
             IsCancel = true,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+            HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(16, 12, 16, 12),
             MinWidth = 100,
             Style = (Style)FindResource("DialogButton")
         };
-        LangProvider.SetLang(closeButton, ContentControl.ContentProperty, nameof(LangProvider.Close));
+        LangProvider.SetLang(closeButton, ContentProperty, nameof(LangProvider.Close));
 
         var content = new DockPanel();
         DockPanel.SetDock(closeButton, Dock.Bottom);

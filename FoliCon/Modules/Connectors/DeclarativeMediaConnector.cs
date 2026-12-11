@@ -1,6 +1,5 @@
 #nullable enable
 
-using System.Text.Json;
 using JsonException = System.Text.Json.JsonException;
 
 namespace FoliCon.Modules.Connectors;
@@ -261,7 +260,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
             if (_lastApiRequest != 0)
             {
-                var wait = TimeSpan.FromSeconds(1) - System.Diagnostics.Stopwatch.GetElapsedTime(_lastApiRequest);
+                var wait = TimeSpan.FromSeconds(1) - Stopwatch.GetElapsedTime(_lastApiRequest);
                 if (wait > TimeSpan.Zero)
                 {
                     await Task.Delay(wait, token).ConfigureAwait(false);
@@ -269,7 +268,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             }
 
             TrackRequest(operation);
-            _lastApiRequest = System.Diagnostics.Stopwatch.GetTimestamp();
+            _lastApiRequest = Stopwatch.GetTimestamp();
             var bytes = body != null
                 ? await _transport.PostGraphQlAsync(uri, _apiOrigin, body, token).ConfigureAwait(false)
                 : key == null
@@ -629,12 +628,12 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             return text;
         }
 
-        var withSeparators = System.Text.RegularExpressions.Regex.Replace(text, @"</?(?:p|br|div|ul|ol|li|h[1-6]|blockquote)\b[^>]*>", " ",
-            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.NonBacktracking);
-        var plain = System.Text.RegularExpressions.Regex.Replace(withSeparators, "<[^>]*>", "",
-            System.Text.RegularExpressions.RegexOptions.NonBacktracking);
-        return System.Text.RegularExpressions.Regex.Replace(System.Net.WebUtility.HtmlDecode(plain), @"\s+", " ",
-            System.Text.RegularExpressions.RegexOptions.NonBacktracking).Trim();
+        var withSeparators = Regex.Replace(text, @"</?(?:p|br|div|ul|ol|li|h[1-6]|blockquote)\b[^>]*>", " ",
+            RegexOptions.IgnoreCase | RegexOptions.NonBacktracking);
+        var plain = Regex.Replace(withSeparators, "<[^>]*>", "",
+            RegexOptions.NonBacktracking);
+        return Regex.Replace(System.Net.WebUtility.HtmlDecode(plain), @"\s+", " ",
+            RegexOptions.NonBacktracking).Trim();
     }
 
     private static bool IsItemId(string? value) => value is { Length: > 0 and <= 200 } &&
