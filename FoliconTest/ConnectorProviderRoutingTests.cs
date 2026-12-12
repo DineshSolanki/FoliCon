@@ -101,6 +101,29 @@ public sealed class ConnectorProviderRoutingTests : IDisposable
     }
 
     [Fact]
+    public void ManifestDefaultTakesPrecedenceOverVolumes()
+    {
+        WriteManifest("fixture-comics", "comics.example.test");
+        var path = Path.Combine(_fixture.FullName, "fixture-comics", "connector.json");
+        var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+        manifest["mediaKinds"] = JsonNode.Parse("""
+            [{"id":"comic","displayName":"Comics"},{"id":"comic-volume","displayName":"Volumes"}]
+            """);
+        manifest["findOptions"] = JsonNode.Parse("""
+            [{"mediaType":"comic","kind":"comic","displayName":"Issues","isDefault":true},
+             {"mediaType":"comic","kind":"comic-volume","displayName":"Volumes"}]
+            """);
+        File.WriteAllText(path, manifest.ToJsonString());
+
+        var registry = new ConnectorRegistry();
+        registry.LoadDefinitions(_fixture.FullName);
+
+        Assert.Collection(registry.GetFindOptions("comic"),
+            option => Assert.Equal("comic", option.Kind),
+            option => Assert.Equal("comic-volume", option.Kind));
+    }
+
+    [Fact]
     public void PreferredProviderPersistsPerMediaKindAndAutomaticClearsOnlyThatKind()
     {
         var path = Path.Combine(_fixture.FullName, "settings.json");

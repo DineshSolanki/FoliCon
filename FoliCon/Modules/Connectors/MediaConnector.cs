@@ -196,8 +196,8 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     [
         .. FindOptions
             .Where(option => option.MediaType == mediaType)
-            .OrderByDescending(option => mediaType == MediaTypes.comic && option.Kind == MediaTypes.comicVolume)
-            .ThenByDescending(option => option.IsDefault)
+            .OrderByDescending(option => option.IsDefault)
+            .ThenByDescending(option => mediaType == MediaTypes.comic && option.Kind == MediaTypes.comicVolume)
     ];
 
     public string MediaKindName(string id) => GetCommunityModes().FirstOrDefault(mode => mode.Id == id)?.DisplayName;

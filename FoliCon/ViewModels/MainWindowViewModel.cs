@@ -165,6 +165,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             if (value != null && SetProperty(ref field, value))
             {
                 RefreshFindOptions();
+                RefreshSearchModes();
                 RefreshSearchProviderChoices();
             }
         }
@@ -1232,7 +1233,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             return (await ProcessSingleResultCaseAsync(itemTitle, response.Items[0], fullFolderPath), false);
         }
 
-        if ((!IsPosterWindowShown || response.TotalCount == 0) && IsSkipAmbiguous)
+        if (!IsPosterWindowShown && IsSkipAmbiguous)
         {
             return (false, false);
         }

@@ -20,7 +20,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
     private readonly IReadOnlyList<ConnectorArtworkRedirect> _artworkRedirects = definition.ArtworkRedirects ?? [];
     private readonly SemaphoreSlim _apiGate = new(1);
     private long _lastApiRequest;
-    private readonly Dictionary<(Uri Uri, string? Body), CachedResponse> _responseCache = new();
+    private readonly Dictionary<(ConnectorOperation Operation, Uri Uri, string? Body), CachedResponse> _responseCache = new();
     private readonly Dictionary<string, Queue<DateTimeOffset>> _requestsByOperation = new();
     private string? _activeApiKey;
     private sealed record CachedResponse(JsonElement Document, DateTimeOffset ExpiresAt);
@@ -254,7 +254,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
                     .DistinctBy(image => image.FullUrl, StringComparer.Ordinal)
             ];
         }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or JsonException or ConnectorCredentialsMissingException)
         {
             Logger.Debug(ex, "Related artwork unavailable for connector {ConnectorId}", Id);
             return gallery;
@@ -293,7 +293,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
     }
 
     public Task DownloadPosterAsync(Uri uri, string destination, CancellationToken token) =>
-        _transport.DownloadImageAsync(uri, GetArtworkOrigin(uri), destination, _artworkRedirects, token, original: true);
+        _transport.DownloadPosterAsync(uri, GetArtworkOrigin(uri), destination, _artworkRedirects, token);
 
     public Task<string> PreviewPosterAsync(Uri uri, CancellationToken token, bool original = false) =>
         _transport.CachePreviewAsync(uri, GetArtworkOrigin(uri), _artworkRedirects, token, original);
@@ -305,14 +305,29 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
     private async Task<JsonElement> GetLookupAsync(ConnectorOperation lookup, string itemId, CancellationToken token)
     {
         var root = await FetchJsonAsync(lookup, null, itemId, 1, token).ConfigureAwait(false);
-        return lookup.ResultPointer == null ? root : Select(root, lookup.ResultPointer);
+        return SelectLookupResult(root, lookup);
     }
+    private static JsonElement SelectLookupResult(JsonElement root, ConnectorOperation operation) =>
+        operation.ResultPointer == null ? root : Select(root, operation.ResultPointer);
+
+    private static bool IsCacheableResponse(JsonElement root, ConnectorOperation operation, string? itemId)
+    {
+        if (itemId == null)
+        {
+            return Select(root, operation.ItemsPointer).ValueKind == JsonValueKind.Array;
+        }
+
+        var result = SelectLookupResult(root, operation);
+        return result.ValueKind == JsonValueKind.Object && GetItemId(result, operation.Mapping) == itemId &&
+            !string.IsNullOrWhiteSpace(GetResultTitle(result, operation.Mapping));
+    }
+
     private async Task<JsonElement> FetchJsonAsync(ConnectorOperation operation, string? title, string? itemId, int page,
         CancellationToken token)
     {
         var body = operation.GraphQl == null ? null : BuildGraphQlBody(operation, title, itemId, page);
         var uri = body == null ? BuildUri(operation, title, itemId, page) : new Uri(_apiOrigin, operation.Path);
-        var cacheKey = (uri, body);
+        var cacheKey = (operation, uri, body);
         await _apiGate.WaitAsync(token).ConfigureAwait(false);
         try
         {
@@ -347,7 +362,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
                 ValidateResponseStatus(document.RootElement, status);
             }
             var root = document.RootElement.Clone();
-            if (operation.ItemsPointer != null && Select(root, operation.ItemsPointer).ValueKind != JsonValueKind.Array)
+            if (!IsCacheableResponse(root, operation, itemId))
             {
                 return root;
             }

@@ -89,12 +89,19 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
             return path;
         }
 
-        await DownloadImageAsync(uri, origin, path, redirectRules, token, original).ConfigureAwait(false);
+        var purpose = original ? ImagePurpose.OriginalPreview : ImagePurpose.Thumbnail;
+        await DownloadImageAsync(uri, origin, path, redirectRules, purpose, token).ConfigureAwait(false);
         return path;
     }
 
-    public async Task DownloadImageAsync(Uri uri, Uri origin, string destination,
-        IReadOnlyList<ConnectorArtworkRedirect> redirectRules, CancellationToken token, bool original = false)
+    public Task DownloadPosterAsync(Uri uri, Uri origin, string destination,
+        IReadOnlyList<ConnectorArtworkRedirect> redirectRules, CancellationToken token) =>
+        DownloadImageAsync(uri, origin, destination, redirectRules, ImagePurpose.Icon, token);
+
+    private enum ImagePurpose { Thumbnail, Icon, OriginalPreview }
+
+    private async Task DownloadImageAsync(Uri uri, Uri origin, string destination,
+        IReadOnlyList<ConnectorArtworkRedirect> redirectRules, ImagePurpose purpose, CancellationToken token)
     {
         var stagingPath = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
@@ -102,9 +109,9 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
             await using (var output = new FileStream(stagingPath, FileMode.CreateNew, FileAccess.ReadWrite,
                 FileShare.None, bufferSize: 8192, useAsync: true))
             {
-                await CopyResponseAsync(uri, origin, output, new(original ? null : MaxImageBytes, redirectRules, IsImage: true),
+                await CopyResponseAsync(uri, origin, output, new(purpose == ImagePurpose.Thumbnail ? MaxImageBytes : null, redirectRules, IsImage: true),
                     token).ConfigureAwait(false);
-                ValidateImage(output, original);
+                ValidateImage(output, enforcePixelLimit: purpose != ImagePurpose.OriginalPreview);
             }
 
             token.ThrowIfCancellationRequested();
@@ -116,7 +123,7 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
         }
     }
 
-    private static void ValidateImage(Stream input, bool original)
+    private static void ValidateImage(Stream input, bool enforcePixelLimit)
     {
         Span<byte> signature = stackalloc byte[4];
         input.Position = 0;
@@ -133,7 +140,7 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
             _ => throw new InvalidDataException("Unsupported connector image format.")
         };
         var frame = decoder.Frames[0];
-        if (!original && (long)frame.PixelWidth * frame.PixelHeight > MaxImagePixels)
+        if (enforcePixelLimit && (long)frame.PixelWidth * frame.PixelHeight > MaxImagePixels)
         {
             throw new InvalidDataException("Connector image dimensions exceed the limit.");
         }

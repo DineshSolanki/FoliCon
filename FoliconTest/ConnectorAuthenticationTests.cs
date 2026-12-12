@@ -16,6 +16,33 @@ public sealed class ConnectorAuthenticationTests
 {
     private const string TestKey = "connector-fixture-key";
 
+    [Theory]
+    [InlineData("not-base64!")]
+    [InlineData("bm90IGVuY3J5cHRlZA==")]
+    public void UnreadableStoredKeyIsMissingWhileLegacyPlaintextStillLoads(string value)
+    {
+        var json = JsonSerializer.Serialize(new
+        {
+            ComicVineApiKey = value,
+            ConnectorCredentials = new Dictionary<string, object> { ["fixture"] = new { ApiKey = value } }
+        });
+        var settings = JsonSerializer.Deserialize<AppConfig>(json)!;
+
+        Assert.Null(settings.ConnectorCredentials["fixture"].ApiKey);
+        var legacyScope = ConnectorCredentialScope.From("comic-vine", "https://comicvine.gamespot.com",
+            new ConnectorAuthentication("apiKey", "query", "api_key"));
+        Assert.Equal(value, settings.ReadConnectorKey(legacyScope));
+    }
+
+    [Fact]
+    public void StoredConnectorKeyRoundTripsThroughDpapi()
+    {
+        var json = JsonSerializer.Serialize(new StoredConnectorCredential { ApiKey = TestKey });
+
+        Assert.DoesNotContain(TestKey, json, StringComparison.Ordinal);
+        Assert.Equal(TestKey, JsonSerializer.Deserialize<StoredConnectorCredential>(json)?.ApiKey);
+    }
+
     [Fact]
     public async Task HeaderAuthenticationWorksForANewManifestWithoutProviderSpecificCode()
     {

@@ -34,6 +34,60 @@ public sealed class DeclarativeConnectorTests
         Assert.Equal(2, requests);
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"key":"/works/OL2W","title":"Wrong work"}""")]
+    [InlineData("""{"key":"/works/OL1W"}""")]
+    public async Task InvalidLookupResponsesAreRetriedAndValidResultsAreCached(string invalidResponse)
+    {
+        var requests = 0;
+        using var http = new HttpClient(new FixtureHandler((_, _) => Task.FromResult(JsonResponse(
+            ++requests == 1 ? invalidResponse : """{"key":"/works/OL1W","title":"Recovered"}"""))));
+        var connector = new DeclarativeMediaConnector(DeclarativeConnectorDefinition.Load(ReferencePath),
+            new DeclarativeConnectorTransport(http));
+        var reference = new MediaReference("open-library", "book", "OL1W");
+
+        Assert.Equal(ConnectorSearchStatus.Empty, (await connector.LookupAsync(reference)).Status);
+        Assert.Equal("Recovered", Assert.Single((await connector.LookupAsync(reference)).Items).Title);
+        Assert.Equal(reference, Assert.Single((await connector.LookupAsync(reference)).Items).Reference);
+        Assert.Equal(2, requests);
+    }
+
+    [Fact]
+    public async Task OversizedDimensionsAreAllowedForOriginalPreviewsButRejectedForIconCreation()
+    {
+        const int side = 3500;
+        var pixels = System.Windows.Media.Imaging.BitmapSource.Create(side, side, 96, 96,
+            System.Windows.Media.PixelFormats.Gray8, null, new byte[side * side], side);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(pixels));
+        using var png = new MemoryStream();
+        encoder.Save(png);
+        using var http = new HttpClient(new FixtureHandler((_, _) =>
+        {
+            var content = new ByteArrayContent(png.ToArray());
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("image/png");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        }));
+        var transport = new DeclarativeConnectorTransport(http);
+        var origin = new Uri("https://covers.example.test");
+        var cover = new Uri(origin, $"{Guid.NewGuid():N}.png");
+        var preview = await transport.CachePreviewAsync(cover, origin, [], CancellationToken.None, original: true);
+        var destination = Path.Combine(Path.GetDirectoryName(preview)!, $"{Guid.NewGuid():N}.png");
+        try
+        {
+            Assert.True(File.Exists(preview));
+            await Assert.ThrowsAsync<InvalidDataException>(
+                () => transport.DownloadPosterAsync(cover, origin, destination, [], CancellationToken.None));
+            Assert.False(File.Exists(destination));
+        }
+        finally
+        {
+            File.Delete(preview);
+            File.Delete(destination);
+        }
+    }
+
     [Fact]
     public async Task AniListBindsTypedGraphQlVariablesAndKeepsQueriesAndPagesDistinct()
     {
@@ -170,6 +224,17 @@ public sealed class DeclarativeConnectorTests
         var preview = await connector.PreviewPosterAsync(original, CancellationToken.None, original: true);
         Assert.Equal(originalLength, new FileInfo(preview).Length);
         await Assert.ThrowsAsync<InvalidDataException>(() => connector.PreviewPosterAsync(original, CancellationToken.None));
+
+        var iconArtwork = Path.Combine(Path.GetDirectoryName(preview)!, $"{Guid.NewGuid():N}.jpg");
+        try
+        {
+            await connector.DownloadPosterAsync(original, iconArtwork, CancellationToken.None);
+            Assert.Equal(originalLength, new FileInfo(iconArtwork).Length);
+        }
+        finally
+        {
+            File.Delete(iconArtwork);
+        }
     }
 
     [Theory]

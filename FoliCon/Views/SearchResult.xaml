@@ -475,9 +475,13 @@
                                                     <DataTrigger Binding="{Binding SelectedItem.HasPoster, ElementName=ListViewResult}" Value="True">
                                                         <Setter Property="Source" Value="{Binding SelectedItem.Poster, ElementName=ListViewResult, TargetNullValue={StaticResource NoPoster}}" />
                                                     </DataTrigger>
-                                                    <DataTrigger Binding="{Binding SelectedItem.IsPosterPreviewLoading, ElementName=ListViewResult}" Value="True">
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding SelectedItem.IsPosterPreviewLoading, ElementName=ListViewResult}" Value="True" />
+                                                            <Condition Binding="{Binding SelectedItem.Poster, ElementName=ListViewResult}" Value="{x:Null}" />
+                                                        </MultiDataTrigger.Conditions>
                                                         <Setter Property="Source" Value="{StaticResource LoadingPoster}" />
-                                                    </DataTrigger>
+                                                    </MultiDataTrigger>
                                                 </Style.Triggers>
                                             </Style>
                                         </Image.Style>
