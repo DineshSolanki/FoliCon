@@ -335,6 +335,9 @@ h1, h2, h3 { margin: 0; font-family: "Bricolage Grotesque", "Segoe UI", sans-ser
 .store-footer { padding-block: 1.2rem 1.6rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
 
 @media (max-width: 44rem) {
+    .site-header-inner { column-gap: .65rem; }
+    .site-header nav { column-gap: .65rem; font-size: .82rem; }
+    .site-download { padding-inline: .55rem; }
     .store-hero-inner { grid-template-columns: minmax(0, 1fr); }
     .hero-folders { display: none; }
     .store-nav { gap: .35rem; }
