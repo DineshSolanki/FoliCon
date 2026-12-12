@@ -1,48 +1,87 @@
----
-layout: default
-title: FoliCon Store
-description: Browse and install community themes, overlays, and media connectors for FoliCon.
----
-<link rel="stylesheet" href="css/store.css">
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Browse and install community themes, overlays, and media connectors for FoliCon.">
+    <title>FoliCon Store</title>
+    <link rel="stylesheet" href="css/store.css">
+    <script src="js/store.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#catalog">Skip to packages</a>
+    <header class="site-header">
+        <div class="store-shell site-header-inner">
+            <a href="./" class="site-brand"><span class="brand-mark" aria-hidden="true"></span>FoliCon</a>
+            <nav aria-label="Site navigation">
+                <a href="store.html" aria-current="page">Store</a>
+                <a class="site-download" href="https://github.com/DineshSolanki/FoliCon/releases/latest">Download FoliCon</a>
+            </nav>
+        </div>
+    </header>
 
-<div class="store" id="folicon-store">
-    <p class="store-back"><a href="./">&larr; FoliCon home</a></p>
-    <p class="store-intro">Choose <strong>Install in FoliCon</strong> to open the package in the Windows app and confirm installation.</p>
-    <p><a href="https://github.com/DineshSolanki/FoliCon/releases/latest">Get the latest FoliCon release</a></p>
+    <main>
+        <div class="store-hero">
+            <div class="store-shell store-hero-inner">
+                <div>
+                    <h1>FoliCon Store</h1>
+                    <p>Browse community themes, folder artwork, and media connectors. Open any package in FoliCon to install it.</p>
+                    <a class="store-browse" href="#catalog">Browse packages <span aria-hidden="true">&darr;</span></a>
+                </div>
+                <div class="hero-folders" aria-hidden="true">
+                    <div class="hero-folder hero-folder-back"></div>
+                    <div class="hero-folder hero-folder-middle"></div>
+                    <div class="hero-folder hero-folder-front"></div>
+                </div>
+            </div>
+        </div>
 
-    <nav class="store-nav" aria-label="Store categories">
-        <a href="#themes">Themes</a>
-        <a href="#overlays">Overlays</a>
-        <a href="#connectors">Connectors</a>
-    </nav>
+        <div class="store-shell store" id="catalog">
+            <div class="store-nav" role="tablist" aria-label="Store categories">
+                <a id="themes-tab" href="#themes" role="tab" aria-selected="true" aria-controls="themes">Themes
+                    <span data-count="themes" hidden></span></a>
+                <a id="overlays-tab" href="#overlays" role="tab" aria-selected="false" aria-controls="overlays" tabindex="-1">Overlays
+                    <span data-count="overlays" hidden></span></a>
+                <a id="connectors-tab" href="#connectors" role="tab" aria-selected="false" aria-controls="connectors" tabindex="-1">Connectors
+                    <span data-count="connectors" hidden></span></a>
+            </div>
 
-    <noscript>
-        <p>Enable JavaScript to load the Store, or
-            <a href="https://github.com/DineshSolanki/FoliCon-Overlays">browse the packages on GitHub</a>.</p>
-    </noscript>
+            <noscript>
+                <p>Enable JavaScript to load the Store, or
+                    <a href="https://github.com/DineshSolanki/FoliCon-Overlays">browse the packages on GitHub</a>.</p>
+            </noscript>
 
-    <section id="themes" aria-labelledby="themes-heading">
-        <h2 id="themes-heading">Themes</h2>
-        <p class="store-status" role="status"></p>
-        <div class="store-grid"></div>
-        <button class="store-retry" type="button" hidden>Retry themes</button>
-    </section>
+            <section id="themes" role="tabpanel" aria-labelledby="themes-tab" tabindex="0">
+                <div class="store-panel-header">
+                    <h2 id="themes-heading">Themes</h2>
+                    <button class="store-refresh" type="button" aria-label="Refresh themes" hidden>Refresh</button>
+                </div>
+                <p class="store-status" role="status"></p>
+                <div class="store-grid"></div>
+            </section>
 
-    <section id="overlays" aria-labelledby="overlays-heading">
-        <h2 id="overlays-heading">Overlays</h2>
-        <p class="store-status" role="status"></p>
-        <div class="store-grid"></div>
-        <button class="store-retry" type="button" hidden>Retry overlays</button>
-    </section>
+            <section id="overlays" role="tabpanel" aria-labelledby="overlays-tab" hidden>
+                <div class="store-panel-header">
+                    <h2 id="overlays-heading">Overlays</h2>
+                    <button class="store-refresh" type="button" aria-label="Refresh overlays" hidden>Refresh</button>
+                </div>
+                <p class="store-status" role="status"></p>
+                <div class="store-grid"></div>
+            </section>
 
-    <section id="connectors" aria-labelledby="connectors-heading">
-        <h2 id="connectors-heading">Connectors</h2>
-        <p class="store-status" role="status"></p>
-        <div class="store-grid"></div>
-        <button class="store-retry" type="button" hidden>Retry connectors</button>
-    </section>
+            <section id="connectors" role="tabpanel" aria-labelledby="connectors-tab" hidden>
+                <div class="store-panel-header">
+                    <h2 id="connectors-heading">Connectors</h2>
+                    <button class="store-refresh" type="button" aria-label="Refresh connectors" hidden>Refresh</button>
+                </div>
+                <p class="store-status" role="status"></p>
+                <div class="store-grid"></div>
+            </section>
+        </div>
+    </main>
 
-    <p class="store-source"><a href="https://github.com/DineshSolanki/FoliCon-Overlays">View the Store repository on GitHub</a></p>
-</div>
-
-<script src="js/store.js" defer></script>
+    <footer class="store-footer">
+        <div class="store-shell"><a href="https://github.com/DineshSolanki/FoliCon-Overlays">View the Store repository on GitHub</a></div>
+    </footer>
+</body>
+</html>
