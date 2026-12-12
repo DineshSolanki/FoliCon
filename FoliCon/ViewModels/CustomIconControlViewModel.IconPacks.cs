@@ -106,6 +106,7 @@ public partial class CustomIconControlViewModel
         }
         await RunPackOperationAsync("Loading icon packs…", "Could not load icon packs.", async token =>
         {
+            _iconPackConnectors.LoadLocalDefinitions();
             await _iconPackConnectors.LoadIconPacksAsync(IconPackStore.ForCurrentUser(), token);
             token.ThrowIfCancellationRequested();
             foreach (var provider in _iconPackConnectors.GetSearchProviders(IconPackConnector.Kind))
@@ -138,7 +139,13 @@ public partial class CustomIconControlViewModel
                 token.ThrowIfCancellationRequested();
                 var normalized = IconPackConnector.Normalize(row.FolderName);
                 var found = await SearchPackAsync(row.FolderName, pack.Id, token);
-                var exact = found.Items.Where(item => IconPackConnector.IsExact(item, normalized)).Take(2).ToArray();
+                if (found.Status == ConnectorSearchStatus.RateLimited)
+                {
+                    IconPackStatus = $"{pack.Name} is rate limiting searches. {added} folders matched so far.";
+                    return;
+                }
+                var exact = found.Items.Where(item => item.Poster != null && IconPackConnector.IsExact(item, normalized))
+                    .Take(2).ToArray();
                 if (exact.Length == 1)
                 {
                     await AssignAsync(row, exact[0], _iconPackConnectors, token);
@@ -229,7 +236,8 @@ public partial class CustomIconControlViewModel
         string? preview = null;
         try
         {
-            preview = await connectors.PreviewPosterAsync(artwork.Reference.ConnectorId, artwork.Poster.FullUrl, token);
+            preview = await connectors.PreviewPosterAsync(artwork.Reference.ConnectorId,
+                artwork.Poster.PreviewSourceUrl ?? artwork.Poster.FullUrl, token);
         }
         catch (Exception ex) when (IconPackStore.Recoverable(ex, token))
         {

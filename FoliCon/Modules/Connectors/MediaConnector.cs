@@ -103,11 +103,20 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
 
     internal async Task LoadIconPacksAsync(IconPackStore store, CancellationToken token)
     {
-        var packs = await store.GetSearchPacksAsync(token).ConfigureAwait(false);
-        _iconPacks = packs.Select(pack => new IconPackConnector(store, pack))
-            .OrderBy(pack => pack.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-            .ToDictionary(pack => pack.Id, StringComparer.Ordinal);
+        try
+        {
+            var packs = await store.GetSearchPacksAsync(token).ConfigureAwait(false);
+            _iconPacks = packs.Select(pack => new IconPackConnector(store, pack))
+                .OrderBy(pack => pack.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+                .ToDictionary(pack => pack.Id, StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (HasFolderIconConnectors && IconPackStore.Recoverable(ex, token))
+        {
+            Logger.Debug(ex, "The Icon Packs catalog is unavailable");
+        }
     }
+
+    internal bool HasFolderIconConnectors => FindCommunitySearchConnectors(IconPackConnector.Kind).Any();
 
     internal void LoadInstalledDefinitions(ConnectorStore store, string changedId = null)
     {
@@ -184,7 +193,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         {
             var options = FindOptions.ToArray();
             return GetCommunityModes()
-                .Where(mode => KnowsSearchMode(mode.Id) && !options.Any(option =>
+                .Where(mode => mode.Id != IconPackConnector.Kind && KnowsSearchMode(mode.Id) && !options.Any(option =>
                     option.Kind == mode.Id || option.SeriesKind == mode.Id))
                 .Concat(options.Select(option => new ConnectorMode(option.MediaType,
                     MediaKindName(option.MediaType) ?? (option.MediaType == MediaTypes.comic ? "Comics" : option.MediaType))))
@@ -281,7 +290,11 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     {
         if (mode == IconPackConnector.Kind)
         {
-            return [.. _iconPacks.Values.Select(pack => new SearchProvider(pack.Id, pack.DisplayName, true))];
+            return
+            [
+                .. _iconPacks.Values.Select(pack => new SearchProvider(pack.Id, pack.DisplayName, true)),
+                .. FindCommunitySearchConnectors(mode).Select(connector => new SearchProvider(connector.Id, connector.Name, connector.HasCredentials))
+            ];
         }
         var builtIn = GetBuiltInSearchId(mode);
         return builtIn == null
@@ -297,7 +310,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             return SupportsSearch(mode, preferredConnectorId) ? preferredConnectorId : null;
         }
 
-        if (mode == IconPackConnector.Kind)
+        if (mode == IconPackConnector.Kind && _iconPacks.Count > 0)
         {
             return _iconPacks.Keys.FirstOrDefault();
         }
@@ -307,9 +320,9 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
 
     private bool SupportsSearch(string mode, string id)
     {
-        if (mode == IconPackConnector.Kind)
+        if (mode == IconPackConnector.Kind && _iconPacks.ContainsKey(id))
         {
-            return _iconPacks.ContainsKey(id);
+            return true;
         }
         var builtIn = GetBuiltInSearchId(mode);
         return builtIn != null
@@ -378,7 +391,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             return await SearchWithAsync(builtIn, connector => connector.SearchAsync(mode, title));
         }
 
-        if (mode == IconPackConnector.Kind)
+        if (mode == IconPackConnector.Kind && _iconPacks.Count > 0)
         {
             token.ThrowIfCancellationRequested();
             return IconPackConnector.Search(_iconPacks.Values.SelectMany(pack => pack.Items), title.Title);

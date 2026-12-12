@@ -266,7 +266,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         private set => SetProperty(ref field, value);
     } = CollectionViewSource.GetDefaultView(Array.Empty<SearchProviderChoice>());
 
-    public bool ShowSearchProviderPicker => SearchProviderChoices.Cast<SearchProviderChoice>().Skip(2).Any();
+    public bool ShowSearchProviderPicker => SearchProviderChoices.Cast<SearchProviderChoice>().Skip(2).Any() ||
+        EffectiveSearchMode == IconPackConnector.Kind && _posterConnectors.HasFolderIconConnectors;
 
     public SearchProviderChoice? SelectedSearchProvider => SearchProviderChoices.CurrentItem as SearchProviderChoice;
 
@@ -788,7 +789,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             }
 
             var useIconPacks = IconMode == "Poster" && EffectiveSearchMode == IconPackConnector.Kind;
-            if (useIconPacks)
+            if (useIconPacks && !_posterConnectors.IsCommunity(PreferredSearchProviderId))
             {
                 IsBusy = true;
                 try
@@ -802,7 +803,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                     IsBusy = false;
                 }
             }
-            else if (!ValidateNetwork())
+            else if (!useIconPacks && !ValidateNetwork())
             {
                 return;
             }
@@ -830,7 +831,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             if (IconMode == "Poster")
             {
                 var preferred = PreferredSearchProviderId;
-                if (useIconPacks && !_posterConnectors.IsIconPack(preferred))
+                if (useIconPacks && _posterConnectors.GetSearchConnectorId(EffectiveSearchMode, preferred) == null)
                 {
                     preferred = null;
                 }

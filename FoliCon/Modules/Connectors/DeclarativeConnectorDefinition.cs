@@ -335,7 +335,13 @@ internal sealed partial record DeclarativeConnectorDefinition(
 
     private bool IsPrimaryArtworkMappingValid(ConnectorResultMapping mapping) =>
         mapping.PosterUrl is not { } urls || mapping.Poster == null && ArtworkOrigins.Length > 0 &&
-        IsPointer(urls.Full) && IsOptionalPointer(urls.Thumbnail) && IsOptionalPointer(urls.Original);
+        IsArtworkUrlMappingValid(urls);
+
+    private static bool IsArtworkUrlMappingValid(ConnectorArtworkUrlMapping urls) =>
+        IsPointer(urls.Full) && IsOptionalPointer(urls.Thumbnail) && IsOptionalPointer(urls.Original) &&
+        IsOptionalArrayMatch(urls.FullMatch) &&
+        (urls.ThumbnailMatch == null || urls.Thumbnail != null && IsOptionalArrayMatch(urls.ThumbnailMatch)) &&
+        (urls.OriginalMatch == null || urls.Original != null && IsOptionalArrayMatch(urls.OriginalMatch));
 
     private void ValidateAlternateArtwork(ConnectorResultMapping mapping, bool isSearch)
     {
@@ -358,8 +364,7 @@ internal sealed partial record DeclarativeConnectorDefinition(
             if (artwork.Url is { } urls)
             {
                 Require(artwork.Thumbnail == null && artwork.Full == null && ArtworkOrigins.Length > 0 &&
-                    IsPointer(urls.Full) && (urls.Thumbnail == null || IsPointer(urls.Thumbnail)) &&
-                    (urls.Original == null || IsPointer(urls.Original)),
+                    IsArtworkUrlMappingValid(urls),
                     "Invalid alternate artwork URL selectors.");
             }
             else
@@ -388,8 +393,10 @@ internal sealed partial record DeclarativeConnectorDefinition(
         !path.Contains('%') && !path.Split('/').Any(segment => segment is "." or "..");
 
     private static bool IsValueSelector(ConnectorValueSelector? selector) => selector != null && IsPointer(selector.Pointer) &&
-        (selector.FirstMatch == null || IsPointer(selector.FirstMatch.Pointer) && IsPointer(selector.FirstMatch.ValuePointer) &&
-            selector.FirstMatch.EqualsValue.Length is > 0 and <= 100);
+        IsOptionalArrayMatch(selector.FirstMatch);
+
+    private static bool IsOptionalArrayMatch(ConnectorArrayMatch? match) =>
+        match == null || IsPointer(match.Pointer) && IsPointer(match.ValuePointer) && match.EqualsValue.Length is > 0 and <= 100;
 
     private void ValidateTemplates(string thumbnail, string full, IEnumerable<string>? names = null, string? original = null)
     {
@@ -450,7 +457,7 @@ internal sealed partial record DeclarativeConnectorDefinition(
             "lpt6" or "lpt7" or "lpt8" or "lpt9");
 
     internal static bool IsMediaKind(string? value) =>
-        IsSlug(value) && value is not ("game" or "movie" or "tv" or "auto" or "collection" or "professional" or IconPackConnector.Kind);
+        IsSlug(value) && value is not ("game" or "movie" or "tv" or "auto" or "collection" or "professional");
 
     private static bool IsQueryName(string? value) => value is { Length: > 0 and <= 64 } &&
         value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
@@ -540,7 +547,8 @@ internal sealed record ConnectorResultMapping(string Id, string Title, string? I
     string? SourceUrl = null, string? OverviewFormat = null, string? Publisher = null, string? IssueCount = null,
     string? PublisherId = null, string[]? TitleFallbacks = null, ConnectorTrailerMapping? Trailer = null);
 internal sealed record ConnectorTrailerMapping(string Id, string Site);
-internal sealed record ConnectorArtworkUrlMapping(string Full, string? Thumbnail = null, string? Original = null);
+internal sealed record ConnectorArtworkUrlMapping(string Full, string? Thumbnail = null, string? Original = null,
+    ConnectorArrayMatch? FullMatch = null, ConnectorArrayMatch? ThumbnailMatch = null, ConnectorArrayMatch? OriginalMatch = null);
 internal sealed record ConnectorCoverMapping(string Thumbnail, string Full, string? ValuePointer = null,
     Dictionary<string, ConnectorValueSelector>? Values = null, string? Original = null);
 internal sealed record ConnectorValueSelector(string Pointer, ConnectorArrayMatch? FirstMatch = null);
