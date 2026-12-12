@@ -5,25 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Browse and install community themes, overlays, and media connectors for FoliCon.">
     <title>FoliCon Store</title>
+    <link rel="stylesheet" href="css/site.css">
     <link rel="stylesheet" href="css/store.css">
     <script src="js/store.js" defer></script>
 </head>
 <body>
     <a class="skip-link" href="#catalog">Skip to packages</a>
     <header class="site-header">
-        <div class="store-shell site-header-inner">
+        <div class="site-shell site-header-inner">
             <a href="./" class="site-brand"><span class="brand-mark" aria-hidden="true"></span>FoliCon</a>
             <nav aria-label="Site navigation">
                 <a href="./">Home</a>
                 <a href="store.html" aria-current="page">Store</a>
-                <a class="site-download" href="https://github.com/DineshSolanki/FoliCon/releases/latest">Download FoliCon</a>
+                <a href="https://dineshsolanki.github.io/FoliCon-docs/overview.html">Docs</a>
+                <a class="site-download" href="https://github.com/DineshSolanki/FoliCon/releases/latest">Download</a>
             </nav>
         </div>
     </header>
 
     <main>
         <div class="store-hero">
-            <div class="store-shell store-hero-inner">
+            <div class="site-shell store-hero-inner">
                 <div>
                     <h1>FoliCon Store</h1>
                     <p>Browse community themes, folder artwork, and media connectors. Open any package in FoliCon to install it.</p>
@@ -37,7 +39,7 @@
             </div>
         </div>
 
-        <div class="store-shell store" id="catalog">
+        <div class="site-shell store" id="catalog">
             <div class="store-nav" role="tablist" aria-label="Store categories">
                 <a id="themes-tab" href="#themes" role="tab" aria-selected="true" aria-controls="themes">Themes
                     <span data-count="themes" hidden></span></a>
@@ -81,8 +83,15 @@
         </div>
     </main>
 
-    <footer class="store-footer">
-        <div class="store-shell"><a href="https://github.com/DineshSolanki/FoliCon-Overlays">View the Store repository on GitHub</a></div>
+    <footer class="site-footer">
+        <div class="site-shell site-footer-inner">
+            <a href="./" class="site-brand"><span class="brand-mark" aria-hidden="true"></span>FoliCon</a>
+            <nav aria-label="Footer navigation">
+                <a href="https://github.com/DineshSolanki/FoliCon-Overlays">Store repository</a>
+                <a href="https://dineshsolanki.github.io/FoliCon-docs/overview.html">Documentation</a>
+                <a href="https://github.com/DineshSolanki/FoliCon/issues">Report an issue</a>
+            </nav>
+        </div>
     </footer>
 </body>
 </html>

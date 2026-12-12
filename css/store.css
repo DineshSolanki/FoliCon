@@ -1,76 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Manrope:wght@400;500;600;700;800&display=swap");
-
-:root {
-    --ink: #162b25;
-    --muted: #4f635a;
-    --dark: #112c25;
-    --accent: #d8f397;
-    --line: #d9e2d8;
-    --paper: #f5f7f0;
-    color-scheme: light;
-    font-family: "Manrope", "Segoe UI", sans-serif;
-    color: var(--ink);
-    background: var(--paper);
-}
-
-*, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; }
-a { color: inherit; }
-a:focus-visible, button:focus-visible { outline: 3px solid #419485; outline-offset: 4px; }
-
-.store-shell {
-    width: min(100% - 2 * clamp(1rem, 4vw, 4.5rem), 77rem);
-    margin-inline: auto;
-}
-
-.skip-link { position: absolute; inset-block-start: -5rem; padding: .65rem 1rem; }
-.skip-link:focus { inset-block-start: .35rem; inset-inline-start: .35rem; z-index: 2; background: #fff; }
-
-.site-header {
-    border-bottom: 1px solid #365149;
-    color: #f3f9ee;
-    background: var(--dark);
-}
-
-.site-header-inner, .site-brand, .site-header nav {
-    display: flex;
-    align-items: center;
-}
-
-.site-header-inner {
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: .5rem 1.5rem;
-    min-height: 4.2rem;
-    padding-block: .55rem;
-}
-
-.site-brand { gap: .65rem; font-size: 1.18rem; font-weight: 800; }
-.site-header a { text-decoration: none; }
-.site-header nav { flex-wrap: wrap; gap: .5rem clamp(.7rem, 2vw, 1.5rem); font-size: .87rem; font-weight: 700; }
-.site-header [aria-current] { color: var(--accent); }
-.site-header nav a { display: inline-flex; align-items: center; min-height: 2.75rem; }
-.site-download { padding-inline: .8rem; border: 1px solid #708a7c; border-radius: .55rem; }
-.site-download:hover { border-color: var(--accent); }
-
-.brand-mark {
-    position: relative;
-    width: 1.38rem;
-    height: 1.02rem;
-    border-radius: .22rem;
-    background: var(--accent);
-}
-
-.brand-mark::before {
-    position: absolute;
-    inset: -.19rem auto auto 0;
-    width: .66rem;
-    height: .35rem;
-    border-radius: .15rem;
-    background: inherit;
-    content: "";
-}
-
 .store-hero {
     isolation: isolate;
     overflow: hidden;
@@ -86,7 +13,6 @@ a:focus-visible, button:focus-visible { outline: 3px solid #419485; outline-offs
     padding-block: clamp(2rem, 4.5vw, 4.2rem);
 }
 
-h1, h2, h3 { margin: 0; font-family: "Bricolage Grotesque", "Segoe UI", sans-serif; }
 .store-hero h1 {
     font-size: clamp(2.5rem, 6vw, 5rem);
     font-weight: 800;
@@ -332,12 +258,7 @@ h1, h2, h3 { margin: 0; font-family: "Bricolage Grotesque", "Segoe UI", sans-ser
     object-fit: contain;
 }
 
-.store-footer { padding-block: 1.2rem 1.6rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .88rem; }
-
 @media (max-width: 44rem) {
-    .site-header-inner { column-gap: .65rem; }
-    .site-header nav { column-gap: .65rem; font-size: .82rem; }
-    .site-download { padding-inline: .55rem; }
     .store-hero-inner { grid-template-columns: minmax(0, 1fr); }
     .hero-folders { display: none; }
     .store-nav { gap: .35rem; }

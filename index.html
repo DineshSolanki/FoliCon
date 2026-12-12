@@ -1,137 +1,174 @@
----
-layout: default
-published: true
----
-<link rel="stylesheet" type="text/css" href="css/style.css"/>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/github-fork-ribbon-css/0.2.3/gh-fork-ribbon.min.css" />
-<link rel="stylesheet" type="text/css" href="slick/slick.css"/>
-<link rel="stylesheet" type="text/css" href="slick/slick-theme.css"/>
-<a class="github-fork-ribbon right-top fixed" href="https://github.com/DineshSolanki/FoliCon" data-ribbon="Fork me on GitHub" title="Fork me on GitHub">Fork me on GitHub</a>				
-<a class="github-fork-ribbon left-top fixed" href="https://dineshsolanki.github.io/FoliCon-docs/overview.html" data-ribbon="See Docs" title="FoliCon Documentation">See Docs</a>				
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="FoliCon turns your movies, shows, games, books, comics, and music folders into custom icons for Windows.">
+    <title>FoliCon ? Custom folder icons for Windows</title>
+    <link rel="stylesheet" href="css/site.css">
+    <link rel="stylesheet" href="css/home.css">
+    <script src="js/home.js" defer></script>
+</head>
+<body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+        <div class="site-shell site-header-inner">
+            <a href="./" class="site-brand"><span class="brand-mark" aria-hidden="true"></span>FoliCon</a>
+            <nav aria-label="Site navigation">
+                <a href="./" aria-current="page">Home</a>
+                <a href="store.html">Store</a>
+                <a href="https://dineshsolanki.github.io/FoliCon-docs/overview.html">Docs</a>
+                <a class="site-download" href="https://github.com/DineshSolanki/FoliCon/releases/latest">Download</a>
+            </nav>
+        </div>
+    </header>
 
-<h2>The ultimate movie, show, music, anime, and games folder icon customizer</h2>
+    <main id="main">
+        <section class="home-hero" aria-labelledby="home-title">
+            <div class="site-shell home-hero-inner">
+                <div class="home-hero-copy">
+                    <h1 id="home-title">Custom folder icons <span>for Windows.</span></h1>
+                    <p>Give your movies, shows, games, books, comics, and music their own covers in File Explorer.</p>
+                    <div class="home-actions">
+                        <a class="home-button home-button--primary" href="https://github.com/DineshSolanki/FoliCon/releases/latest">Download for Windows <span aria-hidden="true">&darr;</span></a>
+                        <a class="home-button home-button--outline" href="store.html">Browse the Store <span aria-hidden="true">&rarr;</span></a>
+                    </div>
+                    <a class="home-release" href="https://github.com/DineshSolanki/FoliCon/releases">View release notes</a>
+                </div>
+                <div class="home-showcase" role="region" aria-roledescription="carousel" aria-label="Folder icon examples">
+                    <div class="home-slides" id="folder-examples" tabindex="0" aria-label="Scroll through folder icon examples">
+                        <figure>
+                            <img src="assets/folder-icon-examples.jpg" width="1147" height="557" fetchpriority="high"
+                                 alt="Eight Windows folders with custom movie artwork, including Forrest Gump and John Wick Chapter 2">
+                            <figcaption>Movie folder icons in File Explorer</figcaption>
+                        </figure>
+                        <figure>
+                            <img src="assets/folder-examples-2.jpg" width="1143" height="556" loading="lazy"
+                                 alt="Folder icons for movies and shows, including Joker and Money Heist">
+                            <figcaption>Movie and TV folders with custom artwork</figcaption>
+                        </figure>
+                        <figure>
+                            <img src="assets/folder-examples-3.jpg" width="1144" height="557" loading="lazy"
+                                 alt="Eight illustrated folder icons, including Scoob and Sleepy Hollow">
+                            <figcaption>Artwork that extends beyond the folder frame</figcaption>
+                        </figure>
+                        <figure>
+                            <img src="assets/folder-examples-5.jpg" width="1145" height="557" loading="lazy"
+                                 alt="Folder icons for Stardust, The Imitation Game, The Lunchbox, and more">
+                            <figcaption>More folder artwork from the FoliCon gallery</figcaption>
+                        </figure>
+                        <figure>
+                            <img src="assets/folder-examples-7.jpg" width="1075" height="489" loading="lazy"
+                                 alt="Movie posters in DVD-style folder icons with rating badges">
+                            <figcaption>DVD-style covers with rating badges</figcaption>
+                        </figure>
+                        <figure>
+                            <img src="assets/folder-examples-games.jpg" width="1145" height="826" loading="lazy"
+                                 alt="Game folder icons with cover artwork for Outer Wilds, Fortnite, and more">
+                            <figcaption>Game folders with cover artwork</figcaption>
+                        </figure>
+                    </div>
+                    <div class="home-carousel-controls" hidden>
+                        <button type="button" data-previous-example aria-controls="folder-examples" aria-label="Previous example">&larr;</button>
+                        <span role="status" data-example-position>1 of 6</span>
+                        <button type="button" data-next-example aria-controls="folder-examples" aria-label="Next example">&rarr;</button>
+                    </div>
+                </div>
+            </div>
+        </section>
 
-<div class="docs-hero-banner">
-	<h3>📚 Looking for guides & documentation?</h3>
-	<p>Explore the official documentation for step-by-step onboarding, API key configuration, the new <strong>Overlay Store</strong>, and the in-app <strong>Overlay Designer</strong>.</p>
-	<div class="docs-cta-group">
-		<a href="https://dineshsolanki.github.io/FoliCon-docs/overview.html" class="btn-cta btn-cta-primary">Read FoliCon Documentation &rarr;</a>
-		<a href="store.html" class="btn-cta btn-cta-secondary">Browse the FoliCon Store</a>
-		<a href="https://github.com/DineshSolanki/FoliCon/releases/latest" class="btn-cta btn-cta-secondary">Download Latest Release</a>
-	</div>
-</div>
+        <section class="site-shell home-section home-comparison" aria-labelledby="comparison-heading">
+            <h2 id="comparison-heading">Before &amp; after</h2>
+            <p id="comparison-help">Drag the divider to see the same folders before and after applying FoliCon icons.</p>
+            <figure class="home-compare">
+                <div class="home-compare-labels"><span>Before</span><span>After using FoliCon</span></div>
+                <div class="home-compare-stage">
+                    <img src="assets/folders-before.png" width="1165" height="557" loading="lazy"
+                         alt="A media library using standard yellow Windows folder icons">
+                    <img class="home-compare-after" src="assets/folders-after.jpg" width="1149" height="541" loading="lazy"
+                         alt="The same media library with poster artwork and rating badges on its folders">
+                    <span class="home-compare-divider" aria-hidden="true"><span>&harr;</span></span>
+                    <input type="range" class="home-compare-range" min="0" max="100" value="50"
+                           aria-label="Compare original and customized folder icons" aria-describedby="comparison-help" hidden>
+                </div>
+            </figure>
+        </section>
 
-<div class="slid">
-	<div>
-		<div class="image">
-			<img src="https://github.com/DineshSolanki/Project-Assets/raw/master/Folicon/big/1.jpg" alt="FoliCon sample 1" />
-		</div>
-	</div>
-	<div>
-		<div class="image">
-			<img src="https://github.com/DineshSolanki/Project-Assets/raw/master/Folicon/big/2.jpg" alt="FoliCon sample 2" />
-		</div>
-	</div>
-	<div>
-		<div class="image">
-			<img src="https://github.com/DineshSolanki/Project-Assets/raw/master/Folicon/big/3.jpg" alt="FoliCon sample 3" />
-		</div>
-	</div>
-	<div>
-		<div class="image">
-			<img src="https://github.com/DineshSolanki/Project-Assets/raw/master/Folicon/big/5.jpg" alt="FoliCon sample 5" />
-		</div>
-	</div>
-	<div>
-		<div class="image">
-			<img src="https://github.com/DineshSolanki/Project-Assets/raw/master/Folicon/big/7.jpg" alt="FoliCon sample 7" />
-		</div>
-	</div>
-	<div>
-		<div class="image">
-			<img src="https://github.com/DineshSolanki/Project-Assets/raw/master/Folicon/game mode.jpg" alt="FoliCon game mode" />
-		</div>
-	</div>
-</div>
+        <section class="site-shell home-section" aria-labelledby="workflow-heading">
+            <div class="home-section-heading">
+                <h2 id="workflow-heading">Make your first folder icon</h2>
+                <a href="https://dineshsolanki.github.io/FoliCon-docs/overview.html">Read the setup guide <span aria-hidden="true">&rarr;</span></a>
+            </div>
+            <ol class="home-steps">
+                <li><h3>Choose a folder</h3><p>Browse for your library or drag a folder into FoliCon. Select the media you want to match.</p></li>
+                <li><h3>Start the search</h3><p>Choose an overlay or turn on rating badges if you like, then click <strong>Make Icons</strong>.</p></li>
+                <li><h3>Pick your artwork</h3><p>Review the matches and choose a cover when prompted. FoliCon applies the artwork as a folder icon in File Explorer.</p></li>
+            </ol>
+        </section>
 
-<hr />
+        <section class="home-feature" aria-labelledby="artwork-heading">
+            <div class="site-shell home-feature-inner">
+                <div class="home-feature-copy">
+                    <h2 id="artwork-heading">Find the right cover</h2>
+                    <p>Compare matches by title and year, inspect full-size artwork, and pick the poster you want. Browse DeviantArt packs in Professional mode, or bring your own artwork.</p>
+                    <a href="https://dineshsolanki.github.io/FoliCon-docs/api-keys.html">Set up provider API keys <span aria-hidden="true">&rarr;</span></a>
+                </div>
+                <figure>
+                    <img src="assets/poster-search.png" width="2120" height="1440" loading="lazy" decoding="async"
+                         alt="FoliCon Search Result dialog showing matching titles, a cover preview, rating, and artwork controls">
+                </figure>
+            </div>
+        </section>
 
-<h1>Features:</h1>
+        <section class="site-shell home-section" aria-labelledby="marketplace-heading">
+            <div class="home-section-heading">
+                <div>
+                    <h2 id="marketplace-heading">The FoliCon Store</h2>
+                    <p>Choose <strong>Install in FoliCon</strong> on any package to open the app and confirm installation.</p>
+                </div>
+                <a href="store.html">Browse all packages <span aria-hidden="true">&rarr;</span></a>
+            </div>
+            <div class="home-marketplace">
+                <a href="store.html#themes" class="home-category home-category--themes">
+                    <div><h3>Themes</h3><p>Change the look of the app.</p></div><span aria-hidden="true">&rarr;</span>
+                </a>
+                <a href="store.html#overlays" class="home-category home-category--overlays">
+                    <div><h3>Overlays</h3><p>Add frames and styles to folder artwork.</p></div><span aria-hidden="true">&rarr;</span>
+                </a>
+                <a href="store.html#connectors" class="home-category home-category--connectors">
+                    <div><h3>Connectors</h3><p>Find artwork from more media providers.</p></div><span aria-hidden="true">&rarr;</span>
+                </a>
+            </div>
+        </section>
 
-<div class="features-container">
-	<div class="feature-category">
-		<h3>🎨 Poster Mode & Built-in Overlays</h3>
-		<ul>
-			<li><strong>6 Built-in Overlay Designs:</strong> Legacy, Alternate, Faelpessoal, Liaher, Faelpessoal Horizontal, and modern <strong>Windows 11 Style</strong>.</li>
-			<li><strong>Dynamic Rating Badges:</strong> Fetch ratings from TMDB or IGDB and display rating shields directly on your icons, or set custom scores.</li>
-			<li><strong>Multi-Video Trailers:</strong> Watch trailers and gameplay clips directly inside FoliCon for movies, TV series, and games.</li>
-			<li><strong>High-Resolution Previews:</strong> Browse posters with full transparent PNG preview rendering before selecting.</li>
-			<li><strong>Plex Standard Naming:</strong> Native support for <code>Title (Year) {tmdb/imdb/tvdb-id}</code> folder structures.</li>
-		</ul>
-	</div>
+        <section class="site-shell home-help" aria-labelledby="help-heading">
+            <h2 id="help-heading">Setup and help</h2>
+            <div>
+                <details>
+                    <summary>How do I install FoliCon?</summary>
+                    <p>Download the Windows ZIP from the <a href="https://github.com/DineshSolanki/FoliCon/releases/latest">latest release</a>, extract it, then open <strong>FoliCon.exe</strong>.</p>
+                </details>
+                <details>
+                    <summary>Do I need an API key?</summary>
+                    <p>Some providers require a key. See the <a href="https://dineshsolanki.github.io/FoliCon-docs/api-keys.html">API key guide</a> for the built-in providers. For Store connectors that need a key, open <strong>Settings ? Connector credentials</strong> in FoliCon.</p>
+                </details>
+                <details>
+                    <summary>How do I install a Store package?</summary>
+                    <p>Use the Store inside FoliCon, or choose <strong>Install in FoliCon</strong> on the <a href="store.html">web Store</a>. If your browser asks whether to open FoliCon, allow it, then review the package in the app.</p>
+                </details>
+            </div>
+        </section>
+    </main>
 
-	<div class="feature-category">
-		<h3>🛒 Community Overlay Store & Visual Designer <span class="badge-new">New</span></h3>
-		<ul>
-			<li><strong>Community Overlay Store:</strong> Browse, preview, and 1-click install custom icon overlay styles from the <a href="https://github.com/DineshSolanki/FoliCon-Overlays">FoliCon-Overlays</a> community repository.</li>
-			<li><strong>WYSIWYG Overlay Designer:</strong> Built-in visual designer to customize layouts, text styling, and positioning with a real-time live folder preview.</li>
-			<li><strong>Data-Driven Packages:</strong> Overlays are lightweight packages that update independently without requiring an app upgrade.</li>
-		</ul>
-	</div>
-
-	<div class="feature-category">
-		<h3>🖼️ Professional Mode</h3>
-		<ul>
-			<li><strong>DeviantArt Creator Packs:</strong> Access thousands of ready-made, handcrafted icons created by talented artists.</li>
-			<li><strong>Watcher-Exclusive Downloads:</strong> Authenticate with DeviantArt OAuth to unlock creator-exclusive icons directly in-app.</li>
-			<li><strong>Extract Gallery:</strong> Automatically unpack and select individual folder icons from ZIP and RAR archive submissions.</li>
-		</ul>
-	</div>
-
-	<div class="feature-category">
-		<h3>⚡ Automation, Security & Integration</h3>
-		<ul>
-			<li><strong>Advanced Subfolder Processing:</strong> Scan deep folder hierarchies with configurable depth limits, root folder icon options, and skip-already-processed filters.</li>
-			<li><strong>Bring Your Own Key (BYOK) Security:</strong> Your TMDB, IGDB, and DeviantArt credentials stay on your machine, encrypted with Windows DPAPI.</li>
-			<li><strong>Custom Icon Setter:</strong> Order and batch-apply your own downloaded <code>.ico</code> or <code>.png</code> files to folders.</li>
-			<li><strong>Windows Explorer Integration:</strong> Optional right-click context menu integration to customize folders directly from File Explorer.</li>
-			<li><strong>Multi-Language Support:</strong> Available in 6 languages (English, Hindi, Spanish, Arabic, Russian, Portuguese) with active Crowdin community translations.</li>
-		</ul>
-	</div>
-</div>
-
-<hr />
-
-<h2>Before & After</h2>
-<iframe frameborder="0" class="juxtapose" width="100%" height="549.3502145922747" src="https://cdn.knightlab.com/libs/juxtapose/latest/embed/index.html?uid=d0f8744a-9a00-11ea-a879-0edaf8f81e27"></iframe>
-
-<div class="docs-hero-banner" style="margin-top: 30px;">
-	<h3>🚀 Ready to transform your media library?</h3>
-	<p>Check out the <a href="https://dineshsolanki.github.io/FoliCon-docs/overview.html">FoliCon Documentation Overview</a> for full setup instructions, tips, and feature guides.</p>
-	<div class="docs-cta-group">
-		<a href="https://dineshsolanki.github.io/FoliCon-docs/overview.html" class="btn-cta btn-cta-primary">Visit Documentation Overview &rarr;</a>
-		<a href="https://github.com/DineshSolanki/FoliCon/releases/latest" class="btn-cta btn-cta-secondary">Download Latest Release</a>
-	</div>
-</div>
-
-<hr />
-
-<blockquote>DISCLAIMER - All professional mode icons are fetched from publicly available galleries of DeviantArt and all rights reserved to their respective owners.</blockquote>
-
-<a class="github-button" href="https://dineshsolanki.github.io/FoliCon-docs/overview.html" data-size="large" aria-label="See FoliCon Docs">FoliCon Docs</a>
-<a class="github-button" href="https://github.com/DineshSolanki" data-size="large" aria-label="Follow @DineshSolanki on GitHub">Follow Dinesh Solanki</a>
-<a class="github-button" href="https://github.com/DineshSolanki/FoliCon/subscription" data-icon="octicon-eye" data-size="large" data-show-count="true" aria-label="Watch DineshSolanki/FoliCon on GitHub">Watch</a>
-<a class="github-button" href="https://github.com/DineshSolanki/FoliCon" data-icon="octicon-star" data-size="large" data-show-count="true" aria-label="Star DineshSolanki/FoliCon on GitHub">Star</a>
-<a class="github-button" href="https://github.com/DineshSolanki/FoliCon/issues" data-icon="octicon-issue-opened" data-size="large" data-show-count="true" aria-label="Issue DineshSolanki/FoliCon on GitHub">Issue</a>
-
-<hr />
-
-<!--Slick -->
-<script type="text/javascript" src="//code.jquery.com/jquery-1.11.0.min.js"></script>
-<script type="text/javascript" src="//code.jquery.com/jquery-migrate-1.2.1.min.js"></script>
-<script type="text/javascript" src="slick/slick.min.js"></script>
-<script type="text/javascript" src="js/slickscript.js"></script>
-<!-- slick end -->
-
-<!-- Place this tag in your head or just before your close body tag. -->
-<script async defer src="https://buttons.github.io/buttons.js"></script>
+    <footer class="site-footer">
+        <div class="site-shell site-footer-inner">
+            <a href="./" class="site-brand"><span class="brand-mark" aria-hidden="true"></span>FoliCon</a>
+            <nav aria-label="Footer navigation">
+                <a href="https://github.com/DineshSolanki/FoliCon">GitHub</a>
+                <a href="https://dineshsolanki.github.io/FoliCon-docs/overview.html">Documentation</a>
+                <a href="https://github.com/DineshSolanki/FoliCon/issues">Report an issue</a>
+            </nav>
+        </div>
+    </footer>
+</body>
+</html>
