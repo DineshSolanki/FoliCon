@@ -2120,7 +2120,7 @@ y actualizar la caché de iconos?</value>
   <data name="PackageConnectorInstalled" xml:space="preserve"><value>Conector instalado. Selecciona su tipo de contenido en el modo Póster.</value></data>
   <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>Esta versión ya está instalada. Puedes administrarla en la tienda.</value></data>
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>Esta versión del conector no es compatible con esta versión de FoliCon.</value></data>
-  <data name="ComicIssueSingular" xml:space="preserve"><value>1 n?mero</value></data>
-  <data name="ComicIssuePlural" xml:space="preserve"><value>{0} n?meros</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1 número</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>{0} números</value></data>
   <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>{0} necesita una clave de API. Ve a Configuración → Connector credentials para añadirla.</value></data>
 </root>
