@@ -246,6 +246,8 @@
 .home-category--themes { --category-bg: #e8f2d8; }
 .home-category--overlays { --category-bg: #f5eade; }
 .home-category--connectors { --category-bg: #e0efeb; }
+.home-category--icon-packs { --category-bg: #e8edf5; }
+.home-marketplace { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 .home-help {
     display: grid;
@@ -268,6 +270,7 @@
     .home-hero-inner, .home-feature-inner { grid-template-columns: minmax(0, 1fr); }
     .home-hero h1 { max-width: 15ch; }
     .home-showcase { width: 100%; }
+    .home-marketplace { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 40rem) {

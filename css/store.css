@@ -144,6 +144,23 @@
 
 #overlays { --card-width: 30rem; }
 #connectors { --card-width: 19rem; }
+#icon-packs { --card-width: 22rem; }
+
+.store-icon-pack-help { max-width: 66ch; margin: 0 0 1rem; color: var(--muted); }
+.store-icon-pack-preview {
+    display: flex;
+    justify-content: center;
+    gap: .55rem;
+    min-height: 6.75rem;
+    padding: .85rem;
+    background: #eaf0e8;
+}
+.store-icon-pack-preview img {
+    width: min(calc((100% - 1.1rem) / 3), 5.5rem);
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: contain;
+}
 
 .store-card {
     display: flex;

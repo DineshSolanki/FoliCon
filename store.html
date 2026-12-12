@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Browse and install community themes, overlays, and media connectors for FoliCon.">
+    <meta name="description" content="Browse community themes, overlays, media connectors, and icon packs for FoliCon.">
     <title>FoliCon Store</title>
     <link rel="stylesheet" href="css/site.css">
     <link rel="stylesheet" href="css/store.css">
@@ -28,7 +28,7 @@
             <div class="site-shell store-hero-inner">
                 <div>
                     <h1>FoliCon Store</h1>
-                    <p>Browse community themes, folder artwork, and media connectors. Open any package in FoliCon to install it.</p>
+                    <p>Browse community themes, overlays, media connectors, and complete folder icons for FoliCon.</p>
                     <a class="store-browse" href="#catalog">Browse packages <span aria-hidden="true">&darr;</span></a>
                 </div>
                 <div class="hero-folders" aria-hidden="true">
@@ -47,6 +47,8 @@
                     <span data-count="overlays" hidden></span></a>
                 <a id="connectors-tab" href="#connectors" role="tab" aria-selected="false" aria-controls="connectors" tabindex="-1">Connectors
                     <span data-count="connectors" hidden></span></a>
+                <a id="icon-packs-tab" href="#icon-packs" role="tab" aria-selected="false" aria-controls="icon-packs" tabindex="-1">Icon Packs
+                    <span data-count="icon-packs" hidden></span></a>
             </div>
 
             <noscript>
@@ -77,6 +79,16 @@
                     <h2 id="connectors-heading">Connectors</h2>
                     <button class="store-refresh" type="button" aria-label="Refresh connectors" hidden>Refresh</button>
                 </div>
+                <p class="store-status" role="status"></p>
+                <div class="store-grid"></div>
+            </section>
+
+            <section id="icon-packs" role="tabpanel" aria-labelledby="icon-packs-tab" hidden>
+                <div class="store-panel-header">
+                    <h2>Icon Packs</h2>
+                    <button class="store-refresh" type="button" aria-label="Refresh icon packs" hidden>Refresh</button>
+                </div>
+                <p class="store-icon-pack-help">In a FoliCon build with Icon Packs support, choose <strong>Icon Packs</strong> in Search Mode to match a folder or batch, or open <strong>Store → Icon Packs</strong> to download a pack for offline use.</p>
                 <p class="store-status" role="status"></p>
                 <div class="store-grid"></div>
             </section>
