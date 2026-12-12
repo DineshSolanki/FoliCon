@@ -1,3 +1,5 @@
+#nullable enable annotations
+
 using STJ = System.Text.Json.Serialization;
 
 namespace FoliCon.Modules.Configuration;

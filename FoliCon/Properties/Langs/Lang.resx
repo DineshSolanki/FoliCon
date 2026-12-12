@@ -2120,4 +2120,6 @@ and refresh Icon Cache?</value>
   <data name="PackageConnectorInstalled" xml:space="preserve"><value>Connector installed. Select its media type in Poster mode.</value></data>
   <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>This version is already installed. Manage it in the Store.</value></data>
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>This connector version is incompatible with this FoliCon build.</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1 issue</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>{0} issues</value></data>
 </root>

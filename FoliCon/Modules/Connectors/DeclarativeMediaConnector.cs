@@ -119,7 +119,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException)
         {
-            Logger.Warn("Invalid search response from connector {ConnectorId} ({Error})", Id, ex.GetType().Name);
+            Logger.Warn(ex, "Invalid search response from connector {ConnectorId}", Id);
             return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Failed);
         }
     }
@@ -149,10 +149,12 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException)
         {
-            Logger.Warn("Invalid lookup response from connector {ConnectorId}", Id);
+            Logger.Warn(ex, "Invalid lookup response from connector {ConnectorId}", Id);
             return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Failed);
         }
     }
+
+    internal bool HasArtworkGallery(string kind) => definition.ForKind(kind).LookupById.Mapping.AlternateArtwork != null;
 
     public Task<IReadOnlyList<ConnectorArtwork>> GetArtworkAsync(ConnectorMedia item) =>
         GetArtworkAsync(item, CancellationToken.None);
@@ -225,7 +227,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or JsonException)
         {
-            Logger.Debug("Artwork gallery unavailable for connector {ConnectorId}: {Error}", Id, ex.GetType().Name);
+            Logger.Debug(ex, "Artwork gallery unavailable for connector {ConnectorId}", Id);
             return [];
         }
     }
@@ -254,7 +256,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or JsonException)
         {
-            Logger.Debug("Related artwork unavailable for connector {ConnectorId}: {Error}", Id, ex.GetType().Name);
+            Logger.Debug(ex, "Related artwork unavailable for connector {ConnectorId}", Id);
             return gallery;
         }
     }
@@ -291,7 +293,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
     }
 
     public Task DownloadPosterAsync(Uri uri, string destination, CancellationToken token) =>
-        _transport.DownloadImageAsync(uri, GetArtworkOrigin(uri), destination, _artworkRedirects, token);
+        _transport.DownloadImageAsync(uri, GetArtworkOrigin(uri), destination, _artworkRedirects, token, original: true);
 
     public Task<string> PreviewPosterAsync(Uri uri, CancellationToken token, bool original = false) =>
         _transport.CachePreviewAsync(uri, GetArtworkOrigin(uri), _artworkRedirects, token, original);
@@ -317,7 +319,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             var key = definition.RequiresApiKey ? _readApiKey() : null;
             if (definition.RequiresApiKey && string.IsNullOrWhiteSpace(key))
             {
-                throw new HttpRequestException("A connector API key is required.", null, System.Net.HttpStatusCode.Unauthorized);
+                throw new ConnectorCredentialsMissingException();
             }
 
             if (!string.Equals(_activeApiKey, key, StringComparison.Ordinal))
@@ -331,22 +333,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
                 return cached.Document;
             }
 
-            if (_lastApiRequest != 0)
-            {
-                var wait = TimeSpan.FromSeconds(1) - Stopwatch.GetElapsedTime(_lastApiRequest);
-                if (wait > TimeSpan.Zero)
-                {
-                    await Task.Delay(wait, token).ConfigureAwait(false);
-                }
-            }
-
-            TrackRequest(operation);
-            _lastApiRequest = Stopwatch.GetTimestamp();
-            var bytes = body != null
-                ? await _transport.PostGraphQlAsync(uri, _apiOrigin, body, token).ConfigureAwait(false)
-                : key == null
-                    ? await _transport.GetJsonAsync(uri, _apiOrigin, token).ConfigureAwait(false)
-                    : await _transport.GetAuthenticatedJsonAsync(uri, _apiOrigin, definition.Auth, key, token).ConfigureAwait(false);
+            var bytes = await FetchResponseAsync(operation, uri, body, key, token).ConfigureAwait(false);
 
             using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 32 });
             if (body != null && document.RootElement.ValueKind == JsonValueKind.Object &&
@@ -360,6 +347,11 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
                 ValidateResponseStatus(document.RootElement, status);
             }
             var root = document.RootElement.Clone();
+            if (operation.ItemsPointer != null && Select(root, operation.ItemsPointer).ValueKind != JsonValueKind.Array)
+            {
+                return root;
+            }
+
             if (_responseCache.Count >= 32)
             {
                 _responseCache.Clear();
@@ -372,6 +364,30 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         {
             _apiGate.Release();
         }
+    }
+
+    private async Task<byte[]> FetchResponseAsync(ConnectorOperation operation, Uri uri, string? body,
+        string? key, CancellationToken token)
+    {
+        if (_lastApiRequest != 0)
+        {
+            var wait = TimeSpan.FromSeconds(1) - Stopwatch.GetElapsedTime(_lastApiRequest);
+            if (wait > TimeSpan.Zero)
+            {
+                await Task.Delay(wait, token).ConfigureAwait(false);
+            }
+        }
+
+        TrackRequest(operation);
+        _lastApiRequest = Stopwatch.GetTimestamp();
+        if (body != null)
+        {
+            return await _transport.PostGraphQlAsync(uri, _apiOrigin, body, token).ConfigureAwait(false);
+        }
+
+        return key == null
+            ? await _transport.GetJsonAsync(uri, _apiOrigin, token).ConfigureAwait(false)
+            : await _transport.GetAuthenticatedJsonAsync(uri, _apiOrigin, definition.Auth, key, token).ConfigureAwait(false);
     }
 
     private void TrackRequest(ConnectorOperation operation)
@@ -414,10 +430,13 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             return;
         }
 
-        var errorStatus = mapping.AuthenticationErrors?.Contains(status) == true ? System.Net.HttpStatusCode.Unauthorized
-            : mapping.NotFound?.Contains(status) == true ? System.Net.HttpStatusCode.NotFound
-            : mapping.RateLimited?.Contains(status) == true ? System.Net.HttpStatusCode.TooManyRequests
-            : System.Net.HttpStatusCode.BadGateway;
+        var errorStatus = status switch
+        {
+            _ when mapping.AuthenticationErrors?.Contains(status) == true => System.Net.HttpStatusCode.Unauthorized,
+            _ when mapping.NotFound?.Contains(status) == true => System.Net.HttpStatusCode.NotFound,
+            _ when mapping.RateLimited?.Contains(status) == true => System.Net.HttpStatusCode.TooManyRequests,
+            _ => System.Net.HttpStatusCode.BadGateway
+        };
         throw new HttpRequestException("The connector provider returned an API error.", null, errorStatus);
     }
     private static string BuildGraphQlBody(ConnectorOperation operation, string? title, string? itemId, int page)
@@ -454,8 +473,8 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         if (operation.Pagination is { } paging)
         {
             query = query.Concat([
-                FormattableString.Invariant($"{paging.PositionParameter}={paging.Position(page)}"),
-                FormattableString.Invariant($"{paging.PageSizeParameter}={paging.PageSize}")
+                string.Create(CultureInfo.InvariantCulture, $"{paging.PositionParameter}={paging.Position(page)}"),
+                string.Create(CultureInfo.InvariantCulture, $"{paging.PageSizeParameter}={paging.PageSize}")
             ]);
         }
 
@@ -514,12 +533,13 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             source = null;
         }
 
-        var poster = mapping.Poster is { } cover
-            ? MapCover(item, cover)
-            : mapping.PosterUrl is { } urls
-                ? CreateArtworkReference(GetPublicUri(Select(item, urls.Thumbnail)), GetPublicUri(Select(item, urls.Full)),
-                    originalUri: GetPublicUri(Select(item, urls.Original)))
-                : null;
+        var poster = mapping switch
+        {
+            { Poster: { } cover } => MapCover(item, cover),
+            { PosterUrl: { } urls } => CreateArtworkReference(GetPublicUri(Select(item, urls.Thumbnail)),
+                GetPublicUri(Select(item, urls.Full)), originalUri: GetPublicUri(Select(item, urls.Original))),
+            _ => null
+        };
         var count = int.TryParse(GetText(Select(item, mapping.IssueCount)), NumberStyles.None,
             CultureInfo.InvariantCulture, out var issues) ? issues : (int?)null;
         return new ConnectorMedia(new MediaReference(Id, mode, id!), title, year, null, overview ?? "", poster,
@@ -642,7 +662,12 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
     private ConnectorArtwork? CreateArtworkReference(JsonElement value, string thumbnail, string full, string? original = null)
     {
         var key = GetArtworkKey(value);
-        return key == null ? null : CreateArtworkReference(
+        if (key == null)
+        {
+            return null;
+        }
+
+        return CreateArtworkReference(
             new Uri(thumbnail.Replace("{value}", key, StringComparison.Ordinal)),
             new Uri(full.Replace("{value}", key, StringComparison.Ordinal)),
             originalUri: original == null ? null : new Uri(original.Replace("{value}", key, StringComparison.Ordinal)));
@@ -673,7 +698,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
                                   NotSupportedException or FormatException)
         {
             // A failed thumbnail does not prevent searching or choosing the full-size cover.
-            Logger.Debug("Preview unavailable for connector {ConnectorId}: {Reason}", Id, ex.Message);
+            Logger.Debug(ex, "Preview unavailable for connector {ConnectorId}", Id);
             return artwork;
         }
     }

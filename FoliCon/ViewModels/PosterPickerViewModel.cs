@@ -129,6 +129,7 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+            // Cancellation belongs to the superseded or closed dialog operation.
         }
         catch (Exception ex)
         {
@@ -213,6 +214,7 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+            // Cancellation belongs to the superseded or closed dialog operation.
         }
         catch (Exception ex)
         {
@@ -272,11 +274,12 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
+            // Cancellation belongs to the superseded or closed dialog operation.
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException
                                       or UnauthorizedAccessException or NotSupportedException or FormatException)
         {
-            Logger.Debug("Could not load gallery thumbnail for {Title}: {Reason}", Title, ex.Message);
+            Logger.Debug(ex, "Could not load gallery thumbnail for {Title}", Title);
         }
     }
 
@@ -298,6 +301,22 @@ public class PosterPickerViewModel : BindableBase, IDialogAware
             if (_closed)
             {
                 return;
+            }
+
+            if (_isCommunity && string.IsNullOrEmpty(pickedImage.ThumbnailUrl))
+            {
+                var source = _artwork.FirstOrDefault(artwork => artwork.FullUrl == pickedImage.Url)?.PreviewSourceUrl ?? pickedImage.Url;
+                await LoadThumbnailAsync(pickedImage, source, _thumbnailCancellation.Token);
+                if (_closed)
+                {
+                    return;
+                }
+
+                if (string.IsNullOrEmpty(pickedImage.ThumbnailUrl))
+                {
+                    MessageBox.Show(CustomMessageBox.Warning(Lang.NoPosterFound, Title));
+                    return;
+                }
             }
 
             _item.SetInitialPoster();

@@ -2119,4 +2119,6 @@ e renovar o cache dos Ícones?</value>
   <data name="PackageConnectorInstalled" xml:space="preserve"><value>Conector instalado. Selecione o tipo de conteúdo no modo Póster.</value></data>
   <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>Esta versão já está instalada. Faça a gestão na loja.</value></data>
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>Esta versão do conector não é compatível com esta versão do FoliCon.</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1 edi??o</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>{0} edi??es</value></data>
 </root>

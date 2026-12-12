@@ -2111,4 +2111,6 @@ and refresh Icon Cache?</value>
   <data name="PackageConnectorInstalled" xml:space="preserve"><value>连接器已安装。请在海报模式中选择对应的媒体类型。</value></data>
   <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>此版本已安装，可在商店中管理。</value></data>
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>此连接器版本与当前 FoliCon 版本不兼容。</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1 ?</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>{0} ?</value></data>
 </root>

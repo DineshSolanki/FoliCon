@@ -7,14 +7,20 @@ public class ListItem : BindableBase
     internal ConnectorMedia ConnectorMedia { get; init; }
     internal string SelectedArtworkUrl { get; set; }
     internal string ConnectorMediaKindLabel { get; init; }
-    public string MediaKindLabel => ConnectorMediaKindLabel ?? MediaType.ToString();
+    public string MediaKindLabel => ConnectorMediaKindLabel ?? (MediaType == MediaType.Unknown ? null : MediaType.ToString());
+    public bool CanBrowseArtwork { get; init; }
+    public bool IsPosterPreviewLoading { get; internal set => SetProperty(ref field, value); }
     public string SourceUrl => ConnectorMedia?.SourceUrl;
     public string SourceName => ConnectorMedia?.SourceName;
     public string SearchProviderName { get; init; }
     public string Publisher => ConnectorMedia?.Publisher;
-    public string IssueCountText => ConnectorMedia?.IssueCount is { } count
-        ? (count == 1 ? "1 issue" : $"{count} issues")
-        : null;
+    public string IssueCountText => ConnectorMedia?.IssueCount switch
+    {
+        null => null,
+        1 => Lang.ResourceManager.GetString("ComicIssueSingular", Lang.Culture),
+        int count => string.Format(CultureInfo.CurrentCulture,
+            Lang.ResourceManager.GetString("ComicIssuePlural", Lang.Culture), count)
+    };
     private string _title;
     private string _year;
     private string _rating;

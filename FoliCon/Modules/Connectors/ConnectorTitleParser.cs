@@ -20,7 +20,7 @@ internal sealed class ConnectorTitleParser
     internal static ConnectorTitleParser LegacyNumberedIssue { get; } =
         Create([@"(?<title>[^#]+?)\s*#\s*(?<issue>[0-9]+(?:\.[0-9]+)?[a-zA-Z]*)(?:\s*\((?<year>[0-9]{4})\))?"]);
 
-    private ConnectorTitleParser(Regex[] patterns) => _patterns = patterns;
+    public ConnectorTitleParser(Regex[] patterns) => _patterns = patterns;
 
     internal static ConnectorTitleParser Create(IReadOnlyList<string> patterns)
     {
@@ -90,17 +90,9 @@ internal sealed class ConnectorTitleParser
                 continue;
             }
 
-            var yearCapture = match.Groups["year"];
-            int? year = null;
-            if (yearCapture.Success)
+            if (!TryReadYear(match.Groups["year"], out var year))
             {
-                if (yearCapture.Length != 4 || !int.TryParse(yearCapture.Value, NumberStyles.None,
-                        CultureInfo.InvariantCulture, out var parsedYear) || parsedYear <= 0)
-                {
-                    continue;
-                }
-
-                year = parsedYear;
+                continue;
             }
 
             var issue = match.Groups["issue"].Value.Trim();
@@ -109,4 +101,23 @@ internal sealed class ConnectorTitleParser
 
         return null;
     }
+
+    private static bool TryReadYear(Group capture, out int? year)
+    {
+        year = null;
+        if (!capture.Success)
+        {
+            return true;
+        }
+
+        if (capture.Length != 4 || !int.TryParse(capture.Value, NumberStyles.None,
+                CultureInfo.InvariantCulture, out var parsedYear) || parsedYear <= 0)
+        {
+            return false;
+        }
+
+        year = parsedYear;
+        return true;
+    }
+
 }

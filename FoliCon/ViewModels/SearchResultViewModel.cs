@@ -28,7 +28,6 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
     #region Variables
 
-    private string _fullFolderPath;
     private readonly IDialogService _dialogService;
     public DialogCloseListener RequestClose { get; }
 
@@ -141,7 +140,13 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         : "";
     public int AvailableResultCount => _orderedResults.Length;
     internal bool HasNextProviderPage => _nextProviderPage != null;
-    public string ProviderPageError { get; private set => SetProperty(ref field, value); }
+    private string _loadedSearchTitle;
+    private string _pageError;
+    private string _submissionError;
+    public string ProviderPageError => _submissionError ?? _pageError;
+
+    private void SetPageError(string error) => SetProperty(ref _pageError, error, nameof(ProviderPageError));
+    private void SetSubmissionError(string error) => SetProperty(ref _submissionError, error, nameof(ProviderPageError));
 
     #endregion Properties
 
@@ -196,8 +201,8 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     {
         _acceptLiveSearch = false;
         _searchVersion++;
-        _searchCancellation?.Cancel();
-        _providerPageCancellation?.Cancel();
+        var cancelSearch = _searchCancellation?.CancelAsync() ?? Task.CompletedTask;
+        var cancelPage = _providerPageCancellation?.CancelAsync() ?? Task.CompletedTask;
         _overviewCancellation?.Cancel();
         CancelResultPreviews();
         _overviewSelection = null;
@@ -213,18 +218,18 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         RaisePropertyChanged(nameof(ShowSubfolderProcessing));
         _connectors = parameters.GetValue<ConnectorRegistry>("connectors");
         _pickPoster = parameters.GetValue<Action<ListItem, string>>("pickPoster");
-        _fullFolderPath = parameters.GetValue<string>("folderpath");
-        var parent = Directory.GetParent(_fullFolderPath);
+        var fullFolderPath = parameters.GetValue<string>("folderpath");
+        var parent = Directory.GetParent(fullFolderPath);
         if (parent != null)
         {
             SkipAllText = Lang.SkipThisPlaceholderParent.Format(parent.Name);
         }
         SearchAgainTitle = SearchTitle;
         _acceptLiveSearch = true;
-        FileList = FileUtils.GetFileNamesFromFolder(_fullFolderPath);
+        FileList = FileUtils.GetFileNamesFromFolder(fullFolderPath);
         if (result.Items.Count > 0 || result.NextPage != null)
         {
-            LoadData(result);
+            LoadData(result, SearchTitle);
         }
         else if (result.Status == ConnectorSearchStatus.Empty &&
                  parameters.GetValue<bool>("allowAutomaticRetry") && !string.IsNullOrWhiteSpace(SearchTitle))
@@ -241,17 +246,19 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     {
         var query = new ParsedTitle(title.Replace(@"\", " "), IdType.None, "", 0);
         return _publisherId == null
-            ? await _connectors.SearchAsync(SearchMode, query, cancellationToken, _searchProviderId)
+            ? await _connectors.SearchAsync(SearchMode, query, _searchProviderId, cancellationToken)
             : (await _connectors.SearchOperationAsync(SearchMode, query, _searchProviderId, cancellationToken))
                 .RestrictToPublisher(_publisherId);
     }
-    private void LoadData(ConnectorSearchResult result)
+    private void LoadData(ConnectorSearchResult result, string title)
     {
         CancelResultPreviews();
         _failedResultPreviews.Clear();
         _nextProviderPage = result.NextPage;
+        _loadedSearchTitle = title;
+        SetSubmissionError(null);
         _autoFilledAtResultCount = null;
-        ProviderPageError = null;
+        SetPageError(null);
         _rankedResults =
         [
             .. result.Items.Select(CreateResultItem)
@@ -265,6 +272,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     private ListItem CreateResultItem(ConnectorMedia item) => new()
     {
         ConnectorMedia = item,
+        CanBrowseArtwork = _connectors.CanBrowseArtwork(item),
         SearchProviderName = _connectors.ProviderName(item.Reference.ConnectorId),
         ConnectorMediaKindLabel = _connectors.MediaKindName(item.Reference.Kind),
         Id = item.Reference.ItemId,
@@ -283,6 +291,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
     private void ResetResultPage(ListItem selected = null, int visibleCount = ResultPageSize)
     {
+        visibleCount = Math.Max(visibleCount, Array.IndexOf(_orderedResults, selected) + 1);
         var page = new ObservableCollection<ListItem>(_orderedResults.Take(visibleCount));
         ResultListViewData.Data = page;
         ResultListViewData.SelectedItem = page.Contains(selected) ? selected : page.FirstOrDefault();
@@ -327,7 +336,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         var version = _searchVersion;
         using var request = new CancellationTokenSource();
         _providerPageCancellation = request;
-        ProviderPageError = null;
+        SetPageError(null);
         try
         {
             var page = await _nextProviderPage(request.Token);
@@ -338,50 +347,56 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
             if (page.Status is not (ConnectorSearchStatus.Empty or ConnectorSearchStatus.Found))
             {
-                ProviderPageError = PosterSearchStatusMessage.Get(page, SearchAgainTitle, _connectors);
+                SetPageError(PosterSearchStatusMessage.Get(page, _loadedSearchTitle, _connectors));
                 return;
             }
 
-            var seen = _rankedResults.Select(item => item.ConnectorMedia.Reference).ToHashSet();
-            var added = page.Items.Where(item => seen.Add(item.Reference)).Select(CreateResultItem).ToArray();
-            _nextProviderPage = page.NextPage;
-            if (added.Length > 0)
-            {
-                var selected = ResultListViewData.SelectedItem;
-                _rankedResults = [.. _rankedResults, .. added];
-                _orderedResults = SortLoadedResults(CurrentSort);
-                if (CurrentSort == defaultSortKey)
-                {
-                    AppendResultPage();
-                    if (selected == null)
-                    {
-                        ResultListViewData.SelectedItem = ResultListViewData.Data.FirstOrDefault();
-                    }
-                }
-                else
-                {
-                    var visibleCount = Math.Max(ResultListViewData.Data.Count + ResultPageSize,
-                        Array.IndexOf(_orderedResults, selected) + 1);
-                    ResetResultPage(selected, visibleCount);
-                }
-
-                RaisePropertyChanged(nameof(AvailableResultCount));
-            }
+            ApplyProviderPage(page);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+            // Cancellation belongs to the superseded or closed dialog operation.
         }
         catch (Exception ex)
         {
             Logger.Error(ex, "Could not load the next connector search page");
             if (version == _searchVersion)
             {
-                ProviderPageError = Lang.NetworkError;
+                SetPageError(Lang.NetworkError);
             }
         }
         finally
         {
             _providerPageCancellation = null;
+        }
+    }
+
+    private void ApplyProviderPage(ConnectorSearchResult page)
+    {
+        var seen = _rankedResults.Select(item => item.ConnectorMedia.Reference).ToHashSet();
+        var added = page.Items.Where(item => seen.Add(item.Reference)).Select(CreateResultItem).ToArray();
+        _nextProviderPage = page.NextPage;
+        if (added.Length > 0)
+        {
+            var selected = ResultListViewData.SelectedItem;
+            _rankedResults = [.. _rankedResults, .. added];
+            _orderedResults = SortLoadedResults(CurrentSort);
+            if (CurrentSort == defaultSortKey)
+            {
+                AppendResultPage();
+                if (selected == null)
+                {
+                    ResultListViewData.SelectedItem = ResultListViewData.Data.FirstOrDefault();
+                }
+            }
+            else
+            {
+                var visibleCount = Math.Max(ResultListViewData.Data.Count + ResultPageSize,
+                    Array.IndexOf(_orderedResults, selected) + 1);
+                ResetResultPage(selected, visibleCount);
+            }
+
+            RaisePropertyChanged(nameof(AvailableResultCount));
         }
     }
 
@@ -401,6 +416,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         {
             var request = _pendingResultPreviews[item];
             _pendingResultPreviews.Remove(item);
+            item.IsPosterPreviewLoading = false;
             request.Cancel();
         }
 
@@ -412,10 +428,11 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
     private void CancelResultPreviews()
     {
-        var pending = _pendingResultPreviews.Values.ToArray();
+        var pending = _pendingResultPreviews.ToArray();
         _pendingResultPreviews.Clear();
-        foreach (var request in pending)
+        foreach (var (item, request) in pending)
         {
+            item.IsPosterPreviewLoading = false;
             request.Cancel();
         }
     }
@@ -424,6 +441,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     {
         using var request = new CancellationTokenSource();
         _pendingResultPreviews.Add(item, request);
+        item.IsPosterPreviewLoading = true;
         try
         {
             await _previewSlots.WaitAsync(request.Token);
@@ -444,6 +462,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+            // Cancellation belongs to the superseded or closed dialog operation.
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException
                                       or UnauthorizedAccessException or FormatException or NotSupportedException)
@@ -451,7 +470,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             if (!request.IsCancellationRequested)
             {
                 _failedResultPreviews.Add(item);
-                Logger.Debug("Could not load search thumbnail for {Title}: {Reason}", item.Title, ex.Message);
+                Logger.Debug(ex, "Could not load search thumbnail for {Title}", item.Title);
             }
         }
         finally
@@ -459,6 +478,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             if (_pendingResultPreviews.TryGetValue(item, out var active) && ReferenceEquals(active, request))
             {
                 _pendingResultPreviews.Remove(item);
+                item.IsPosterPreviewLoading = false;
             }
         }
     }
@@ -480,7 +500,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
             if (result.Items.Count > 0 || result.NextPage != null)
             {
-                LoadData(result);
+                LoadData(result, searchTitle);
             }
             else
             {
@@ -489,6 +509,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+            // Cancellation belongs to the superseded or closed dialog operation.
         }
         catch (Exception ex)
         {
@@ -546,11 +567,11 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         }
 
         var version = ++_searchVersion;
-        _searchCancellation?.Cancel();
-        _providerPageCancellation?.Cancel();
+        var cancelSearch = _searchCancellation?.CancelAsync() ?? Task.CompletedTask;
+        var cancelPage = _providerPageCancellation?.CancelAsync() ?? Task.CompletedTask;
         using var request = new CancellationTokenSource();
         _searchCancellation = request;
-        _inFlightLiveSearchTitle = null;
+        _inFlightLiveSearchTitle = immediate ? title : null;
         _liveSearchSubmitted = immediate;
         try
         {
@@ -565,11 +586,11 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             }
 
             _inFlightLiveSearchTitle = title;
-            ProviderPageError = null;
-            if (_overviewCancellation is { IsCancellationRequested: false })
+            SetSubmissionError(null);
+            if (_overviewCancellation is { IsCancellationRequested: false } overview)
             {
                 _overviewSelection = null;
-                _overviewCancellation.Cancel();
+                await overview.CancelAsync();
             }
 
             var result = await FindResultsAsync(title, request.Token);
@@ -578,31 +599,18 @@ public class SearchResultViewModel : BindableBase, IDialogAware
                 return;
             }
 
-            if (result.Items.Count > 0 || result.NextPage != null ||
-                _liveSearchSubmitted && result.Status == ConnectorSearchStatus.Empty)
-            {
-                LoadData(result);
-            }
-
-            if (result.Items.Count == 0 && result.NextPage == null)
-            {
-                if (_liveSearchSubmitted)
-                {
-                    ProviderPageError = PosterSearchStatusMessage.Get(result, title, _connectors);
-                }
-
-                _ = LoadSelectedOverviewAsync(ResultListViewData.SelectedItem);
-            }
+            ApplyLiveSearchResult(result, title);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+            // Cancellation belongs to the superseded or closed dialog operation.
         }
         catch (Exception ex)
         {
             Logger.Error(ex, "Search again failed");
             if (version == _searchVersion && _liveSearchSubmitted)
             {
-                ProviderPageError = Lang.NetworkError;
+                SetSubmissionError(Lang.NetworkError);
             }
         }
         finally
@@ -612,8 +620,29 @@ public class SearchResultViewModel : BindableBase, IDialogAware
                 _searchCancellation = null;
                 _inFlightLiveSearchTitle = null;
             }
+            await Task.WhenAll(cancelSearch, cancelPage);
         }
     }
+
+    private void ApplyLiveSearchResult(ConnectorSearchResult result, string title)
+    {
+        if (result.Items.Count > 0 || result.NextPage != null ||
+            _liveSearchSubmitted && result.Status == ConnectorSearchStatus.Empty)
+        {
+            LoadData(result, title);
+        }
+
+        if (result.Items.Count == 0 && result.NextPage == null)
+        {
+            if (_liveSearchSubmitted)
+            {
+                SetSubmissionError(PosterSearchStatusMessage.Get(result, title, _connectors));
+            }
+
+            _ = LoadSelectedOverviewAsync(ResultListViewData.SelectedItem);
+        }
+    }
+
     private void PickMethod(MouseButtonEventArgs eventArgs)
     {
         Logger.Trace("PickMethod called with {@EventArgs}", eventArgs);
@@ -704,8 +733,13 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             return;
         }
 
-        _overviewCancellation?.Cancel();
+        var cancellation = _overviewCancellation?.CancelAsync() ?? Task.CompletedTask;
         _overviewSelection = selected;
+        await cancellation;
+        if (!ReferenceEquals(_overviewSelection, selected))
+        {
+            return;
+        }
         if (selected?.ConnectorMedia is not { } item || !string.IsNullOrWhiteSpace(selected.Overview) ||
             !_connectors.IsCommunity(item.Reference.ConnectorId))
         {
@@ -724,6 +758,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+            // Cancellation belongs to the superseded or closed dialog operation.
         }
         catch (Exception ex)
         {

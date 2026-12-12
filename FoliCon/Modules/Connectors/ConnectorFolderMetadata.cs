@@ -51,7 +51,7 @@ internal static class ConnectorFolderMetadata
         var stagingPath = Path.Combine(folder, $"{GlobalVariables.mediaInfoFile}.{Guid.NewGuid():N}.tmp");
         try
         {
-            File.WriteAllText(stagingPath, string.Empty);
+            File.WriteAllBytes(stagingPath, System.Text.Encoding.Unicode.GetPreamble());
             WriteField("ConnectorSchemaVersion", currentVersion, stagingPath);
             WriteField("ConnectorId", reference.ConnectorId, stagingPath);
             WriteField("MediaType", reference.Kind, stagingPath);
@@ -98,7 +98,8 @@ internal static class ConnectorFolderMetadata
 
     private static void WriteField(string name, string value, string path)
     {
-        InIHelper.AddValue(name, value, null, path);
+        var serialized = name == "ItemId" ? string.Concat('"', value, '"') : value;
+        InIHelper.AddValue(name, serialized, null, path);
         if (InIHelper.ReadValue(name, null, path) != value)
         {
             throw new IOException($"Could not write media metadata field '{name}'.");

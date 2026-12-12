@@ -2111,4 +2111,6 @@ and refresh Icon Cache?</value>
   <data name="PackageConnectorInstalled" xml:space="preserve"><value>コネクタをインストールしました。ポスターモードで対応するメディアの種類を選択してください。</value></data>
   <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>このバージョンはインストール済みです。ストアで管理できます。</value></data>
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>このコネクタのバージョンは、現在の FoliCon と互換性がありません。</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1?</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>{0}?</value></data>
 </root>

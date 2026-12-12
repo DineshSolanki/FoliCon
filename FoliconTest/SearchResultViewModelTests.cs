@@ -9,6 +9,8 @@ namespace FoliconTest;
 
 public class SearchResultViewModelTests
 {
+    private static readonly string[] ExpectedPagedTitles = ["Original", "New edition"];
+
     [Fact]
     public void InitialState_IsCorrect()
     {
@@ -162,7 +164,7 @@ public class SearchResultViewModelTests
 
         Assert.Equal(1, requests);
         Assert.Same(selected, vm.ResultListViewData.SelectedItem);
-        Assert.Equal(new[] { "Original", "New edition" }, vm.ResultListViewData.Data.Select(item => item.Title));
+        Assert.Equal(ExpectedPagedTitles, vm.ResultListViewData.Data.Select(item => item.Title));
         Assert.False(vm.HasNextProviderPage);
         vm.OnDialogClosed();
     }
@@ -197,7 +199,7 @@ public class SearchResultViewModelTests
 
         await vm.LoadNextProviderPageAsync(fromScroll: true);
         Assert.Equal(2, requests);
-        Assert.Equal(new[] { "Original", "New edition" }, vm.ResultListViewData.Data.Select(item => item.Title));
+        Assert.Equal(ExpectedPagedTitles, vm.ResultListViewData.Data.Select(item => item.Title));
         vm.OnDialogClosed();
     }
 
@@ -251,9 +253,10 @@ public class SearchResultViewModelTests
 
         vm.SortCommand.Execute("Year");
         Assert.Equal("Candidate 32", vm.ResultListViewData.Data[0].Title);
-        Assert.Equal(12, vm.ResultListViewData.Data.Count);
+        Assert.Same(selected, vm.ResultListViewData.SelectedItem);
+        Assert.Equal(27, vm.ResultListViewData.Data.Count);
         vm.AppendResultPage();
-        Assert.Equal("Candidate 09", vm.ResultListViewData.Data[^1].Title);
+        Assert.Equal("Candidate 01", vm.ResultListViewData.Data[^1].Title);
         vm.OnDialogClosed();
     }
 
@@ -285,14 +288,14 @@ public class SearchResultViewModelTests
 
     private sealed class SearchConnector(Func<string, Task<ConnectorSearchResult>> search) : IMediaConnector
     {
-        public Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title) => search(title.Title);
+        Task<ConnectorSearchResult> IMediaConnector.SearchAsync(string mode, ParsedTitle title) => search(title.Title);
 
-        public Task<ConnectorSearchResult> LookupAsync(MediaReference reference) => throw new NotSupportedException();
+        Task<ConnectorSearchResult> IMediaConnector.LookupAsync(MediaReference reference) => throw new NotSupportedException();
 
-        public Task<IReadOnlyList<ConnectorArtwork>> GetArtworkAsync(ConnectorMedia item) =>
+        Task<IReadOnlyList<ConnectorArtwork>> IMediaConnector.GetArtworkAsync(ConnectorMedia item) =>
             throw new NotSupportedException();
 
-        public Task<List<MediaVideo>> GetVideosAsync(MediaReference reference) =>
+        Task<List<MediaVideo>> IMediaConnector.GetVideosAsync(MediaReference reference) =>
             Task.FromResult<List<MediaVideo>>([]);
     }
 }

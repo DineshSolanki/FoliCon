@@ -2119,4 +2119,6 @@
   <data name="PackageConnectorInstalled" xml:space="preserve"><value>تم تثبيت الموصل. اختر نوع الوسائط الخاص به في وضع الملصق.</value></data>
   <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>هذا الإصدار مثبت بالفعل. يمكنك إدارته من المتجر.</value></data>
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>إصدار الموصل هذا غير متوافق مع هذا الإصدار من FoliCon.</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>??? ????</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>??? ?????????: {0}</value></data>
 </root>

@@ -2120,4 +2120,6 @@
   <data name="PackageConnectorInstalled" xml:space="preserve"><value>Коннектор установлен. Выберите его тип медиа в режиме постеров.</value></data>
   <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>Эта версия уже установлена. Управлять ею можно в магазине.</value></data>
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>Эта версия коннектора несовместима с текущей версией FoliCon.</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1 ??????</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>????????: {0}</value></data>
 </root>

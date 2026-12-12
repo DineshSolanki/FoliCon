@@ -1,3 +1,5 @@
+#nullable enable annotations
+
 using FoliCon.Modules.Connectors;
 using JsonSerializer = System.Text.Json.JsonSerializer;
 using STJ = System.Text.Json.Serialization;
@@ -35,7 +37,7 @@ public class AppConfig : GlobalDataHelper, STJ.IJsonOnDeserialized
     public Dictionary<string, StoredConnectorCredential> ConnectorCredentials { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> PreferredSearchProviders { get; set; } = new(StringComparer.Ordinal);
 
-    private readonly object _settingsWriteLock = new();
+    private readonly Lock _settingsWriteLock = new();
 
     internal string? ReadPreferredSearchProvider(string mediaKind)
     {

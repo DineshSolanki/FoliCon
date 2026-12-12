@@ -316,8 +316,12 @@ public sealed class ConnectorMarketplaceTests : IDisposable
 
     public void Dispose() => _root.Delete(recursive: true);
 
-    private static Task<bool> Approve(DeclarativeConnectorDefinition definition, CancellationToken token) =>
-        Task.FromResult(true);
+    private static Task<bool> Approve(DeclarativeConnectorDefinition definition, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult(true);
+    }
 
     private static (ConnectorCatalogEntry Entry, byte[] Bytes) Package(string version, string origin = "https://books.example.test")
     {
@@ -346,18 +350,20 @@ public sealed class ConnectorMarketplaceTests : IDisposable
             $"packages/fixture-books/{version}.json", Convert.ToHexString(SHA256.HashData(bytes))), bytes);
     }
 
+    private static readonly System.Text.Json.JsonSerializerOptions CatalogJson = new(System.Text.Json.JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
+    };
+
     private static byte[] CatalogBytes(params ConnectorCatalogEntry[] entries) =>
-        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion = 1, connectors = entries },
-            new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)
-            {
-                DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
-            });
+        System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion = 1, connectors = entries }, CatalogJson);
 
     private sealed class TestHandler(Func<HttpRequestMessage, byte[]> response,
         Func<HttpRequestMessage, HttpStatusCode>? status = null) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var content = new ByteArrayContent(response(request));
             if (request.RequestUri!.AbsolutePath.EndsWith(".png", StringComparison.Ordinal))
             {

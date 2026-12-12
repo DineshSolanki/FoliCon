@@ -37,8 +37,14 @@ public sealed class ComicVineConnectorTests
     public async Task SearchesIssuesLooksUpSavedIdAndDownloadsCoverWithoutSendingKeyToCdn()
     {
         var calls = new List<Uri>();
-        using var http = new HttpClient(new FixtureHandler(uri =>
+        var cdnHeaders = new List<string>();
+        using var http = new HttpClient(new RequestFixtureHandler(request =>
         {
+            var uri = request.RequestUri!;
+            if (uri.Host == "comicvine1.cbsistatic.com")
+            {
+                cdnHeaders.Add(request.Headers.ToString());
+            }
             calls.Add(uri);
             if (uri.Host == "comicvine1.cbsistatic.com")
             {
@@ -135,6 +141,8 @@ public sealed class ComicVineConnectorTests
             Uri.UnescapeDataString(uri.Query).Contains("associated_images", StringComparison.Ordinal));
         Assert.All(calls.Where(uri => uri.AbsolutePath.StartsWith("/api/")), uri => Assert.Contains("api_key=" + TestKey, uri.Query));
         Assert.All(calls.Where(uri => uri.AbsolutePath.StartsWith("/a/uploads/")), uri => Assert.DoesNotContain(TestKey, uri.Query));
+        Assert.NotEmpty(cdnHeaders);
+        Assert.All(cdnHeaders, headers => Assert.DoesNotContain(TestKey, headers));
     }
 
     [Theory]
@@ -332,9 +340,8 @@ public sealed class ComicVineConnectorTests
         var connector = new DeclarativeMediaConnector(LoadDefinition(), new DeclarativeConnectorTransport(http), () => null);
         Assert.False(connector.HasCredentials);
 
-        var error = await Assert.ThrowsAsync<HttpRequestException>(() =>
+        await Assert.ThrowsAsync<ConnectorCredentialsMissingException>(() =>
             connector.SearchAsync("comic", new ParsedTitle("Batman", IdType.None, "", 0)));
-        Assert.Equal(HttpStatusCode.Unauthorized, error.StatusCode);
     }
 
     [Fact]
@@ -357,9 +364,14 @@ public sealed class ComicVineConnectorTests
         Assert.DoesNotContain(TestKey, error.ToString());
     }
 
-    private sealed class FixtureHandler(Func<Uri, HttpResponseMessage> respond) : HttpMessageHandler
+    private sealed class FixtureHandler(Func<Uri, HttpResponseMessage> respond) : RequestFixtureHandler(request => respond(request.RequestUri!));
+
+    private class RequestFixtureHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(respond(request.RequestUri!));
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(respond(request));
+        }
     }
 }

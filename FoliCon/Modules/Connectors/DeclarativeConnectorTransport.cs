@@ -28,16 +28,16 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
     public Task<byte[]> GetJsonAsync(Uri uri, Uri origin, CancellationToken token) =>
-        ReadAsync(uri, origin, MaxJsonBytes, image: false, [], token);
+        ReadAsync(uri, origin, new(MaxJsonBytes, []), token);
 
     public Task<byte[]> GetArtworkJsonAsync(Uri uri, Uri origin, IReadOnlyList<ConnectorArtworkRedirect> redirectRules,
-        CancellationToken token) => ReadAsync(uri, origin, MaxJsonBytes, image: false, redirectRules, token);
+        CancellationToken token) => ReadAsync(uri, origin, new(MaxJsonBytes, redirectRules), token);
 
     public Task<byte[]> PostGraphQlAsync(Uri uri, Uri origin, string body, CancellationToken token) =>
-        ReadAsync(uri, origin, MaxJsonBytes, image: false, [], token, graphQlBody: body);
+        ReadAsync(uri, origin, new(MaxJsonBytes, [], GraphQlBody: body), token);
 
     public Task<byte[]> GetDefinitionAsync(Uri uri, Uri origin, CancellationToken token) =>
-        ReadAsync(uri, origin, DeclarativeConnectorDefinition.MaxDefinitionBytes, image: false, [], token);
+        ReadAsync(uri, origin, new(DeclarativeConnectorDefinition.MaxDefinitionBytes, []), token);
 
     public async Task<byte[]> GetAuthenticatedJsonAsync(Uri uri, Uri origin, ConnectorAuthentication auth, string key,
         CancellationToken token)
@@ -66,7 +66,7 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
             KeyValuePair<string, string>? header = auth.Placement == "header"
                 ? KeyValuePair.Create(auth.Name!, (auth.ValuePrefix ?? "") + key)
                 : null;
-            return await ReadAsync(uri, origin, MaxJsonBytes, image: false, [], token, authenticated: true, header)
+            return await ReadAsync(uri, origin, new(MaxJsonBytes, [], Authenticated: true, CredentialHeader: header), token)
                 .ConfigureAwait(false);
         }
         catch (HttpRequestException ex)
@@ -102,8 +102,8 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
             await using (var output = new FileStream(stagingPath, FileMode.CreateNew, FileAccess.ReadWrite,
                 FileShare.None, bufferSize: 8192, useAsync: true))
             {
-                await CopyResponseAsync(uri, origin, output, original ? null : MaxImageBytes, image: true,
-                    redirectRules, token).ConfigureAwait(false);
+                await CopyResponseAsync(uri, origin, output, new(original ? null : MaxImageBytes, redirectRules, IsImage: true),
+                    token).ConfigureAwait(false);
                 ValidateImage(output, original);
             }
 
@@ -126,11 +126,12 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
         }
 
         input.Position = 0;
-        BitmapDecoder decoder = signature is [0xff, 0xd8, ..]
-            ? new JpegBitmapDecoder(input, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand)
-            : signature is [0x89, 0x50, 0x4e, 0x47]
-                ? new PngBitmapDecoder(input, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand)
-                : throw new InvalidDataException("Unsupported connector image format.");
+        BitmapDecoder decoder = signature switch
+        {
+            [0xff, 0xd8, ..] => new JpegBitmapDecoder(input, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand),
+            [0x89, 0x50, 0x4e, 0x47] => new PngBitmapDecoder(input, BitmapCreateOptions.DelayCreation, BitmapCacheOption.OnDemand),
+            _ => throw new InvalidDataException("Unsupported connector image format.")
+        };
         var frame = decoder.Frames[0];
         if (!original && (long)frame.PixelWidth * frame.PixelHeight > MaxImagePixels)
         {
@@ -138,49 +139,40 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
         }
     }
 
-    private async Task<byte[]> ReadAsync(Uri uri, Uri origin, int byteLimit, bool image,
-        IReadOnlyList<ConnectorArtworkRedirect> redirectRules, CancellationToken token, bool authenticated = false,
-        KeyValuePair<string, string>? credentialHeader = null, string? graphQlBody = null)
+    private sealed record RequestOptions(int? ByteLimit, IReadOnlyList<ConnectorArtworkRedirect> RedirectRules,
+        bool IsImage = false, bool Authenticated = false, KeyValuePair<string, string>? CredentialHeader = null,
+        string? GraphQlBody = null)
+    {
+        public bool AllowsRedirects => !Authenticated && GraphQlBody == null;
+    }
+
+    private async Task<byte[]> ReadAsync(Uri uri, Uri origin, RequestOptions options, CancellationToken token)
     {
         using var output = new MemoryStream();
-        await CopyResponseAsync(uri, origin, output, byteLimit, image, redirectRules, token, authenticated,
-            credentialHeader, graphQlBody).ConfigureAwait(false);
+        await CopyResponseAsync(uri, origin, output, options, token).ConfigureAwait(false);
         return output.ToArray();
     }
 
-    private async Task CopyResponseAsync(Uri uri, Uri origin, Stream output, int? byteLimit, bool image,
-        IReadOnlyList<ConnectorArtworkRedirect> redirectRules, CancellationToken token, bool authenticated = false,
-        KeyValuePair<string, string>? credentialHeader = null, string? graphQlBody = null)
+    private async Task CopyResponseAsync(Uri uri, Uri origin, Stream output, RequestOptions options,
+        CancellationToken token)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        var requestTimeout = TimeSpan.FromSeconds(15);
-        deadline.CancelAfter(requestTimeout);
+        deadline.CancelAfter(TimeSpan.FromSeconds(options.ByteLimit == null ? 60 : 15));
         try
         {
             for (var redirects = 0; redirects <= 2; redirects++)
             {
-                if (!IsAllowedDestination(uri, origin, redirects > 0, redirectRules))
+                if (!IsAllowedDestination(uri, origin, redirects > 0, options.RedirectRules))
                 {
                     throw new InvalidDataException("The connector request left its declared HTTPS origin.");
                 }
 
-                using var request = new HttpRequestMessage(graphQlBody == null ? HttpMethod.Get : HttpMethod.Post, uri);
-                if (graphQlBody != null)
-                {
-                    request.Content = new StringContent(graphQlBody, System.Text.Encoding.UTF8, "application/json");
-                }
-                if (credentialHeader is { } header &&
-                    !request.Headers.TryAddWithoutValidation(header.Key, header.Value))
-                {
-                    throw new InvalidDataException("The connector API-key header could not be added.");
-                }
-
-                request.Headers.UserAgent.ParseAdd(UserAgent);
+                using var request = CreateRequest(uri, options);
                 using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
                     deadline.Token).ConfigureAwait(false);
                 if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
                 {
-                    if (authenticated || graphQlBody != null)
+                    if (!options.AllowsRedirects)
                     {
                         throw new InvalidDataException("The API request does not allow redirects.");
                     }
@@ -190,36 +182,7 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
                 }
 
                 response.EnsureSuccessStatusCode();
-                if (image && response.Content.Headers.ContentType?.MediaType is not ("image/jpeg" or "image/png") ||
-                    response.Content.Headers.ContentLength > byteLimit)
-                {
-                    throw new InvalidDataException("Invalid connector response type or size.");
-                }
-
-                await using var stream = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
-                var buffer = new byte[8192];
-                if (byteLimit == null)
-                {
-                    deadline.CancelAfter(requestTimeout);
-                }
-
-                int read;
-                long total = 0;
-                while ((read = await stream.ReadAsync(buffer, deadline.Token).ConfigureAwait(false)) > 0)
-                {
-                    total += read;
-                    if (total > byteLimit)
-                    {
-                        throw new InvalidDataException("Connector response exceeds the size limit.");
-                    }
-
-                    await output.WriteAsync(buffer.AsMemory(0, read), deadline.Token).ConfigureAwait(false);
-                    if (byteLimit == null)
-                    {
-                        deadline.CancelAfter(requestTimeout);
-                    }
-                }
-
+                await CopyBodyAsync(response.Content, output, options, deadline.Token).ConfigureAwait(false);
                 return;
             }
 
@@ -228,6 +191,78 @@ internal sealed class DeclarativeConnectorTransport(HttpClient? httpClient = nul
         catch (OperationCanceledException ex) when (!token.IsCancellationRequested)
         {
             throw new HttpRequestException("The connector request timed out.", ex);
+        }
+    }
+
+    private static HttpRequestMessage CreateRequest(Uri uri, RequestOptions options)
+    {
+        var request = new HttpRequestMessage(options.GraphQlBody == null ? HttpMethod.Get : HttpMethod.Post, uri);
+        if (options.GraphQlBody != null)
+        {
+            request.Content = new StringContent(options.GraphQlBody, System.Text.Encoding.UTF8, "application/json");
+        }
+        if (options.CredentialHeader is { } header &&
+            !request.Headers.TryAddWithoutValidation(header.Key, header.Value))
+        {
+            request.Dispose();
+            throw new InvalidDataException("The connector API-key header could not be added.");
+        }
+
+        request.Headers.UserAgent.ParseAdd(UserAgent);
+        return request;
+    }
+
+    private static async Task CopyBodyAsync(HttpContent content, Stream output, RequestOptions options,
+        CancellationToken token)
+    {
+        if (options.IsImage && content.Headers.ContentType?.MediaType is not ("image/jpeg" or "image/png") ||
+            content.Headers.ContentLength > options.ByteLimit)
+        {
+            throw new InvalidDataException("Invalid connector response type or size.");
+        }
+
+        await using var stream = await OpenBodyStreamAsync(content, token).ConfigureAwait(false);
+        using var idle = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var buffer = new byte[8192];
+        long total = 0;
+        int read;
+        while ((read = await ReadBodyChunkAsync(stream, buffer, idle).ConfigureAwait(false)) > 0)
+        {
+            total += read;
+            if (total > options.ByteLimit)
+            {
+                throw new InvalidDataException("Connector response exceeds the size limit.");
+            }
+
+            await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
+        }
+    }
+
+    private static async Task<Stream> OpenBodyStreamAsync(HttpContent content, CancellationToken token)
+    {
+        try
+        {
+            return await content.ReadAsStreamAsync(token).ConfigureAwait(false);
+        }
+        catch (IOException ex)
+        {
+            token.ThrowIfCancellationRequested();
+            throw new HttpRequestException("The connector response could not be opened.", ex);
+        }
+    }
+
+    private static async ValueTask<int> ReadBodyChunkAsync(Stream stream, Memory<byte> buffer, CancellationTokenSource idle)
+    {
+        idle.CancelAfter(TimeSpan.FromSeconds(15));
+        var token = idle.Token;
+        try
+        {
+            return await stream.ReadAsync(buffer, token).ConfigureAwait(false);
+        }
+        catch (IOException ex)
+        {
+            token.ThrowIfCancellationRequested();
+            throw new HttpRequestException("The connector response could not be read.", ex);
         }
     }
 

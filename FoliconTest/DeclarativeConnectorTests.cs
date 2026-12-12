@@ -20,6 +20,21 @@ public sealed class DeclarativeConnectorTests
         "Fixtures", "DirectConnectors", id, "connector.json");
 
     [Fact]
+    public async Task SearchRetriesWhenProviderReturnsInvalidItems()
+    {
+        var requests = 0;
+        using var http = new HttpClient(new FixtureHandler((_, _) => Task.FromResult(JsonResponse(
+            ++requests == 1 ? "{}" : """{"docs":[{"key":"/works/OL1W","title":"Recovered"}]}"""))));
+        var connector = new DeclarativeMediaConnector(DeclarativeConnectorDefinition.Load(ReferencePath),
+            new DeclarativeConnectorTransport(http));
+        var title = new ParsedTitle("Recovered", IdType.None, "", 0);
+
+        Assert.Equal(ConnectorSearchStatus.Failed, (await connector.SearchAsync("book", title)).Status);
+        Assert.Equal("Recovered", Assert.Single((await connector.SearchAsync("book", title)).Items).Title);
+        Assert.Equal(2, requests);
+    }
+
+    [Fact]
     public async Task AniListBindsTypedGraphQlVariablesAndKeepsQueriesAndPagesDistinct()
     {
         const string title = "Cowboy \"Bebop\"";
@@ -313,8 +328,11 @@ public sealed class DeclarativeConnectorTests
     private sealed class FixtureHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond)
         : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            respond(request, cancellationToken);
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return respond(request, cancellationToken);
+        }
     }
 
     [Theory]
@@ -366,12 +384,18 @@ public sealed class DeclarativeConnectorTests
 
     private sealed class PagingHandler(Func<Uri, string> respond) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(JsonResponse(respond(request.RequestUri!)));
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(JsonResponse(respond(request.RequestUri!)));
+        }
     }
 
-    [Fact]
-    public async Task DiscoversTheReferenceDefinitionAndPreservesItsOpaqueSavedId()
+    [Theory]
+    [InlineData("OL27482W")]
+    [InlineData("\u66F81")]
+    [InlineData("'book-1'")]
+    public async Task DiscoversTheReferenceDefinitionAndPreservesItsOpaqueSavedId(string itemId)
     {
         var definition = DeclarativeConnectorDefinition.Load(ReferencePath);
         Assert.Equal("Open Library", definition.DisplayName);
@@ -386,7 +410,7 @@ public sealed class DeclarativeConnectorTests
         var folder = Directory.CreateTempSubdirectory("folicon-book-metadata-");
         try
         {
-            var selected = new MediaReference("open-library", "book", "OL27482W");
+            var selected = new MediaReference("open-library", "book", itemId);
             Assert.True(ConnectorFolderMetadata.TrySave(folder.FullName, selected));
             Assert.Equal((true, selected), ConnectorFolderMetadata.Read(folder.FullName));
             var unavailable = await new ConnectorRegistry().LookupAsync(selected);

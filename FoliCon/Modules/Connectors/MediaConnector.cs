@@ -17,6 +17,7 @@ internal enum ConnectorSearchStatus
     Found,
     Empty,
     Unavailable,
+    CredentialsMissing,
     AuthenticationRequired,
     RateLimited,
     Failed
@@ -50,6 +51,8 @@ internal sealed record ConnectorSearchResult(IReadOnlyList<ConnectorMedia> Items
         };
     }
 }
+
+internal sealed class ConnectorCredentialsMissingException : Exception { }
 
 internal interface IMediaConnector
 {
@@ -94,7 +97,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         LoadInstalledDefinitions(store);
     }
 
-    internal void LoadInstalledDefinitions(ConnectorStore store, string? changedId = null)
+    internal void LoadInstalledDefinitions(ConnectorStore store, string changedId = null)
     {
         var connectors = new Dictionary<string, DeclarativeMediaConnector>(_community, StringComparer.Ordinal);
         foreach (var (id, active) in store.ReadInstalled())
@@ -145,7 +148,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
                 }
                 catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
                 {
-                    Logger.Warn("Could not read connector definition {Definition} ({Error})", path, ex.GetType().Name);
+                    Logger.Warn(ex, "Could not read connector definition {Definition}", path);
                 }
             }
         }
@@ -157,7 +160,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         _community = connectors;
     }
 
-    public IReadOnlyList<ConnectorMode> CommunityModes =>
+    public IReadOnlyList<ConnectorMode> GetCommunityModes() =>
     [
         .. _community.Values
             .SelectMany(connector => connector.Modes).DistinctBy(mode => mode.Id)
@@ -168,7 +171,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         get
         {
             var options = FindOptions.ToArray();
-            return CommunityModes
+            return GetCommunityModes()
                 .Where(mode => KnowsSearchMode(mode.Id) && !options.Any(option =>
                     option.Kind == mode.Id || option.SeriesKind == mode.Id))
                 .Concat(options.Select(option => new ConnectorMode(option.MediaType,
@@ -195,9 +198,9 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             .ThenByDescending(option => option.IsDefault)
     ];
 
-    public string MediaKindName(string id) => CommunityModes.FirstOrDefault(mode => mode.Id == id)?.DisplayName;
+    public string MediaKindName(string id) => GetCommunityModes().FirstOrDefault(mode => mode.Id == id)?.DisplayName;
 
-    public IReadOnlyList<ConnectorCredentialOption> CredentialOptions =>
+    public IReadOnlyList<ConnectorCredentialOption> GetCredentialOptions() =>
     [
         .. _community.Values
             .Select(connector => connector.CredentialOption).OfType<ConnectorCredentialOption>()
@@ -286,6 +289,11 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             return mode != MediaTypes.comicPublisher;
         }
 
+        if (connector.FindOptions.Count == 0)
+        {
+            return option.MediaType == mode && option.SeriesKind == null;
+        }
+
         return connector.FindOptions.Any(candidate => candidate.Kind == mode && candidate.MediaType == option.MediaType &&
             (candidate.SeriesKind == null) == (option.SeriesKind == null));
     }
@@ -305,8 +313,8 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             ? declarative.SearchAsync(kind, title, token)
             : Task.FromResult(ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Unavailable)));
 
-    public async Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title, CancellationToken token = default,
-        string preferredConnectorId = null)
+    public async Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title, string preferredConnectorId = null,
+        CancellationToken token = default)
     {
         if (preferredConnectorId != null)
         {
@@ -329,7 +337,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         var candidates = FindCommunitySearchConnectors(mode).ToArray();
         var outcome = candidates.Length == 0
             ? ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Unavailable)
-            : ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.AuthenticationRequired) with { ConnectorId = candidates[0].Id };
+            : ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.CredentialsMissing) with { ConnectorId = candidates[0].Id };
         foreach (var connector in candidates.Where(item => item.HasCredentials))
         {
             token.ThrowIfCancellationRequested();
@@ -346,6 +354,9 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         SearchWithAsync(reference.ConnectorId, connector => connector is DeclarativeMediaConnector declarative
             ? declarative.LookupAsync(reference, token)
             : connector.LookupAsync(reference));
+
+    internal bool CanBrowseArtwork(ConnectorMedia item) => item.Poster != null || item.EmbeddedArtwork?.Count > 0 ||
+        GetConnector(item.Reference.ConnectorId) is DeclarativeMediaConnector connector && connector.HasArtworkGallery(item.Reference.Kind);
 
     public Task<IReadOnlyList<ConnectorArtwork>> GetArtworkAsync(ConnectorMedia item, CancellationToken token = default) =>
         GetConnector(item.Reference.ConnectorId) switch
@@ -381,6 +392,10 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
                 ConnectorId = id,
                 NextPage = result.NextPage == null ? null : token => ReadResultsAsync(id, () => result.NextPage(token))
             };
+        }
+        catch (ConnectorCredentialsMissingException)
+        {
+            return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.CredentialsMissing) with { ConnectorId = id };
         }
         catch (HttpRequestException ex)
         {

@@ -120,16 +120,16 @@ public sealed class BuiltInConnectorTests
 
     private sealed class LookupConnector : IMediaConnector
     {
-        public Task<ConnectorSearchResult> LookupAsync(MediaReference reference) =>
+        Task<ConnectorSearchResult> IMediaConnector.LookupAsync(MediaReference reference) =>
             Task.FromResult(ConnectorSearchResult.FromItems([new ConnectorMedia(reference, "Title", null, null, null, null)]));
 
-        public Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title) =>
+        Task<ConnectorSearchResult> IMediaConnector.SearchAsync(string mode, ParsedTitle title) =>
             throw new NotSupportedException();
 
-        public Task<IReadOnlyList<ConnectorArtwork>> GetArtworkAsync(ConnectorMedia item) =>
+        Task<IReadOnlyList<ConnectorArtwork>> IMediaConnector.GetArtworkAsync(ConnectorMedia item) =>
             throw new NotSupportedException();
 
-        public Task<List<MediaVideo>> GetVideosAsync(MediaReference reference) =>
+        Task<List<MediaVideo>> IMediaConnector.GetVideosAsync(MediaReference reference) =>
             throw new NotSupportedException();
     }
 

@@ -2120,4 +2120,6 @@
   <data name="PackageConnectorInstalled" xml:space="preserve"><value>कनेक्टर इंस्टॉल हो गया। पोस्टर मोड में उसका मीडिया प्रकार चुनें।</value></data>
   <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>यह संस्करण पहले से इंस्टॉल है। इसे स्टोर में प्रबंधित करें।</value></data>
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>कनेक्टर का यह संस्करण FoliCon के इस बिल्ड के साथ संगत नहीं है।</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1 ???</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>{0} ???</value></data>
 </root>

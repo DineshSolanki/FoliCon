@@ -117,7 +117,12 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
         "Connector" => "PackageInstallConnector",
         _ => "PackageInstallOverlay"
     });
-    public string TypeDisplay => LangProvider.GetLang(IsConnector ? "PackageConnectorType" : IsTheme ? "Theme" : "Overlay");
+    public string TypeDisplay => LangProvider.GetLang(TargetType switch
+    {
+        "Connector" => "PackageConnectorType",
+        "Theme" => "Theme",
+        _ => "Overlay"
+    });
     public DelegateCommand InstallCommand { get; }
     public DelegateCommand CancelCommand { get; }
     public DelegateCommand OpenRepositoryCommand { get; }
@@ -421,7 +426,12 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
             }
             Progress = 100;
             Installed = true;
-            SetStatus(IsConnector ? "PackageConnectorInstalled" : IsTheme ? "PackageThemeInstalled" : "PackageOverlayInstalled");
+            SetStatus(TargetType switch
+            {
+                "Connector" => "PackageConnectorInstalled",
+                "Theme" => "PackageThemeInstalled",
+                _ => "PackageOverlayInstalled"
+            });
         }
         catch (Exception ex)
         {

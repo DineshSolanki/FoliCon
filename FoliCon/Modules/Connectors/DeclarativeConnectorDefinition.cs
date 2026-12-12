@@ -37,7 +37,7 @@ internal sealed record ConnectorFindOption(string MediaType, string Kind, string
 
 internal sealed record ConnectorFindTranslation(string? DisplayName = null, string? Description = null);
 
-internal sealed record DeclarativeConnectorDefinition(
+internal sealed partial record DeclarativeConnectorDefinition(
     int SchemaVersion, string Id, string Version, string DisplayName, ConnectorMode[] MediaKinds,
     string ApiOrigin, string[] ArtworkOrigins, ConnectorAuthentication Auth, ConnectorOperations Operations,
     ConnectorArtworkRedirect[]? ArtworkRedirects = null, ConnectorResponseStatus? ResponseStatus = null,
@@ -131,6 +131,11 @@ internal sealed record DeclarativeConnectorDefinition(
             ValidateOperation(operations.LookupById, isSearch: false);
         }
 
+        ValidateFindOptions();
+    }
+
+    private void ValidateFindOptions()
+    {
         if (FindOptions == null)
         {
             return;
@@ -145,17 +150,7 @@ internal sealed record DeclarativeConnectorDefinition(
             "Find options must use distinct kinds and have at most one default per media type.");
         foreach (var option in FindOptions)
         {
-            Require(IsFindDescription(option.Description),
-                "Find option descriptions must contain up to 160 printable characters.");
-            if (option.Translations is { } translations)
-            {
-                Require(translations.Count is > 0 and <= 32 &&
-                    translations.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() == translations.Count &&
-                    translations.All(pair => IsLanguageTag(pair.Key) && pair.Value != null &&
-                        (pair.Value.DisplayName != null || pair.Value.Description != null) &&
-                        (pair.Value.DisplayName == null || IsLabel(pair.Value.DisplayName)) &&
-                        IsFindDescription(pair.Value.Description)), "Invalid Find option translation.");
-            }
+            ValidateFindTranslations(option);
             if (option.SeriesKind is not { } seriesKind)
             {
                 Require(option.SkipTitleKinds == null, "Title exclusions require a publisher and series Find option.");
@@ -170,6 +165,21 @@ internal sealed record DeclarativeConnectorDefinition(
                 option.SkipTitleKinds.All(kind => kinds.Contains(kind) && ForKind(kind).Search.TitleParser != null) &&
                 option.SkipTitleKinds.Distinct(StringComparer.Ordinal).Count() == option.SkipTitleKinds.Length,
                 "Title exclusions must use distinct declared kinds with title patterns.");
+        }
+    }
+
+    private static void ValidateFindTranslations(ConnectorFindOption option)
+    {
+        Require(IsFindDescription(option.Description),
+            "Find option descriptions must contain up to 160 printable characters.");
+        if (option.Translations is { } translations)
+        {
+            Require(translations.Count is > 0 and <= 32 &&
+                translations.Keys.Distinct(StringComparer.OrdinalIgnoreCase).Count() == translations.Count &&
+                translations.All(pair => IsLanguageTag(pair.Key) && pair.Value != null &&
+                    (pair.Value.DisplayName != null || pair.Value.Description != null) &&
+                    (pair.Value.DisplayName == null || IsLabel(pair.Value.DisplayName)) &&
+                    IsFindDescription(pair.Value.Description)), "Invalid Find option translation.");
         }
     }
 
@@ -195,12 +205,44 @@ internal sealed record DeclarativeConnectorDefinition(
             var validInput = isSearch ? "title" : "id";
             Require(Auth.Type == "none" && operation.Query == null &&
                 graphQl.Document.Length is > 0 and <= 4096 &&
-                Regex.IsMatch(graphQl.Document, @"\A\s*query\s+FoliCon\s*[(\{]") &&
+                GraphQlDocumentPattern().IsMatch(graphQl.Document) &&
                 graphQl.Variables.Count is >= 1 and <= 8 &&
                 graphQl.Variables.Keys.All(IsGraphQlName) &&
                 graphQl.Variables.Values.All(input => input == validInput || !isSearch && input == "integerId"),
                 "GraphQL operations require an anonymous named FoliCon query and operation-specific variables.");
         }
+        ValidateQuery(operation, isSearch);
+        ValidatePagination(operation, isSearch);
+        Require(isSearch ? IsPointer(operation.ItemsPointer) : operation.ItemsPointer == null,
+            "Only search has an items selector.");
+        Require(operation.TotalPointer == null || isSearch && IsPointer(operation.TotalPointer),
+            "Invalid total count selector.");
+        Require(operation.NextPagePointer == null || isSearch && operation.Pagination != null && IsPointer(operation.NextPagePointer),
+            "Invalid next-page selector.");
+        Require(operation.ResultPointer == null || !isSearch && IsPointer(operation.ResultPointer),
+            "Only lookup supports a result object selector.");
+        var mapping = operation.Mapping;
+        ValidateResultSelectors(operation, isSearch);
+        ValidatePrimaryMapping(mapping);
+        ValidateAlternateArtwork(mapping, isSearch);
+    }
+
+    private void ValidateResultSelectors(ConnectorOperation operation, bool isSearch)
+    {
+        var mapping = operation.Mapping;
+        Require(mapping.Trailer == null || !isSearch && IsPointer(mapping.Trailer.Id) && IsPointer(mapping.Trailer.Site),
+            "Only lookup operations may map a trailer ID and site.");
+        Require(!operation.MatchTitleYear || isSearch && mapping.Year != null,
+            "Year matching requires a search result year selector.");
+        Require(isSearch || operation.TitlePatterns == null, "Only search operations may declare title patterns.");
+        if (isSearch)
+        {
+            operation.TitleParser = GetTitleParser(operation);
+        }
+    }
+
+    private void ValidateQuery(ConnectorOperation operation, bool isSearch)
+    {
         Require(operation.Query == null || operation.Query.Count <= 12 &&
             operation.Query.All(pair => IsBindingName(pair.Key)) &&
             operation.Query.Values.All(binding => binding != null &&
@@ -212,10 +254,15 @@ internal sealed record DeclarativeConnectorDefinition(
         Require(Auth.Placement != "query" ||
             operation.Query?.Keys.Any(key => key.Equals(Auth.Name, StringComparison.OrdinalIgnoreCase)) != true,
             "API keys are injected by FoliCon and must not also appear in query bindings.");
-        Require(!isSearch || graphQl != null || operation.Query?.Values.Any(binding => binding.Input == "title") == true,
+        Require(!isSearch || operation.GraphQl != null || operation.Query?.Values.Any(binding => binding.Input == "title") == true,
             "GET search requires a title query binding.");
+    }
+
+    private void ValidatePagination(ConnectorOperation operation, bool isSearch)
+    {
         if (operation.Pagination is { } paging)
         {
+            var graphQl = operation.GraphQl;
             var fields = new[] { paging.PositionParameter, paging.PageSizeParameter };
             Require(isSearch && (paging.PageParameter == null) != (paging.OffsetParameter == null) &&
                 paging.PageSize is >= 1 and <= 50 && fields.All(IsQueryName) &&
@@ -226,30 +273,27 @@ internal sealed record DeclarativeConnectorDefinition(
                     (graphQl == null || IsGraphQlName(field) && !graphQl.Variables.ContainsKey(field))),
                 "Search pagination requires distinct, unused query parameters and a page size from 1 to 50.");
         }
-        Require(isSearch ? IsPointer(operation.ItemsPointer) : operation.ItemsPointer == null,
-            "Only search has an items selector.");
-        Require(operation.TotalPointer == null || isSearch && IsPointer(operation.TotalPointer),
-            "Invalid total count selector.");
-        Require(operation.NextPagePointer == null || isSearch && operation.Pagination != null && IsPointer(operation.NextPagePointer),
-            "Invalid next-page selector.");
-        Require(operation.ResultPointer == null || !isSearch && IsPointer(operation.ResultPointer),
-            "Only lookup supports a result object selector.");
-        var mapping = operation.Mapping;
-        Require(mapping.Trailer == null || !isSearch && IsPointer(mapping.Trailer.Id) && IsPointer(mapping.Trailer.Site),
-            "Only lookup operations may map a trailer ID and site.");
-        Require(!operation.MatchTitleYear || isSearch && mapping.Year != null,
-            "Year matching requires a search result year selector.");
-        Require(isSearch || operation.TitlePatterns == null, "Only search operations may declare title patterns.");
-        if (isSearch)
+    }
+
+    private static ConnectorTitleParser? GetTitleParser(ConnectorOperation operation)
+    {
+        if (operation.TitlePatterns != null)
         {
-            operation.TitleParser = operation.TitlePatterns != null
-                ? ConnectorTitleParser.Create(operation.TitlePatterns)
-                : operation.MatchTitleYear
-                    ? ConnectorTitleParser.LegacyVolumeYear
-                    : mapping.SeriesTitle != null && mapping.IssueNumber != null
-                        ? ConnectorTitleParser.LegacyNumberedIssue
-                        : null;
+            return ConnectorTitleParser.Create(operation.TitlePatterns);
         }
+
+        if (operation.MatchTitleYear)
+        {
+            return ConnectorTitleParser.LegacyVolumeYear;
+        }
+
+        return operation.Mapping.SeriesTitle != null && operation.Mapping.IssueNumber != null
+            ? ConnectorTitleParser.LegacyNumberedIssue
+            : null;
+    }
+
+    private void ValidatePrimaryMapping(ConnectorResultMapping mapping)
+    {
         Require(IsPointer(mapping.Id) && IsPointer(mapping.Title) &&
             (mapping.TitleFallbacks == null || mapping.TitleFallbacks.Length is >= 1 and <= 4 &&
                 mapping.TitleFallbacks.All(IsPointer)) &&
@@ -263,7 +307,8 @@ internal sealed record DeclarativeConnectorDefinition(
             (mapping.IssueCount == null || IsPointer(mapping.IssueCount)) &&
             (mapping.SourceUrl == null || IsPointer(mapping.SourceUrl)) &&
             mapping.OverviewFormat is null or "html" &&
-            (mapping.PosterUrl == null || mapping.Poster == null && IsPointer(mapping.PosterUrl.Thumbnail) &&
+            (mapping.PosterUrl == null || mapping.Poster == null &&
+             (mapping.PosterUrl.Thumbnail == null || IsPointer(mapping.PosterUrl.Thumbnail)) &&
              IsPointer(mapping.PosterUrl.Full) && (mapping.PosterUrl.Original == null || IsPointer(mapping.PosterUrl.Original)) &&
              ArtworkOrigins.Length > 0),
             "Invalid result mapping.");
@@ -282,7 +327,10 @@ internal sealed record DeclarativeConnectorDefinition(
                 ValidateTemplates(poster.Thumbnail, poster.Full, original: poster.Original);
             }
         }
+    }
 
+    private void ValidateAlternateArtwork(ConnectorResultMapping mapping, bool isSearch)
+    {
         if (mapping.AlternateArtwork is { } artwork)
         {
             Require(!isSearch && IsPointer(artwork.ItemsPointer), "Invalid alternate artwork selector.");
@@ -313,7 +361,6 @@ internal sealed record DeclarativeConnectorDefinition(
             }
         }
     }
-
     private void ValidateArtworkSource(ConnectorArtworkSource source)
     {
         const string itemId = "{id}";
@@ -327,7 +374,7 @@ internal sealed record DeclarativeConnectorDefinition(
     }
 
     private static bool IsRelativeEndpointPath(string path) =>
-        path.StartsWith("/", StringComparison.Ordinal) && !path.StartsWith("//", StringComparison.Ordinal) &&
+        path.StartsWith('/') && !path.StartsWith("//", StringComparison.Ordinal) &&
         !path.Any(char.IsControl) && !path.Contains('\\') && !path.Contains('?') && !path.Contains('#') &&
         !path.Contains('%') && !path.Split('/').Any(segment => segment is "." or "..");
 
@@ -368,15 +415,24 @@ internal sealed record DeclarativeConnectorDefinition(
             ArtworkOrigins.Any(origin => DeclarativeConnectorTransport.IsOnOrigin(uri, new Uri(origin)));
     }
 
+    [GeneratedRegex(@"\A\s*query\s+FoliCon\s*[(\{]")]
+    private static partial Regex GraphQlDocumentPattern();
+
+    [GeneratedRegex(@"\A(?:[^~\p{Cc}]|~[01])+\z")]
+    private static partial Regex PointerPattern();
+
+    [GeneratedRegex(@"\A[a-z0-9]+(?:-[a-z0-9]+)*\z")]
+    private static partial Regex SlugPattern();
+
     private static bool IsOrigin(string? origin) =>
         Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
         DeclarativeConnectorTransport.IsPublicHttpsUri(uri) && uri.AbsolutePath == "/" && uri.Query.Length == 0;
 
     private static bool IsPointer(string? value) => value is { Length: > 0 and <= 200 } && value[0] == '/' &&
-        Regex.IsMatch(value, @"\A(?:[^~\p{Cc}]|~[01])+\z");
+        PointerPattern().IsMatch(value);
 
     private static bool IsSlug(string? value) => value is { Length: > 0 and <= 64 } &&
-        Regex.IsMatch(value, @"\A[a-z0-9]+(?:-[a-z0-9]+)*\z");
+        SlugPattern().IsMatch(value);
 
     internal static bool IsConnectorId(string? value) =>
         IsSlug(value) && value is not ("tmdb" or "igdb" or "deviantart" or "professional") &&

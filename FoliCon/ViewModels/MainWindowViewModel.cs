@@ -73,8 +73,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     private CancellationTokenSource? _connectorSearchCancellation;
     private DArt _dArtObject;
 
-    private List<ImageToDownload> _imgDownloadList = [];
-    private List<PickedListItem> _pickedListDataTable = [];
+    private readonly List<ImageToDownload> _imgDownloadList = [];
+    private readonly List<PickedListItem> _pickedListDataTable = [];
     private bool IsObjectsInitialized { get; set; }
 
     public bool IsPosterWindowShown
@@ -170,7 +170,9 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
     } = MediaTypes.movie;
 
-    public IReadOnlyList<ConnectorMode> SearchModes =>
+    private IReadOnlyList<ConnectorMode>? _searchModes;
+
+    public IReadOnlyList<ConnectorMode> SearchModes => _searchModes ??=
     [
         new(MediaTypes.movie, Lang.Movie),
         new(MediaTypes.tv, Lang.TV),
@@ -212,7 +214,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             if (value != null && _findOptions.Any(option => option.Kind == value) && SetProperty(ref _selectedFindKind, value))
             {
                 _selectedFindKinds[SearchMode] = value;
-                RaisePropertyChanged(nameof(SearchModes));
+                RefreshSearchModes();
                 RaisePropertyChanged(nameof(SearchMode));
                 RefreshSearchProviderChoices();
             }
@@ -233,7 +235,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         var selected = _selectedFindKinds.GetValueOrDefault(SearchMode);
         if (!_findOptions.Any(option => option.Kind == selected))
         {
-            selected = _findOptions.FirstOrDefault()?.Kind;
+            selected = (_findOptions.Count > 0 ? _findOptions[0].Kind : null);
         }
 
         _selectedFindKind = selected;
@@ -251,7 +253,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     }
 
     private ConnectorFindOption? ActiveFindOption => _findOptions.FirstOrDefault(option => option.Kind == SelectedFindKind)
-        ?? _findOptions.FirstOrDefault();
+        ?? (_findOptions.Count > 0 ? _findOptions[0] : null);
 
     private string EffectiveSearchMode => ActiveFindOption?.Kind ?? SearchMode;
 
@@ -308,9 +310,17 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         public override string ToString() => DisplayName;
     }
 
+    private void RefreshSearchModes()
+    {
+        _searchModes = null;
+        RaisePropertyChanged(nameof(SearchModes));
+    }
+
     private ConnectorMode DescribeSearchMode(ConnectorMode mode)
     {
-        var kind = mode.Id == SearchMode ? EffectiveSearchMode : _posterConnectors.GetFindOptions(mode.Id).FirstOrDefault()?.Kind ?? mode.Id;
+        var options = _posterConnectors.GetFindOptions(mode.Id);
+        var defaultKind = options.Count > 0 ? options[0].Kind : mode.Id;
+        var kind = mode.Id == SearchMode ? EffectiveSearchMode : defaultKind;
         var count = _posterConnectors.GetSearchProviders(kind).Count;
         return count > 1
             ? mode with { DisplayName = LangProvider.GetLang(LangKeys.ConnectorProviderCount).Format(mode.DisplayName, count) }
@@ -523,7 +533,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
     public DelegateCommand SetupWizardCommand { get; set; }
     public DelegateCommand ConnectorCredentialsCommand { get; private set; }
-    public bool HasConnectorCredentials => _posterConnectors.CredentialOptions.Count > 0;
+    public bool HasConnectorCredentials => _posterConnectors.GetCredentialOptions().Count > 0;
     public DelegateCommand PosterIconConfigCommand { get; set; }
     public DelegateCommand SubfolderProcessingConfigCommand { get; set; }
 
@@ -612,7 +622,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             InitializeDelegates();
             _posterConnectors.LoadLocalDefinitions();
             events?.GetEvent<ConnectorStoreChangedEvent>().Subscribe(RefreshInstalledConnector);
-            RaisePropertyChanged(nameof(SearchModes));
+            RefreshSearchModes();
             RaisePropertyChanged(nameof(HasConnectorCredentials));
             RefreshSearchProviderChoices();
             InitializeProperties();
@@ -634,7 +644,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             SearchMode = MediaTypes.movie;
         }
 
-        RaisePropertyChanged(nameof(SearchModes));
+        RefreshSearchModes();
         RaisePropertyChanged(nameof(SearchMode));
         RefreshSearchProviderChoices();
         RaisePropertyChanged(nameof(HasConnectorCredentials));
@@ -708,7 +718,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
         try
         {
-            bool isAvailable = await Task.Run(NetworkUtils.IsNetworkAvailable);
+            bool isAvailable = await Task.Run(NetworkUtils.IsNetworkAvailable, CancellationToken.None);
             var iconPath = isAvailable ? @"\Resources\icons\Strong-WiFi.png" : @"\Resources\icons\No-WiFi.png";
 
             if (StatusBarProperties != null && StatusBarProperties.NetIcon != iconPath)
@@ -858,7 +868,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
 
         var connectorId = _posterConnectors.GetSearchConnectorId(EffectiveSearchMode, preferred);
-        if (_posterConnectors.CredentialOptions.Any(option => option.Scope.Id == connectorId))
+        if (_posterConnectors.GetCredentialOptions().Any(option => option.Scope.Id == connectorId))
         {
             ShowConnectorCredentials(connectorId);
             return _posterConnectors.IsConfigured(EffectiveSearchMode, preferred);
@@ -871,7 +881,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     }
     private void ShowConnectorCredentials(string? connectorId = null)
     {
-        var options = _posterConnectors.CredentialOptions;
+        var options = _posterConnectors.GetCredentialOptions();
         if (options.Count == 0)
         {
             return;
@@ -994,7 +1004,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         _connectorSearchCancellation = search;
         try
         {
-            if (_posterWorkflow!.IsHierarchy)
+            if (_posterWorkflow.IsHierarchy)
             {
                 await ProcessComicHierarchyAsync(new DirectoryInfo(SelectedFolder), search.Token);
             }
@@ -1021,7 +1031,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
     private async Task ProcessComicHierarchyAsync(DirectoryInfo publisher, CancellationToken token)
     {
-        var workflow = _posterWorkflow!;
+        var workflow = _posterWorkflow;
         var publisherKind = workflow.Mode;
         var needsPublisherArtwork = NeedsComicArtwork(publisher);
         var series = publisher.EnumerateDirectories()
@@ -1033,17 +1043,14 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
 
         var preferred = workflow.Provider;
-        MediaReference? publisherReference = null;
         StatusBarProperties.TotalFolders = 1;
-        await PickComicFolderArtworkAsync(publisher, publisherKind, preferred, null, (item, rating) =>
+        var (_, publisherReference) = await PickComicFolderArtworkAsync(publisher, publisherKind, preferred, null, (item, rating) =>
         {
             if (needsPublisherArtwork)
             {
                 QueuePoster(item.ConnectorMedia, item.SelectedArtworkUrl, item.Poster, publisher.FullName, rating);
                 AddToFinalList(publisher.Name);
             }
-
-            publisherReference = item.ConnectorMedia.Reference;
         }, token);
         if (publisherReference == null ||
             workflow.Connectors.GetFindOption(publisherKind, publisherReference.ConnectorId) is not { SeriesKind: { } seriesKind } option)
@@ -1057,7 +1064,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         foreach (var folder in seriesFolders)
         {
             token.ThrowIfCancellationRequested();
-            var skipAll = await PickComicFolderArtworkAsync(folder, seriesKind,
+            var (skipAll, _) = await PickComicFolderArtworkAsync(folder, seriesKind,
                 publisherReference.ConnectorId, publisherReference.ItemId, (item, rating) =>
                 {
                     QueuePoster(item.ConnectorMedia, item.SelectedArtworkUrl, item.Poster, folder.FullName, rating);
@@ -1070,14 +1077,14 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
     }
 
-    private async Task<bool> PickComicFolderArtworkAsync(DirectoryInfo folder, string kind, string? provider,
+    private async Task<(bool SkipAll, MediaReference? Selection)> PickComicFolderArtworkAsync(DirectoryInfo folder, string kind, string? provider,
         string? publisherId, Action<ListItem, string> onPick, CancellationToken token)
     {
         StatusBarProperties.AppStatus = Lang.Searching;
         StatusBarProperties.AppStatusAdditional = folder.Name;
-        var connectors = _posterWorkflow!.Connectors;
+        var connectors = _posterWorkflow.Connectors;
         var saved = ConnectorFolderMetadata.Read(folder.FullName).Reference;
-        var response = saved?.Kind == kind && (provider == null || provider == saved.ConnectorId) &&
+        var response = saved != null && saved.Kind == kind && (provider == null || provider == saved.ConnectorId) &&
             (publisherId != null || connectors.GetFindOption(kind, saved.ConnectorId)?.SeriesKind != null)
             ? (await connectors.LookupAsync(saved, token)).RestrictToPublisher(publisherId)
             : ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Empty);
@@ -1085,11 +1092,12 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         {
             var title = new ParsedTitle(folder.Name, IdType.None, "", 0);
             response = publisherId == null
-                ? await connectors.SearchAsync(kind, title, token, provider)
-                : (await connectors.SearchOperationAsync(kind, title, provider!, token)).RestrictToPublisher(publisherId);
+                ? await connectors.SearchAsync(kind, title, provider, token)
+                : (await connectors.SearchOperationAsync(kind, title, provider, token)).RestrictToPublisher(publisherId);
         }
 
         token.ThrowIfCancellationRequested();
+        MediaReference? selection = null;
         var (_, skipAll) = await ShowSearchResultDialog(new SearchResultDialogParams
         {
             SearchMode = kind,
@@ -1100,10 +1108,14 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             FolderPath = folder.FullName,
             SearchResult = response,
             Connectors = connectors,
-            PickPoster = onPick
+            PickPoster = (item, rating) =>
+            {
+                onPick(item, rating);
+                selection = item.ConnectorMedia.Reference;
+            }
         });
         StatusBarProperties.ProcessedFolder++;
-        return skipAll;
+        return (skipAll, selection);
     }
 
     private async Task ProcessPosterFolderAsync(string rootFolderPath)
@@ -1227,7 +1239,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
         if (response.TotalCount == 0 && response.NextPage == null)
         {
-            MessageBox.Show(CustomMessageBox.Info(PosterSearchStatusMessage.Get(response, itemTitle, _posterWorkflow!.Connectors),
+            MessageBox.Show(CustomMessageBox.Info(PosterSearchStatusMessage.Get(response, itemTitle, _posterWorkflow.Connectors),
                 Lang.NoResultFound));
         }
 
@@ -1258,16 +1270,16 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     {
         StatusBarProperties.AppStatus = Lang.Searching;
         StatusBarProperties.AppStatusAdditional = itemTitle;
-        var workflow = _posterWorkflow!;
+        var workflow = _posterWorkflow;
         var (connectors, mode, preferred, _) = workflow;
         var title = connectors.IsCommunity(connectors.GetSearchConnectorId(mode, preferred))
             ? new ParsedTitle(itemTitle.Trim(), IdType.None, "", 0)
             : TitleCleaner.CleanAndParse(itemTitle, mode);
         var token = _connectorSearchCancellation?.Token ?? CancellationToken.None;
         var saved = ConnectorFolderMetadata.Read(fullFolderPath);
-        if (!saved.Exists)
+        if (!saved.Exists || preferred != null && preferred != saved.Reference?.ConnectorId)
         {
-            return (await connectors.SearchAsync(mode, title, token, preferred), title, false);
+            return (await connectors.SearchAsync(mode, title, preferred, token), title, false);
         }
 
         var result = saved.Reference == null
@@ -1283,13 +1295,13 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         {
             try
             {
-                preview = await _posterWorkflow!.Connectors.PreviewPosterAsync(result.Reference.ConnectorId, source,
+                preview = await _posterWorkflow.Connectors.PreviewPosterAsync(result.Reference.ConnectorId, source,
                     _connectorSearchCancellation?.Token ?? CancellationToken.None);
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException
                                           or UnauthorizedAccessException or FormatException or NotSupportedException)
             {
-                Logger.Debug("Could not load the selected poster thumbnail for {Title}: {Reason}", result.Title, ex.Message);
+                Logger.Debug(ex, "Could not load the selected poster thumbnail for {Title}", result.Title);
             }
         }
 
@@ -1320,7 +1332,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             rating = result.Rating?.ToString(CultureInfo.CurrentCulture) ?? "";
         }
 
-        var isCommunity = _posterWorkflow!.Connectors.IsCommunity(result.Reference.ConnectorId);
+        var isCommunity = _posterWorkflow.Connectors.IsCommunity(result.Reference.ConnectorId);
         var displayPoster = isCommunity ? selectedPreview ?? result.Poster?.ThumbnailUrl : poster;
         FileUtils.AddToPickedListDataTable(_pickedListDataTable, displayPoster, result.Title, rating, folder,
             Path.GetFileName(folder), year);
@@ -1338,7 +1350,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     {
         return ShowSearchResultDialog(new SearchResultDialogParams
         {
-            SearchMode = _posterWorkflow!.Mode,
+            SearchMode = _posterWorkflow.Mode,
             SearchProviderId = _posterWorkflow.Provider,
             Query = parsedTitle,
             FolderPath = fullFolderPath,
@@ -1724,37 +1736,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                     return;
                 }
 
-                try
+                if (!await DownloadIconArtworkAsync(img, connectors, cancellationToken))
                 {
-                    if (img.ArtworkConnectorId is { } connectorId)
-                    {
-                        await connectors!.DownloadPosterAsync(connectorId, img.RemotePath, img.LocalPath,
-                            cancellationToken);
-                    }
-                    else if (img.RemotePath.IsFile)
-                    {
-                        File.Move(img.RemotePath.LocalPath, img.LocalPath, true);
-                    }
-                    else
-                    {
-                        await NetworkUtils.DownloadImageFromUrlAsync(img.RemotePath, img.LocalPath);
-                    }
-                }
-                catch (UnauthorizedAccessException e)
-                {
-                    Logger.ForExceptionEvent(e)
-                        .Message("UnauthorizedAccessException Occurred while downloading image from url. message: {Message}", e.Message)
-                        .Property("Image", img)
-                        .Log();
-                    MessageBox.Show(CustomMessageBox.Error(
-                        Lang.FailedFileAccessAt.Format(Directory.GetParent(img.LocalPath)),
-                        Lang.UnauthorizedAccess));
-                    return;
-                }
-                catch (Exception e) when (e is HttpRequestException ||
-                    img.ArtworkConnectorId != null && e is (IOException or InvalidDataException or FormatException or NotSupportedException))
-                {
-                    Logger.Warn(e, "Failed to download image from {Url}", img.RemotePath);
                     return;
                 }
 
@@ -1822,6 +1805,46 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         IsMakeEnabled = true;
     }
 
+    private static async Task<bool> DownloadIconArtworkAsync(ImageToDownload img, ConnectorRegistry? connectors,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (img.ArtworkConnectorId is { } connectorId)
+            {
+                await connectors.DownloadPosterAsync(connectorId, img.RemotePath, img.LocalPath,
+                    cancellationToken);
+            }
+            else if (img.RemotePath.IsFile)
+            {
+                File.Move(img.RemotePath.LocalPath, img.LocalPath, true);
+            }
+            else
+            {
+                await NetworkUtils.DownloadImageFromUrlAsync(img.RemotePath, img.LocalPath);
+            }
+        }
+        catch (UnauthorizedAccessException e)
+        {
+            Logger.ForExceptionEvent(e)
+                .Message("UnauthorizedAccessException Occurred while downloading image from url. message: {Message}", e.Message)
+                .Property("Image", img)
+                .Log();
+            MessageBox.Show(CustomMessageBox.Error(
+                Lang.FailedFileAccessAt.Format(Directory.GetParent(img.LocalPath)),
+                Lang.UnauthorizedAccess));
+            return false;
+        }
+        catch (Exception e) when (e is HttpRequestException ||
+            img.ArtworkConnectorId != null && e is (IOException or InvalidDataException or FormatException or NotSupportedException))
+        {
+            Logger.Warn(e, "Failed to download image from {Url}", img.RemotePath);
+            return false;
+        }
+
+        return true;
+    }
+
     private async Task MakeIcons(List<PickedListItem> pickedItems)
     {
         IsBusy = true;
@@ -1845,7 +1868,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                 StatusBarProperties.ProgressBarData.Max = value.Max;
                 StatusBarProperties.AppStatusAdditional = $"{value.Value} / {value.Max}";
             }),
-            IncludeAlreadyProcessed, metadataWriteFailures));
+            IncludeAlreadyProcessed, metadataWriteFailures), CancellationToken.None);
         StatusBarProperties.ProcessedIcon = iconProcessedCount;
         IsBusy = false;
         StatusBarProperties.AppStatus = Lang.Idle;
@@ -2063,7 +2086,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         Thread.CurrentThread.CurrentCulture = cultureInfo;
         Thread.CurrentThread.CurrentUICulture = cultureInfo;
         Kernel32.SetThreadUILanguage((ushort)Thread.CurrentThread.CurrentUICulture.LCID);
-        RaisePropertyChanged(nameof(SearchModes));
+        RefreshSearchModes();
         RaisePropertyChanged(nameof(SearchMode));
         RefreshFindLabels();
         RefreshSearchProviderChoices();

@@ -119,23 +119,8 @@
 
                             <!-- Media Type Badge -->
                             <Border Background="{DynamicResource PrimaryBrush}" Opacity="0.85"
-                                    CornerRadius="4" Padding="6,1" Margin="0,0,6,2">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding MediaType}" Value="Movie">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding MediaType}" Value="Tv">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding MediaType}" Value="Game">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
+                                    CornerRadius="4" Padding="6,1" Margin="0,0,6,2"
+                                Visibility="{Binding MediaKindLabel, Converter={StaticResource TextToVisibilityConverter}}">
                                 <TextBlock Text="{Binding MediaKindLabel}" FontSize="10" FontWeight="Bold"
                                            Foreground="White" />
                             </Border>
@@ -480,7 +465,7 @@
                                     <Border.Effect>
                                         <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.3" Color="Black" />
                                     </Border.Effect>
-                                    <Image IsEnabled="{Binding SelectedItem.HasPoster, ElementName=ListViewResult, FallbackValue=False}"
+                                    <Image IsEnabled="{Binding SelectedItem.CanBrowseArtwork, ElementName=ListViewResult, FallbackValue=False}"
                                            Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                                            RenderOptions.BitmapScalingMode="HighQuality">
                                         <Image.Style>
@@ -488,7 +473,10 @@
                                                 <Setter Property="Source" Value="{StaticResource NoPoster}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding SelectedItem.HasPoster, ElementName=ListViewResult}" Value="True">
-                                                        <Setter Property="Source" Value="{Binding SelectedItem.Poster, ElementName=ListViewResult, TargetNullValue={StaticResource LoadingPoster}}" />
+                                                        <Setter Property="Source" Value="{Binding SelectedItem.Poster, ElementName=ListViewResult, TargetNullValue={StaticResource NoPoster}}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding SelectedItem.IsPosterPreviewLoading, ElementName=ListViewResult}" Value="True">
+                                                        <Setter Property="Source" Value="{StaticResource LoadingPoster}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -508,7 +496,7 @@
                                     <Button Grid.Column="0"
                                             AutomationProperties.AutomationId="ShowMoreArtworkButton"
                                             Command="{Binding MouseDoubleClickCommand}"
-                                            IsEnabled="{Binding Path=SelectedItem.HasPoster, ElementName=ListViewResult, FallbackValue=False}"
+                                            IsEnabled="{Binding Path=SelectedItem.CanBrowseArtwork, ElementName=ListViewResult, FallbackValue=False}"
                                             ToolTip="{extension:Lang Key={x:Static langs:LangKeys.SeeMorePosters}}"
                                             Style="{StaticResource ButtonDefault}"
                                             HorizontalAlignment="Stretch"
@@ -574,23 +562,8 @@
 
                                         <!-- Media Type Badge -->
                                         <Border Background="{DynamicResource PrimaryBrush}" Opacity="0.85"
-                                                CornerRadius="4" Padding="6,2" Margin="0,0,6,2">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Path=SelectedItem.(data:ListItem.MediaType), ElementName=ListViewResult}" Value="Movie">
-                                                            <Setter Property="Visibility" Value="Visible" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Path=SelectedItem.(data:ListItem.MediaType), ElementName=ListViewResult}" Value="Tv">
-                                                            <Setter Property="Visibility" Value="Visible" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Path=SelectedItem.(data:ListItem.MediaType), ElementName=ListViewResult}" Value="Game">
-                                                            <Setter Property="Visibility" Value="Visible" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
+                                                CornerRadius="4" Padding="6,2" Margin="0,0,6,2"
+                                            Visibility="{Binding Path=SelectedItem.(data:ListItem.MediaKindLabel), ElementName=ListViewResult, Converter={StaticResource TextToVisibilityConverter}}">
                                             <TextBlock Text="{Binding Path=SelectedItem.(data:ListItem.MediaKindLabel), ElementName=ListViewResult}"
                                                        FontSize="10" FontWeight="Bold" Foreground="White" />
                                         </Border>

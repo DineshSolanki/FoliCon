@@ -38,7 +38,7 @@ public sealed class ConnectorProviderRoutingTests : IDisposable
         registry.LoadDefinitions(_fixture.FullName);
         var title = new ParsedTitle("Fixture issue", IdType.None, "", 0);
 
-        Assert.Single(registry.CommunityModes);
+        Assert.Single(registry.GetCommunityModes());
         Assert.Collection(registry.GetSearchProviders("fixture-comic"),
             provider => Assert.Equal("a-first", provider.Id), provider => Assert.Equal("b-second", provider.Id));
         Assert.Equal("a-first", registry.GetSearchConnectorId("fixture-comic"));
@@ -147,7 +147,10 @@ public sealed class ConnectorProviderRoutingTests : IDisposable
 
     private sealed class FixtureHandler(Func<Uri, HttpResponseMessage> send) : HttpMessageHandler
     {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(send(request.RequestUri!));
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return Task.FromResult(send(request.RequestUri!));
+        }
     }
 }

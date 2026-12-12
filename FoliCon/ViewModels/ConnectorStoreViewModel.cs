@@ -17,6 +17,7 @@ public sealed class ConnectorStoreViewModel : BindableBase
     private readonly ConnectorStore _store;
     private readonly Action<string> _notifyChanged;
     private readonly CancellationTokenSource _closed = new();
+    private readonly CancellationToken _lifetime;
     private IReadOnlyList<ConnectorCatalogEntry> _catalog = [];
 
     internal ConnectorStoreViewModel(ConnectorRepository repository, ConnectorStore store, Action<string> notifyChanged)
@@ -24,79 +25,90 @@ public sealed class ConnectorStoreViewModel : BindableBase
         _repository = repository;
         _store = store;
         _notifyChanged = notifyChanged;
-        InstallCommand = new DelegateCommand<ConnectorStoreEntry>(async item =>
-        {
-            if (item?.Catalog is { } entry && item.CanInstall)
-            {
-                await RunAsync(async token =>
-                {
-                    StatusMessage = $"Downloading {item.Name}…";
-                    if (!await _store.InstallAsync(_repository, entry, ApproveAccessAsync, token))
-                    {
-                        StatusMessage = "Connector installation canceled.";
-                        return;
-                    }
+        _lifetime = _closed.Token;
+        InstallCommand = new DelegateCommand<ConnectorStoreEntry>(Install);
+        ToggleCommand = new DelegateCommand<ConnectorStoreEntry>(Toggle);
+        RollbackCommand = new DelegateCommand<ConnectorStoreEntry>(Rollback);
+        UninstallCommand = new DelegateCommand<ConnectorStoreEntry>(Uninstall);
+        ConfigureCommand = new DelegateCommand<ConnectorStoreEntry>(Configure);
+    }
 
-                    ChangeApplied(item, item.Installed == null ? "installed" : "updated");
-                });
-            }
-        });
-        ToggleCommand = new DelegateCommand<ConnectorStoreEntry>(async item =>
+    private async void Install(ConnectorStoreEntry? item)
+    {
+        if (item?.Catalog is { } entry && item.CanInstall)
         {
-            if (item?.Installed is { } installed && item.CanToggle)
-            {
-                await RunAsync(async token =>
-                {
-                    await _store.SetEnabledAsync(item.Id, !installed.Enabled, token);
-                    ChangeApplied(item, installed.Enabled ? "disabled" : "enabled");
-                });
-            }
-        });
-        RollbackCommand = new DelegateCommand<ConnectorStoreEntry>(async item =>
-        {
-            if (item?.CanRollback == true)
-            {
-                await RunAsync(async token =>
-                {
-                    await _store.RollbackAsync(item.Id, token);
-                    ChangeApplied(item, "restored to the previous version");
-                });
-            }
-        });
-        UninstallCommand = new DelegateCommand<ConnectorStoreEntry>(async item =>
-        {
-            if (item?.CanUninstall != true)
-            {
-                return;
-            }
-
             await RunAsync(async token =>
             {
-                var confirmation = WpfMessageBox.Show(ActiveWindow(),
-                    $"Uninstall {item.Name}? Existing folder icons, saved references, and credentials will be kept.",
-                    "Uninstall connector", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
-                if (confirmation != MessageBoxResult.Yes)
+                StatusMessage = $"Downloading {item.Name}…";
+                if (!await _store.InstallAsync(_repository, entry, ApproveAccessAsync, token))
                 {
+                    StatusMessage = "Connector installation canceled.";
                     return;
                 }
 
-                await _store.UninstallAsync(item.Id, token);
-                ChangeApplied(item, "uninstalled");
+                ChangeApplied(item, item.Installed == null ? "installed" : "updated");
             });
-        });
-        ConfigureCommand = new DelegateCommand<ConnectorStoreEntry>(item =>
+        }
+    }
+
+    private async void Toggle(ConnectorStoreEntry? item)
+    {
+        if (item?.Installed is { } installed && item.CanToggle)
         {
-            if (item?.Credential is not { } credential || IsBusy)
+            await RunAsync(async token =>
+            {
+                await _store.SetEnabledAsync(item.Id, !installed.Enabled, token);
+                ChangeApplied(item, installed.Enabled ? "disabled" : "enabled");
+            });
+        }
+    }
+
+    private async void Rollback(ConnectorStoreEntry? item)
+    {
+        if (item?.CanRollback == true)
+        {
+            await RunAsync(async token =>
+            {
+                await _store.RollbackAsync(item.Id, token);
+                ChangeApplied(item, "restored to the previous version");
+            });
+        }
+    }
+
+    private async void Uninstall(ConnectorStoreEntry? item)
+    {
+        if (item?.CanUninstall != true)
+        {
+            return;
+        }
+
+        await RunAsync(async token =>
+        {
+            var confirmation = WpfMessageBox.Show(ActiveWindow(),
+                $"Uninstall {item.Name}? Existing folder icons, saved references, and credentials will be kept.",
+                "Uninstall connector", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+            if (confirmation != MessageBoxResult.Yes)
             {
                 return;
             }
 
-            var dialog = new ConnectorCredentialsWindow([credential], item.Id) { Owner = ActiveWindow() };
-            if (dialog.ShowDialog() == true)
-            {
-                ChangeApplied(item, "credentials saved");
-            }
+            await _store.UninstallAsync(item.Id, token);
+            ChangeApplied(item, "uninstalled");
         });
+    }
+
+    private void Configure(ConnectorStoreEntry? item)
+    {
+        if (item?.Credential is not { } credential || IsBusy)
+        {
+            return;
+        }
+
+        var dialog = new ConnectorCredentialsWindow([credential], item.Id) { Owner = ActiveWindow() };
+        if (dialog.ShowDialog() == true)
+        {
+            ChangeApplied(item, "credentials saved");
+        }
     }
 
     public IReadOnlyList<ConnectorStoreEntry> Entries { get; private set => SetProperty(ref field, value); } = [];
@@ -132,11 +144,23 @@ public sealed class ConnectorStoreViewModel : BindableBase
         StatusMessage = Entries.Count == 0 ? "No connectors in the catalog." : $"{Entries.Count} connectors";
     }, "Could not load the connector catalog. Use Refresh to try again.");
 
-    internal void Close() => _closed.Cancel();
+    internal void Close()
+    {
+        if (_lifetime.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _closed.Cancel();
+        if (!IsBusy)
+        {
+            _closed.Dispose();
+        }
+    }
 
     private async Task RunAsync(Func<CancellationToken, Task> operation, string? failureMessage = null)
     {
-        if (IsBusy || _closed.IsCancellationRequested)
+        if (IsBusy || _lifetime.IsCancellationRequested)
         {
             return;
         }
@@ -144,9 +168,9 @@ public sealed class ConnectorStoreViewModel : BindableBase
         IsBusy = true;
         try
         {
-            await operation(_closed.Token);
+            await operation(_lifetime);
         }
-        catch (OperationCanceledException) when (_closed.IsCancellationRequested)
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
             // Closing the store cancels downloads and pending installs.
         }
@@ -160,6 +184,10 @@ public sealed class ConnectorStoreViewModel : BindableBase
         }
         finally
         {
+            if (_lifetime.IsCancellationRequested)
+            {
+                _closed.Dispose();
+            }
             IsBusy = false;
         }
     }
@@ -255,10 +283,14 @@ public sealed class ConnectorStoreEntry
                 return Compatible ? $"Available · {Catalog!.Version}" : $"Requires a different FoliCon version · {Catalog!.Version}";
             }
 
-            var status = Installed.Definition == null ? "Installation unavailable" :
-                !Installed.Compatible ? "Incompatible" : !Installed.Enabled ? "Disabled" :
-                Credential != null && string.IsNullOrEmpty(Services.Settings.ReadConnectorKey(Credential.Scope))
-                    ? "API key required" : "Enabled";
+            var status = Installed switch
+            {
+                { Definition: null } => "Installation unavailable",
+                { Compatible: false } => "Incompatible",
+                { Enabled: false } => "Disabled",
+                _ when Credential != null && string.IsNullOrEmpty(Services.Settings.ReadConnectorKey(Credential.Scope)) => "API key required",
+                _ => "Enabled"
+            };
             return $"{status} · {Installed.Version}" +
                 (CanInstall ? $" · Update to {Catalog!.Version}" : "");
         }

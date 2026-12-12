@@ -204,7 +204,7 @@ internal sealed class ConnectorStore(string root, Version appVersion)
     internal IEnumerable<(string Id, DeclarativeConnectorDefinition? Active)> ReadInstalled() =>
         ReadInstallations(includeUninstalled: true).Select(item => (item.Id, item.Enabled && item.Compatible ? item.Definition : null));
 
-    private IEnumerable<string> GetConnectorDirectories()
+    private string[] GetConnectorDirectories()
     {
         try
         {
@@ -252,7 +252,7 @@ internal sealed class ConnectorStore(string root, Version appVersion)
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException)
             {
-                Logger.Warn("Could not load installed connector {ConnectorId} ({Error})", id, ex.GetType().Name);
+                Logger.Warn(ex, "Could not load installed connector {ConnectorId}", id);
             }
 
             yield return installation ?? new ConnectorInstallation(id, "", false, false, false, null);

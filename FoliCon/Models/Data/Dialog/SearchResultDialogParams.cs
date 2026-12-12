@@ -1,3 +1,5 @@
+#nullable enable annotations
+
 ﻿using FoliCon.Modules.Connectors;
 
 namespace FoliCon.Models.Data.Dialog;

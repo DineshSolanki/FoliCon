@@ -4,6 +4,7 @@ internal sealed class TmdbMediaConnector(TMDbClient client) : IMediaConnector
 {
     // TMDB image URLs are the documented CDN base, a size, and the returned image path.
     private const string ImageBaseUrl = "https://image.tmdb.org/t/p/";
+    private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private readonly TmdbService _service = new(client);
 
     public async Task<ConnectorSearchResult> SearchAsync(string mode, ParsedTitle title)
@@ -27,10 +28,17 @@ internal sealed class TmdbMediaConnector(TMDbClient client) : IMediaConnector
             () => _service.SearchByIdAsync(id, reference.Kind));
         if (reference.Season is > 0 && (object)response.Result is TvShow show)
         {
-            var season = await client.GetTvSeasonAsync(id, reference.Season.Value);
-            if (!string.IsNullOrEmpty(season?.PosterPath))
+            try
             {
-                show.PosterPath = season.PosterPath;
+                var season = await client.GetTvSeasonAsync(id, reference.Season.Value);
+                if (!string.IsNullOrEmpty(season?.PosterPath))
+                {
+                    show.PosterPath = season.PosterPath;
+                }
+            }
+            catch (HttpRequestException ex)
+            {
+                Logger.Debug(ex, "Could not load the season poster for TMDB show {Id}", id);
             }
         }
 
