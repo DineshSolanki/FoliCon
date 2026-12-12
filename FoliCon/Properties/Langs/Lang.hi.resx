@@ -2122,4 +2122,5 @@
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>कनेक्टर का यह संस्करण FoliCon के इस बिल्ड के साथ संगत नहीं है।</value></data>
   <data name="ComicIssueSingular" xml:space="preserve"><value>1 ???</value></data>
   <data name="ComicIssuePlural" xml:space="preserve"><value>{0} ???</value></data>
+  <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>{0} के लिए API कुंजी चाहिए। उसे जोड़ने के लिए सेटिंग्स → Connector credentials पर जाएँ।</value></data>
 </root>

@@ -16,6 +16,21 @@ public sealed class ConnectorAuthenticationTests
 {
     private const string TestKey = "connector-fixture-key";
 
+    [Fact]
+    public void MissingKeyPointsToConnectorCredentialsAndRejectedKeyDoesNot()
+    {
+        const string connector = "fixture-connector";
+        var registry = new ConnectorRegistry();
+        var missing = ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.CredentialsMissing) with { ConnectorId = connector };
+        var rejected = ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.AuthenticationRequired) with { ConnectorId = connector };
+
+        var guidance = PosterSearchStatusMessage.Get(missing, "Search title", registry);
+        Assert.Contains(connector, guidance, StringComparison.Ordinal);
+        Assert.Contains("Connector credentials", guidance, StringComparison.Ordinal);
+        Assert.DoesNotContain("Connector credentials", PosterSearchStatusMessage.Get(rejected, "Search title", registry),
+            StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("not-base64!")]
     [InlineData("bm90IGVuY3J5cHRlZA==")]

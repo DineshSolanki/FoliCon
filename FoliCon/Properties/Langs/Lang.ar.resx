@@ -2121,4 +2121,5 @@
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>إصدار الموصل هذا غير متوافق مع هذا الإصدار من FoliCon.</value></data>
   <data name="ComicIssueSingular" xml:space="preserve"><value>??? ????</value></data>
   <data name="ComicIssuePlural" xml:space="preserve"><value>??? ?????????: {0}</value></data>
+  <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>يتطلب {0} مفتاح API. لإضافته، انتقل إلى الإعدادات ← Connector credentials.</value></data>
 </root>

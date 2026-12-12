@@ -2121,4 +2121,5 @@ e renovar o cache dos Ícones?</value>
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>Esta versão do conector não é compatível com esta versão do FoliCon.</value></data>
   <data name="ComicIssueSingular" xml:space="preserve"><value>1 edi??o</value></data>
   <data name="ComicIssuePlural" xml:space="preserve"><value>{0} edi??es</value></data>
+  <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>{0} precisa de uma chave de API. Acesse Configurações → Connector credentials para adicioná-la.</value></data>
 </root>

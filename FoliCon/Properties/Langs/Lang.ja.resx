@@ -2113,4 +2113,5 @@ and refresh Icon Cache?</value>
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>このコネクタのバージョンは、現在の FoliCon と互換性がありません。</value></data>
   <data name="ComicIssueSingular" xml:space="preserve"><value>1?</value></data>
   <data name="ComicIssuePlural" xml:space="preserve"><value>{0}?</value></data>
+  <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>{0} には API キーが必要です。設定 → Connector credentials で追加してください。</value></data>
 </root>

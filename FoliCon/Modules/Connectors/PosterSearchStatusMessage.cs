@@ -8,8 +8,8 @@ internal static class PosterSearchStatusMessage
         var provider = registry.ProviderName(result.ConnectorId) ?? title;
         return result.Status switch
         {
-            ConnectorSearchStatus.Unavailable or ConnectorSearchStatus.CredentialsMissing when result.ConnectorId != null
-                => Lang.ServiceNotConfigured.Format(provider),
+            ConnectorSearchStatus.CredentialsMissing => LangProvider.GetLang("ConnectorCredentialsMissing").Format(provider),
+            ConnectorSearchStatus.Unavailable when result.ConnectorId != null => Lang.ServiceNotConfigured.Format(provider),
             ConnectorSearchStatus.AuthenticationRequired => isGameProvider
                 ? Lang.InvalidClientIdOrSecret
                 : Lang.InvalidApiKey,

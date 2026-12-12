@@ -2122,4 +2122,5 @@
   <data name="PackageConnectorIncompatible" xml:space="preserve"><value>Эта версия коннектора несовместима с текущей версией FoliCon.</value></data>
   <data name="ComicIssueSingular" xml:space="preserve"><value>1 ??????</value></data>
   <data name="ComicIssuePlural" xml:space="preserve"><value>????????: {0}</value></data>
+  <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>Для {0} нужен ключ API. Чтобы добавить его, откройте «Настройки» → Connector credentials.</value></data>
 </root>
