@@ -574,7 +574,8 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     internal async Task SearchAgainAsync(bool immediate = false)
     {
         var title = SearchAgainTitle?.Trim() ?? "";
-        if (immediate && (_allowEmptySearch || title.Length > 0) && title == _inFlightLiveSearchTitle)
+        var canSearch = _allowEmptySearch || title.Length > 0;
+        if (immediate && canSearch && title == _inFlightLiveSearchTitle)
         {
             _liveSearchSubmitted = true;
             return;
@@ -594,7 +595,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
                 await Task.Delay(LiveSearchDelay, request.Token);
             }
 
-            if (version != _searchVersion || !_allowEmptySearch && title.Length == 0)
+            if (version != _searchVersion || !canSearch)
             {
                 return;
             }

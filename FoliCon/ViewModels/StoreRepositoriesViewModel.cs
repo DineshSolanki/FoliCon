@@ -17,6 +17,7 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
     private readonly ExternalStoreCatalog _catalog;
     private readonly IDialogService _dialogs;
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly CancellationToken _closed;
     private CancellationTokenSource? _load;
     private string? _editingRepository;
     private bool _updatingSources;
@@ -25,6 +26,7 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
     internal StoreRepositoriesViewModel(AppConfig settings, ExternalStoreCatalog catalog, IDialogService dialogs)
     {
         _settings = settings;
+        _closed = _lifetime.Token;
         _catalog = catalog;
         _dialogs = dialogs;
         Repositories = new ObservableCollection<string>(settings.ReadStoreRepositories());
@@ -272,21 +274,24 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
 
     internal async Task RefreshAsync()
     {
-        _load?.Cancel();
+        var cancelPrevious = _load?.CancelAsync() ?? Task.CompletedTask;
         CatalogLoadFailed = false;
         Packages = [];
         var sources = Sources.Skip(1).Where(source => source.IsSelected).ToArray();
-        if (_category is not { } category || sources.Length == 0 || _lifetime.IsCancellationRequested)
+        if (_category is not { } category || sources.Length == 0 || _closed.IsCancellationRequested)
         {
             Status = "";
+            await cancelPrevious;
             return;
         }
 
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(_closed);
         _load = request;
         Status = LangProvider.GetLang("PackageLoading");
         try
         {
+            await cancelPrevious;
+            request.Token.ThrowIfCancellationRequested();
             var pending = sources.Select(source => ReadSourceAsync(source.Repository, category, request.Token)).ToList();
             var unavailable = new List<string>();
             while (pending.Count != 0)
@@ -306,12 +311,14 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
                 }
             }
             CatalogLoadFailed = unavailable.Count > 0;
+            var emptyStatus = Packages.Count == 0 ? LangProvider.GetLang("StoreRepositoriesNoPackages") : "";
             Status = CatalogLoadFailed
                 ? string.Format(LangProvider.Culture, LangProvider.GetLang("StoreRepositoriesPartialFailure"), string.Join(", ", unavailable))
-                : Packages.Count == 0 ? LangProvider.GetLang("StoreRepositoriesNoPackages") : "";
+                : emptyStatus;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
+            // A newer selection or closing the Store superseded this catalog request.
         }
         finally
         {
@@ -342,7 +349,7 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
 
     private async Task OpenPackageAsync(ExternalStorePackage? package)
     {
-        if (package == null || IsDownloading || !Packages.Contains(package))
+        if (package == null || IsDownloading || _closed.IsCancellationRequested || !Packages.Contains(package))
         {
             return;
         }
@@ -358,16 +365,17 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
         Status = LangProvider.GetLang("StoreRepositoriesDownloading");
         try
         {
-            await IconPackStore.ForGitHubRepository(package.Repository).DownloadOfflineAsync(iconPack, _lifetime.Token);
+            await IconPackStore.ForGitHubRepository(package.Repository).DownloadOfflineAsync(iconPack, _closed);
             if (Packages.Contains(package))
             {
                 Status = LangProvider.GetLang("StoreRepositoriesDownloaded");
             }
         }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested)
         {
+            // Closing the Store cancels the pending offline download.
         }
-        catch (Exception ex) when (IconPackStore.Recoverable(ex, _lifetime.Token))
+        catch (Exception ex) when (IconPackStore.Recoverable(ex, _closed))
         {
             Logger.Warn(ex, "Could not download icon pack {Pack} from {Repository}", package.Id, package.Repository);
             if (Packages.Contains(package))
@@ -381,5 +389,12 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
         }
     }
 
-    internal void Close() => _lifetime.Cancel();
+    internal void Close()
+    {
+        if (!_closed.IsCancellationRequested)
+        {
+            try { _lifetime.Cancel(); }
+            finally { _lifetime.Dispose(); }
+        }
+    }
 }

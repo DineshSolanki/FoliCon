@@ -25,6 +25,7 @@ public sealed class IconPackStoreTests : IDisposable
         new("audiobooks", "Audiobooks", "icons/custom-folder-audiobooks.svg")
     ]);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly string[] ExpectedSearchTitles = ["Books", "Audiobooks"];
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"folicon-icon-pack-test-{Guid.NewGuid():N}");
 
     [Fact]
@@ -55,7 +56,7 @@ public sealed class IconPackStoreTests : IDisposable
         var batch = registry.CaptureWorkflow();
         var result = await batch.SearchAsync(IconPackConnector.Kind, new ParsedTitle("Books", IdType.None, "", 0));
 
-        Assert.Equal(new[] { "Books", "Audiobooks" }, result.Items.Select(item => item.Title));
+        Assert.Equal(ExpectedSearchTitles, result.Items.Select(item => item.Title));
         var book = result.Items[0];
         Assert.Contains(Latest, book.Poster.PreviewSourceUrl);
         var png = await batch.PreviewPosterAsync(book.Reference.ConnectorId, book.Poster.PreviewSourceUrl, CancellationToken.None);
@@ -103,9 +104,9 @@ public sealed class IconPackStoreTests : IDisposable
 
     private static HttpContent Catalog(params IconPackSnapshot[] index) => Json(new IconPackCatalog(1, [Pack], index));
 
-    private static HttpContent Json<T>(T value) => new StringContent(JsonSerializer.Serialize(value, JsonOptions));
+    private static StringContent Json<T>(T value) => new(JsonSerializer.Serialize(value, JsonOptions));
 
-    private static HttpContent Archive()
+    private static ByteArrayContent Archive()
     {
         using var buffer = new MemoryStream();
         using (var archive = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -131,6 +132,7 @@ public sealed class IconPackStoreTests : IDisposable
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var content = respond(request.RequestUri!);
             return Task.FromResult(new HttpResponseMessage(content == null ? HttpStatusCode.Forbidden : HttpStatusCode.OK)
             {

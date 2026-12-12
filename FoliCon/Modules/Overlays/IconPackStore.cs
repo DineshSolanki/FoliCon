@@ -14,7 +14,7 @@ internal sealed record IconPackEntry(string Id, string Name, string Author, stri
 internal sealed record IconPackItem(string Id, string Name, string Path);
 internal sealed record IconPackSnapshot(IconPackEntry Pack, string Revision, IconPackItem[] Icons);
 
-internal sealed class IconPackStore(HttpClient client, Uri catalogUri, string root, string? repository = null)
+internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, string root, string? storeRepository = null)
 {
     private const int MaxSvgBytes = 4 * 1024 * 1024;
     private const int MaxArchiveBytes = 64 * 1024 * 1024;
@@ -42,7 +42,7 @@ internal sealed class IconPackStore(HttpClient client, Uri catalogUri, string ro
         new Uri(StoreRepositories.Root(repository), "icon-packs/catalog.json"),
         Path.Combine(LibraryRoot, "repositories", StoreRepositories.CacheKey(repository)), repository);
 
-    internal string? Repository { get; } = repository;
+    internal string? Repository { get; } = storeRepository;
 
     internal async Task<IconPackEntry[]> LoadCatalogAsync(CancellationToken token) =>
         (await ReadCatalogAsync(token).ConfigureAwait(false)).IconPacks;
@@ -154,7 +154,7 @@ internal sealed class IconPackStore(HttpClient client, Uri catalogUri, string ro
         return snapshot;
     }
 
-    internal Uri ArtworkUri(IconPackSnapshot snapshot, IconPackItem icon) =>
+    internal static Uri ArtworkUri(IconPackSnapshot snapshot, IconPackItem icon) =>
         new($"https://raw.githubusercontent.com/{snapshot.Pack.Source.Repository}/{snapshot.Revision}/{EscapePath(icon.Path)}");
 
     internal async Task<string> RenderAsync(IconPackSnapshot snapshot, IconPackItem icon, CancellationToken token)
@@ -230,9 +230,12 @@ internal sealed class IconPackStore(HttpClient client, Uri catalogUri, string ro
         {
             return null;
         }
-        var label = Regex.Replace(stem, "([a-z0-9])([A-Z])", "$1 $2").Replace('-', ' ').Replace('_', ' ');
+        var label = LabelWordBoundary().Replace(stem, "$1 $2").Replace('-', ' ').Replace('_', ' ');
         return new(id, CultureInfo.InvariantCulture.TextInfo.ToTitleCase(label), path);
     }
+
+    [GeneratedRegex("([a-z0-9])([A-Z])", RegexOptions.CultureInvariant)]
+    private static partial Regex LabelWordBoundary();
 
     private void SaveOffline(IconPackSnapshot snapshot, byte[] bytes, CancellationToken token)
     {

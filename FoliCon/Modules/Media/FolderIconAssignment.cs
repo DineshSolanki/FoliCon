@@ -2,6 +2,8 @@
 
 namespace FoliCon.Modules.Media;
 
+[SuppressMessage("Sonar", "S3453:Classes should not have only private constructors",
+    Justification = "Apply creates the undo operation only after Windows saves the folder icon.")]
 internal sealed class FolderIconAssignment
 {
     private const FileAttributes ShellFolderFlags = FileAttributes.ReadOnly | FileAttributes.System;

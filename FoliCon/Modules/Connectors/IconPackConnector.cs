@@ -63,7 +63,7 @@ internal sealed class IconPackConnector(IconPackStore store, IconPackSnapshot pa
 
     internal MediaReference Reference(IconPackItem icon) => new(Id, Kind, icon.Id);
 
-    private Uri ArtworkUri(IconPackItem icon) => store.ArtworkUri(pack, icon);
+    private Uri ArtworkUri(IconPackItem icon) => IconPackStore.ArtworkUri(pack, icon);
 
     private ConnectorMedia ToMedia(IconPackItem icon)
     {

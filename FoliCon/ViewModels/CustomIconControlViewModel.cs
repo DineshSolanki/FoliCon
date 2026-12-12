@@ -12,6 +12,7 @@ namespace FoliCon.ViewModels;
 public partial class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragDropTarget
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+    private readonly IDialogService _dialogService;
 
     public IDropTarget ReOrderDropHandler { get; } = new ReOrderDropHandler();
     private string _selectedDirectory;

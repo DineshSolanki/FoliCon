@@ -17,12 +17,14 @@ internal sealed class IconPackStoreViewModel : BindableBase
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private readonly IconPackStore _store;
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly CancellationToken _closed;
     private IconPackEntry[] _catalog = [];
     private IReadOnlyList<IconPackSnapshot> _offline = [];
 
     internal IconPackStoreViewModel(IconPackStore store)
     {
         _store = store;
+        _closed = _lifetime.Token;
         DownloadCommand = new DelegateCommand(async () => await DownloadAsync(), () => !IsBusy && SelectedPack != null)
             .ObservesProperty(() => IsBusy).ObservesProperty(() => SelectedPack);
     }
@@ -77,7 +79,7 @@ internal sealed class IconPackStoreViewModel : BindableBase
 
     private async Task RunAsync(string pendingKey, string failureKey, Func<CancellationToken, Task> action)
     {
-        if (IsBusy || _lifetime.IsCancellationRequested)
+        if (IsBusy || _closed.IsCancellationRequested)
         {
             return;
         }
@@ -85,10 +87,11 @@ internal sealed class IconPackStoreViewModel : BindableBase
         StatusMessage = LangProvider.GetLang(pendingKey);
         try
         {
-            await action(_lifetime.Token);
+            await action(_closed);
         }
-        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        catch (OperationCanceledException) when (_closed.IsCancellationRequested)
         {
+            // Closing the Store cancels pending loads and downloads.
         }
         catch (Exception ex)
         {
@@ -120,5 +123,12 @@ internal sealed class IconPackStoreViewModel : BindableBase
         SelectedPack = Packs.FirstOrDefault(pack => pack.Entry.Id == selectedId) ?? Packs.FirstOrDefault();
     }
 
-    internal void Close() => _lifetime.Cancel();
+    internal void Close()
+    {
+        if (!_closed.IsCancellationRequested)
+        {
+            try { _lifetime.Cancel(); }
+            finally { _lifetime.Dispose(); }
+        }
+    }
 }

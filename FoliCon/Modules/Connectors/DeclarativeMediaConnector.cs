@@ -107,10 +107,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             var totalCount = total.ValueKind == JsonValueKind.Number && total.TryGetInt32(out var count) && count >= 0
                 ? count : (int?)null;
             var result = ConnectorSearchResult.FromItems(results, requestedYear == null ? totalCount : null);
-            if (operation.Pagination is { } paging && page < int.MaxValue &&
-                (operation.NextPagePointer is { } pointer
-                    ? Select(root, pointer).ValueKind == JsonValueKind.True
-                    : items.GetArrayLength() >= paging.PageSize && (totalCount == null || (long)page * paging.PageSize < totalCount)))
+            if (HasNextSearchPage(operation, root, items.GetArrayLength(), page, totalCount))
             {
                 return result with { NextPage = nextToken => SearchPageAsync(search, page + 1, nextToken) };
             }
@@ -128,6 +125,13 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Failed);
         }
     }
+
+    private static bool HasNextSearchPage(ConnectorOperation operation, JsonElement root, int itemCount, int page,
+        int? totalCount) =>
+        operation.Pagination is { } paging && page < int.MaxValue &&
+        (operation.NextPagePointer is { } pointer
+            ? Select(root, pointer).ValueKind == JsonValueKind.True
+            : itemCount >= paging.PageSize && (totalCount == null || (long)page * paging.PageSize < totalCount));
 
     public Task<ConnectorSearchResult> LookupAsync(MediaReference reference) =>
         LookupAsync(reference, CancellationToken.None);

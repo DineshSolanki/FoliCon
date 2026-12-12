@@ -7,7 +7,6 @@ namespace FoliCon.ViewModels;
 
 public partial class CustomIconControlViewModel
 {
-    private readonly IDialogService? _dialogService;
     private readonly ConnectorRegistry _iconPackConnectors = new();
     private readonly List<FolderIconAssignment> _iconPackUndo = [];
     private bool _isChoosingPackIcon;
@@ -138,20 +137,13 @@ public partial class CustomIconControlViewModel
             foreach (var row in unmatched)
             {
                 token.ThrowIfCancellationRequested();
-                var normalized = IconPackConnector.Normalize(row.FolderName);
                 var found = await SearchPackAsync(row.FolderName, pack.Id, token);
                 if (found.Status == ConnectorSearchStatus.RateLimited)
                 {
                     IconPackStatus = $"{pack.Name} is rate limiting searches. {added} folders matched so far.";
                     return;
                 }
-                var exact = found.Items.Where(item => item.Poster != null && IconPackConnector.IsExact(item, normalized))
-                    .Take(2).ToArray();
-                if (exact.Length == 1)
-                {
-                    await AssignAsync(row, exact[0], _iconPackConnectors, token);
-                    added++;
-                }
+                added += await AssignExactMatchAsync(row, found.Items, token);
                 Index++;
                 if (Index % 32 == 0)
                 {
@@ -163,6 +155,20 @@ public partial class CustomIconControlViewModel
             IconPackStatus = added == 0 ? $"{assigned} of {IconPackAssignments.Count} folders assigned. Choose an icon for any remaining folder." :
                 $"Matched {added} folders. {assigned} of {IconPackAssignments.Count} assigned.";
         }, unmatched.Length);
+    }
+
+    private async Task<int> AssignExactMatchAsync(IconPackAssignment row, IReadOnlyList<ConnectorMedia> items, CancellationToken token)
+    {
+        var normalized = IconPackConnector.Normalize(row.FolderName);
+        var exact = items.Where(item => item.Poster != null && IconPackConnector.IsExact(item, normalized))
+            .Take(2).ToArray();
+        if (exact.Length != 1)
+        {
+            return 0;
+        }
+
+        await AssignAsync(row, exact[0], _iconPackConnectors, token);
+        return 1;
     }
 
     private async Task ChoosePackIconAsync(IconPackAssignment? row)
@@ -178,7 +184,8 @@ public partial class CustomIconControlViewModel
         {
             var initialSearch = workflow.IsIconPack(pack.Id) ? row.Artwork?.Title ?? row.FolderName : "";
             Task<ConnectorSearchResult> SearchAsync(string query) =>
-                workflow.SearchAsync(IconPackConnector.Kind, new ParsedTitle(query, IdType.None, "", 0), pack.Id);
+                workflow.SearchAsync(IconPackConnector.Kind, new ParsedTitle(query, IdType.None, "", 0), pack.Id,
+                    CancellationToken.None);
 
             var results = await SearchAsync(initialSearch);
             if (initialSearch.Length > 0 && results.Status == ConnectorSearchStatus.Empty && results.NextPage == null)

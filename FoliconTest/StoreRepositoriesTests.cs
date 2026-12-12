@@ -14,6 +14,8 @@ namespace FoliconTest;
 
 public sealed class StoreRepositoriesTests
 {
+    private static readonly string[] FixtureMediaKinds = ["book"];
+
     [Theory]
     [InlineData(" Example/Icons ", "Example/Icons")]
     [InlineData("https://github.com/Example/Icons/", "Example/Icons")]
@@ -125,6 +127,7 @@ public sealed class StoreRepositoriesTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var path = request.RequestUri!.AbsolutePath;
             var repoName = path.Split('/')[2];
             var json = path switch
@@ -135,7 +138,7 @@ public sealed class StoreRepositoriesTests
                 _ when path.EndsWith("/main/connectors/catalog.json", StringComparison.Ordinal) =>
                     JsonSerializer.Serialize(new { schemaVersion = 1, connectors = new[] { new
                     {
-                        id = "test-connector", displayName = repoName, mediaKinds = new[] { "book" }, version = "1.0.0",
+                        id = "test-connector", displayName = repoName, mediaKinds = FixtureMediaKinds, version = "1.0.0",
                         minimumAppVersion = "5.5.0", packageUrl = "test.json", sha256 = new string('0', 64)
                     } } }),
                 _ => throw new InvalidOperationException($"Unexpected catalog request {path}")
