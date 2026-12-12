@@ -23,7 +23,7 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     private readonly IThemeRepositoryService _defaultThemes;
     private readonly IOverlayRepositoryService _defaultOverlays;
     private readonly IOverlayProvider _overlayProvider;
-    private readonly ConnectorRepository _connectorRepository;
+    private readonly ConnectorRepository _defaultConnectors;
     private readonly ConnectorStore _connectorStore;
     private readonly Func<DeclarativeConnectorDefinition, CancellationToken, Task<bool>> _approveConnector;
     private readonly IEventAggregator? _events;
@@ -31,6 +31,7 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     private IOverlayRepositoryService? _overlays;
     private ThemeCatalogEntry? _theme;
     private OverlayCatalogEntry? _overlay;
+    private ConnectorRepository? _connectors;
     private ConnectorCatalogEntry? _connector;
     private readonly CancellationTokenSource _lifetime = new();
     private long _sizeBytes;
@@ -60,7 +61,7 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
         _defaultThemes = themeRepository;
         _defaultOverlays = overlayRepository;
         _overlayProvider = overlayProvider;
-        _connectorRepository = connectors.Repository;
+        _defaultConnectors = connectors.Repository;
         _connectorStore = connectors.Store;
         _approveConnector = connectors.Approve;
         _events = events;
@@ -183,7 +184,7 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     {
         TargetType = parameters.GetValue<string>("TargetType");
         TargetId = parameters.GetValue<string>("TargetId");
-        Repository = IsConnector ? defaultRepository : parameters.GetValue<string>("Repository") ?? defaultRepository;
+        Repository = parameters.GetValue<string>("Repository") ?? defaultRepository;
         TargetName = TargetId;
         CanApplyPreview = IsTheme && parameters.GetValue<bool>("IsPreviewOnly") && _themeStorage.GetThemeById(TargetId) != null;
         if (Application.Current?.Dispatcher.CheckAccess() == true)
@@ -275,7 +276,8 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
 
     private async Task ResolveConnectorAsync(CancellationToken token)
     {
-        var catalog = await _connectorRepository.FetchCatalogAsync(token);
+        _connectors = IsThirdParty ? _defaultConnectors.ForGitHubRepository(Repository) : _defaultConnectors;
+        var catalog = await _connectors.FetchCatalogAsync(token);
         token.ThrowIfCancellationRequested();
         _connector = catalog.FirstOrDefault(entry => entry.Id == TargetId);
         if (_connector == null)
@@ -288,13 +290,19 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
         TargetVersion = _connector.Version;
         TargetAuthor = _connector.Author;
         TargetDescription = _connector.Description;
-        if (!_connectorRepository.IsCompatible(_connector))
+        if (!_connectors.IsCompatible(_connector))
         {
             SetStatus("PackageConnectorIncompatible");
             return;
         }
 
         var installed = _connectorStore.ReadInstallations().FirstOrDefault(entry => entry.Id == TargetId);
+        if (installed?.IsFromRepository(_connectors.SourceRepository) == false)
+        {
+            SetStatus("PackageConnectorRepositoryConflict");
+            return;
+        }
+
         if (!new ConnectorStoreEntry(_connector, installed, compatible: true).CanInstall)
         {
             Installed = true;
@@ -413,7 +421,7 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
         {
             if (IsConnector)
             {
-                if (!await _connectorStore.InstallAsync(_connectorRepository, _connector!, _approveConnector, cancellationToken))
+                if (!await _connectorStore.InstallAsync(_connectors!, _connector!, _approveConnector, cancellationToken))
                 {
                     SetStatus(null);
                     return;

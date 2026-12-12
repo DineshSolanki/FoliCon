@@ -61,12 +61,9 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
             ParseOverlayRoute(request, path, queryParams);
         }
         else if (host == "connector" && path == "install" && uri.UserInfo.Length == 0 && uri.IsDefaultPort &&
-                 uri.Fragment.Length == 0 && !uri.Query.Contains('&') && queryParams.Count == 1 &&
-                 queryParams.TryGetValue("id", out var connectorId) &&
-                 DeclarativeConnectorDefinition.IsConnectorId(connectorId))
+                 uri.Fragment.Length == 0)
         {
-            request.TargetId = connectorId;
-            request.Action = DeepLinkAction.ConnectorInstall;
+            ParseConnectorRoute(request, uri.Query, queryParams);
         }
         else if (host == "store")
         {
@@ -136,6 +133,31 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
             request.Action = DeepLinkAction.Unknown;
         }
     }
+
+    private static void ParseConnectorRoute(DeepLinkRequest request, string query,
+        Dictionary<string, string> queryParams)
+    {
+        if (!queryParams.TryGetValue("id", out var id) || !DeclarativeConnectorDefinition.IsConnectorId(id) ||
+            query.Count(character => character == '&') != queryParams.Count - 1)
+        {
+            return;
+        }
+
+        queryParams.TryGetValue("repo", out var repository);
+        if (queryParams.Count != (repository == null ? 1 : 2) ||
+            (repository != null && !IsConnectorRepository(repository)))
+        {
+            return;
+        }
+
+        request.TargetId = id;
+        request.Repository = repository;
+        request.Action = DeepLinkAction.ConnectorInstall;
+    }
+
+    internal static bool IsConnectorRepository(string repository) => RepoRegex().IsMatch(repository) &&
+        !repository.Contains("..", StringComparison.Ordinal) &&
+        !repository.StartsWith("./", StringComparison.Ordinal) && !repository.EndsWith("/.", StringComparison.Ordinal);
 
     private static void ParseStoreRoute(DeepLinkRequest request, Dictionary<string, string> queryParams)
     {
@@ -212,7 +234,8 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
         }
 
         var connector = request.Action == DeepLinkAction.ConnectorInstall;
-        if (connector && (request.Repository != null || !DeclarativeConnectorDefinition.IsConnectorId(request.TargetId)))
+        if (connector && (!DeclarativeConnectorDefinition.IsConnectorId(request.TargetId) ||
+            (request.Repository != null && !IsConnectorRepository(request.Repository))))
         {
             return false;
         }
@@ -227,6 +250,10 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
         {
             parameters.Add("Repository", request.Repository ?? "DineshSolanki/FoliCon-Overlays");
             parameters.Add("IsPreviewOnly", request.Action == DeepLinkAction.ThemePreview);
+        }
+        else if (request.Repository != null)
+        {
+            parameters.Add("Repository", request.Repository);
         }
 
         dialogService.ShowDialog("DeepLinkInstallDialog", parameters, _ => { });

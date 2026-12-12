@@ -8,7 +8,11 @@ using JsonSerializer = System.Text.Json.JsonSerializer;
 namespace FoliCon.Modules.Connectors;
 
 internal sealed record ConnectorInstallation(string Id, string Version, bool Enabled, bool Compatible,
-    bool CanRollback, DeclarativeConnectorDefinition? Definition);
+    bool CanRollback, DeclarativeConnectorDefinition? Definition, string? SourceRepository = null)
+{
+    internal bool IsFromRepository(string? repository) =>
+        string.Equals(SourceRepository, repository, StringComparison.OrdinalIgnoreCase);
+}
 
 internal sealed class ConnectorStore(string root, Version appVersion)
 {
@@ -35,6 +39,11 @@ internal sealed class ConnectorStore(string root, Version appVersion)
         try
         {
             var state = ReadState(directory) is { Active: not null } installed ? installed : null;
+            if (state != null && !string.Equals(state.SourceRepository, repository.SourceRepository, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("A connector with this ID is installed from a different repository.");
+            }
+
             var package = await repository.DownloadAsync(entry, token).ConfigureAwait(false);
             var active = state?.Active;
             if (active != null && Version.Parse(entry.Version) < Version.Parse(active.Version))
@@ -65,7 +74,7 @@ internal sealed class ConnectorStore(string root, Version appVersion)
             }
 
             var previous = active?.Version == next.Version ? state?.Previous : active;
-            SaveState(directory, new InstalledState(state?.Enabled ?? true, next, previous), token);
+            SaveState(directory, new InstalledState(state?.Enabled ?? true, next, previous, repository.SourceRepository), token);
             return true;
         }
         finally
@@ -246,7 +255,8 @@ internal sealed class ConnectorStore(string root, Version appVersion)
                 if (state?.Active is { } active)
                 {
                     installation = new ConnectorInstallation(id, active.Version, state.Enabled,
-                        active.IsCompatible(appVersion), state.Previous?.IsCompatible(appVersion) == true, null);
+                        active.IsCompatible(appVersion), state.Previous?.IsCompatible(appVersion) == true, null,
+                        state.SourceRepository);
                     installation = installation with { Definition = ReadDefinition(directory, id, active) };
                 }
             }
@@ -369,7 +379,8 @@ internal sealed class ConnectorStore(string root, Version appVersion)
 
     private static string Origin(string url) => new Uri(url).GetLeftPart(UriPartial.Authority);
 
-    private sealed record InstalledState(bool Enabled, InstalledVersion? Active, InstalledVersion? Previous);
+    private sealed record InstalledState(bool Enabled, InstalledVersion? Active, InstalledVersion? Previous,
+        string? SourceRepository = null);
 
     private sealed record InstalledVersion(string Version, string MinimumAppVersion, string? MaximumAppVersion, string Sha256)
     {
