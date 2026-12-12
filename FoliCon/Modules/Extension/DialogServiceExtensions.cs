@@ -19,6 +19,7 @@ public static class DialogServiceExtensions
                 {"searchProviderId", searchResultDialogParams.SearchProviderId},
                 {"publisherId", searchResultDialogParams.PublisherId},
                 {"isHierarchySearch", searchResultDialogParams.IsHierarchySearch},
+                {"isAssignmentPicker", searchResultDialogParams.IsAssignmentPicker},
                 {"folderpath", searchResultDialogParams.FolderPath},
                 {"connectors", searchResultDialogParams.Connectors},
                 {"allowAutomaticRetry", searchResultDialogParams.AllowAutomaticRetry},

@@ -155,6 +155,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     public DelegateCommand<MouseButtonEventArgs> PickCommand { get; }
     public DelegateCommand SkipCommand { get; }
     public DelegateCommand SkipAllCommand { get; }
+    public bool ShowSkipAll { get; private set; } = true;
     public DelegateCommand SearchAgainCommand { get; }
     public DelegateCommand ResetPosterCommand { get; }
     public DelegateCommand<string> SortCommand { get; }
@@ -214,7 +215,10 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         _searchProviderId = parameters.GetValue<string>("searchProviderId");
         _publisherId = parameters.GetValue<string>("publisherId");
         SearchMode = parameters.GetValue<string>("searchmode");
-        ShowSubfolderProcessing = !parameters.GetValue<bool>("isHierarchySearch");
+        var isAssignmentPicker = parameters.GetValue<bool>("isAssignmentPicker");
+        ShowSkipAll = !isAssignmentPicker;
+        RaisePropertyChanged(nameof(ShowSkipAll));
+        ShowSubfolderProcessing = !isAssignmentPicker && !parameters.GetValue<bool>("isHierarchySearch");
         RaisePropertyChanged(nameof(ShowSubfolderProcessing));
         _connectors = parameters.GetValue<ConnectorRegistry>("connectors");
         _pickPoster = parameters.GetValue<Action<ListItem, string>>("pickPoster");

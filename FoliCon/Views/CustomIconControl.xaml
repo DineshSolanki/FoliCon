@@ -36,35 +36,6 @@
         </Style>
     </prism:Dialog.WindowStyle>
 
-    <hc:BusyIndicator IsBusy="{Binding IsBusy}">
-        <hc:BusyIndicator.BusyContent>
-            <Border Background="{DynamicResource RegionBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}"
-                    BorderThickness="1"
-                    CornerRadius="10"
-                    Padding="28,20">
-                <StackPanel HorizontalAlignment="Center">
-                    <hc:LoadingCircle Width="36" Height="36" Margin="0,0,0,14" />
-                    <TextBlock FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center"
-                               Foreground="{DynamicResource PrimaryTextBrush}">
-                        <TextBlock.Text>
-                            <MultiBinding StringFormat="{}{0} ({1}/{2})">
-                                <Binding Path="BusyContent" />
-                                <Binding Path="Index" />
-                                <Binding Path="TotalIcons" />
-                            </MultiBinding>
-                        </TextBlock.Text>
-                    </TextBlock>
-                    <Button Style="{StaticResource ButtonDanger}"
-                            Content="{extension:Lang Key={x:Static langs:LangKeys.StopSearching}}"
-                            Command="{Binding StopSearchCommand}"
-                            Margin="0,14,0,0"
-                            HorizontalAlignment="Center"
-                            Height="32" Padding="18,0" />
-                </StackPanel>
-            </Border>
-        </hc:BusyIndicator.BusyContent>
-
         <Grid Background="{DynamicResource RegionBrush}" Margin="16,14">
             <Grid.RowDefinitions>
                 <!-- Top Instruction & Status Bar -->
@@ -87,6 +58,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
                     <Path Grid.Column="0"
@@ -99,15 +71,28 @@
 
                     <TextBlock Grid.Column="1"
                                Text="{extension:Lang Key={x:Static langs:LangKeys.CustomIconInstructions}}"
+                               Visibility="{Binding UseLocalIcons, Converter={StaticResource BoolToVis}}"
                                FontSize="12"
                                Foreground="{DynamicResource SecondaryTextBrush}"
                                VerticalAlignment="Center"
                                TextWrapping="Wrap" />
+                    <TextBlock Grid.Column="1" Text="Match folders by name, then review their assigned icons."
+                               Visibility="{Binding UseIconPacks, Converter={StaticResource BoolToVis}}"
+                               FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"
+                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center"
+                                IsEnabled="{Binding CanEdit}">
+                        <RadioButton Content="Local files" GroupName="CustomIconSource"
+                                     IsChecked="{Binding UseLocalIcons, Mode=OneWay}" Margin="0,0,12,0" />
+                        <RadioButton Content="Icon Packs" GroupName="CustomIconSource"
+                                     AutomationProperties.AutomationId="CustomIconPackSource"
+                                     IsChecked="{Binding UseIconPacks, Mode=TwoWay}" />
+                    </StackPanel>
                 </Grid>
             </Border>
 
             <!-- 2. Dual Workspaces: Folders (Left) and Icons (Right) -->
-            <Grid Grid.Row="1" Margin="0,0,0,14">
+            <Grid Grid.Row="1" Margin="0,0,0,14" IsEnabled="{Binding CanEdit}">
                 <Grid.ColumnDefinitions>
                     <!-- Folders Column -->
                     <ColumnDefinition Width="*" />
@@ -329,6 +314,7 @@
 
                 <!-- Right Panel: Matching Icons -->
                 <Border Grid.Column="2"
+                        Visibility="{Binding UseLocalIcons, Converter={StaticResource BoolToVis}}"
                         Background="{DynamicResource SecondaryRegionBrush}"
                         BorderBrush="{DynamicResource BorderBrush}"
                         BorderThickness="1"
@@ -553,6 +539,60 @@
                         </ListBox>
                     </Grid>
                 </Border>
+                <Border Grid.Column="2" Visibility="{Binding UseIconPacks, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource SecondaryRegionBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Icon assignments" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <DockPanel Grid.Row="1" Margin="0,0,0,10">
+                            <Button DockPanel.Dock="Right" Content="Match by folder name" Command="{Binding MatchIconPacks}"
+                                    AutomationProperties.AutomationId="CustomIconPackMatch" Style="{StaticResource ButtonDefault}"
+                                    Margin="8,0,0,0" Padding="8,0" />
+                            <ComboBox ItemsSource="{Binding IconPackChoices}" SelectedItem="{Binding SelectedIconPack}"
+                                      DisplayMemberPath="Name" AutomationProperties.Name="Icon pack"
+                                      AutomationProperties.AutomationId="CustomIconPackPicker" MinHeight="32" />
+                        </DockPanel>
+                        <ListBox Grid.Row="2" ItemsSource="{Binding IconPackAssignments}" HorizontalContentAlignment="Stretch"
+                                 AutomationProperties.Name="Folder icon assignments" AutomationProperties.AutomationId="CustomIconAssignments"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 VirtualizingPanel.VirtualizationMode="Recycling">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="2,4">
+                                        <Button DockPanel.Dock="Right" Content="Clear" Padding="6,0" Margin="4,0,0,0"
+                                                Style="{StaticResource ButtonDefault}"
+                                                Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}"
+                                                Command="{Binding DataContext.ClearPackIcon, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                CommandParameter="{Binding}" />
+                                        <Button DockPanel.Dock="Right" Content="Choose icon" Padding="8,0" Margin="6,0,0,0"
+                                                Style="{StaticResource ButtonDefault}"
+                                                AutomationProperties.Name="{Binding FolderName, StringFormat='Choose icon for {0}'}"
+                                                Command="{Binding DataContext.ChoosePackIcon, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                CommandParameter="{Binding}" />
+                                        <Image DockPanel.Dock="Left" Source="{Binding PreviewPath}"
+                                               Width="32" Height="32" Margin="0,0,7,0" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding FolderName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding FolderName}" />
+                                            <TextBlock Text="{Binding IconName}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                       AutomationProperties.AutomationId="CustomIconAssignmentName"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <Button Grid.Row="3" HorizontalAlignment="Right" Content="Load packs" Command="{Binding LoadIconPacks}"
+                                Style="{StaticResource ButtonDefault}" Padding="8,0" Margin="0,8,0,0"
+                                Visibility="{Binding SelectedIconPack.Name, Converter={StaticResource InvertedTextToVis}}" />
+                    </Grid>
+                </Border>
             </Grid>
 
             <!-- 3. Bottom Action Bar -->
@@ -564,33 +604,62 @@
                     Padding="14,10">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <!-- Options (Checkbox) -->
                         <ColumnDefinition Width="*" />
-                        <!-- Action Buttons -->
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Exact Match Option Toggle Switch -->
-                    <StackPanel Grid.Column="0"
-                                Orientation="Horizontal"
-                                VerticalAlignment="Center">
-                        <ToggleButton Style="{StaticResource ToggleButtonSwitch}"
-                                      IsChecked="{Binding KeepExactOnly}"
-                                      VerticalAlignment="Center" />
-                        <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.OnlyKeepExactMatches}}"
-                                   FontSize="13"
-                                   VerticalAlignment="Center"
-                                   Margin="10,0,0,0"
-                                   Foreground="{DynamicResource PrimaryTextBrush}" />
+                    <Grid Margin="0,0,12,0" VerticalAlignment="Center"
+                          Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}">
+                        <StackPanel Visibility="{Binding UseLocalIcons, Converter={StaticResource BoolToVis}}"
+                                    Orientation="Horizontal" VerticalAlignment="Center">
+                            <ToggleButton Style="{StaticResource ToggleButtonSwitch}" IsChecked="{Binding KeepExactOnly}" />
+                            <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.OnlyKeepExactMatches}}"
+                                       FontSize="13" VerticalAlignment="Center" Margin="10,0,0,0"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding IconPackStatus}" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="CustomIconPackStatus"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                   Visibility="{Binding UseIconPacks, Converter={StaticResource BoolToVis}}" />
+                    </Grid>
+
+                    <StackPanel Margin="0,0,12,0" VerticalAlignment="Center"
+                                Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock DockPanel.Dock="Right" Margin="8,0,0,0"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Visibility="{Binding HasProgressTotal, Converter={StaticResource BoolToVis}}">
+                                <TextBlock.Text>
+                                    <MultiBinding StringFormat="{}{0} / {1}">
+                                        <Binding Path="Index" />
+                                        <Binding Path="TotalIcons" />
+                                    </MultiBinding>
+                                </TextBlock.Text>
+                            </TextBlock>
+                            <TextBlock Text="{Binding BusyContent}" TextTrimming="CharacterEllipsis"
+                                       AutomationProperties.AutomationId="CustomIconBusyStatus"
+                                       Foreground="{DynamicResource PrimaryTextBrush}" />
+                        </DockPanel>
+                        <ProgressBar Height="4" Minimum="0" Maximum="{Binding TotalIcons}" Value="{Binding Index, Mode=OneWay}"
+                                     Style="{DynamicResource ProgressBarFlat}"
+                                     Foreground="{DynamicResource PrimaryBrush}" Background="{DynamicResource RegionBrush}"
+                                     AutomationProperties.AutomationId="CustomIconProgress"
+                                     IsIndeterminate="{Binding IsProgressIndeterminate}" />
                     </StackPanel>
 
-                    <!-- Undo & Apply Buttons -->
-                    <StackPanel Grid.Column="1"
+                    <Button Grid.Column="1" Style="{StaticResource ButtonDefault}" Height="36" Padding="12,0" Margin="0,0,10,0"
+                            Content="{extension:Lang Key={x:Static langs:LangKeys.Cancel}}"
+                            Command="{Binding StopSearchCommand}" AutomationProperties.AutomationId="CustomIconCancelProgress"
+                            Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}" />
+
+                    <StackPanel Grid.Column="2" IsEnabled="{Binding CanEdit}"
                                 Orientation="Horizontal"
                                 VerticalAlignment="Center">
                         <!-- Undo Button -->
                         <Button Style="{StaticResource ButtonDefault}"
                                 Command="{Binding UndoIcons}"
+                                AutomationProperties.AutomationId="CustomIconUndo"
                                 IsEnabled="{Binding IsUndoEnable}"
                                 Height="36"
                                 Padding="16,0"
@@ -611,6 +680,7 @@
                         <!-- Apply Button -->
                         <Button Style="{StaticResource ButtonPrimary}"
                                 Command="{Binding Apply}"
+                                AutomationProperties.AutomationId="CustomIconApply"
                                 Height="36"
                                 Padding="20,0"
                                 ToolTip="{extension:Lang Key={x:Static langs:LangKeys.ApplyIconsTooltip}}">
@@ -630,5 +700,4 @@
                 </Grid>
             </Border>
         </Grid>
-    </hc:BusyIndicator>
 </UserControl>
