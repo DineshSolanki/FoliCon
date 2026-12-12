@@ -35,30 +35,34 @@ public partial class CustomIconControlViewModel
         get;
         set
         {
+            if (value && KeepExactOnly)
+            {
+                KeepExactOnly = false;
+            }
             if (!SetProperty(ref field, value))
             {
                 return;
             }
             RaisePropertyChanged(nameof(UseLocalIcons));
             RaisePropertyChanged(nameof(BusyContent));
-            if (value)
-            {
-                if (KeepExactOnly)
-                {
-                    KeepExactOnly = false;
-                }
-                SyncIconPackAssignments();
-                _ = LoadIconPacksAsync();
-            }
             if (Directory.Exists(SelectedDirectory))
             {
                 Directories = new ObservableCollection<string>(FileUtils.GetFolderNames(SelectedDirectory, value));
+            }
+            else
+            {
+                SyncIconPackAssignments();
+            }
+            if (value)
+            {
+                _ = LoadIconPacksAsync();
             }
         }
     }
 
     public bool UseLocalIcons => !UseIconPacks;
     public ObservableCollection<IconPackChoice> IconPackChoices { get; } = [];
+    public bool CanRetryIconPacks => IconPackChoices.Count == 0 || _iconPackConnectors.IconPacksPartiallyLoaded;
     public ObservableCollection<IconPackAssignment> IconPackAssignments { get; } = [];
     public IconPackChoice? SelectedIconPack { get; set => SetProperty(ref field, value); }
     public string IconPackStatus
@@ -106,7 +110,7 @@ public partial class CustomIconControlViewModel
 
     private async Task LoadIconPacksAsync()
     {
-        if (IconPackChoices.Count > 0)
+        if (!CanRetryIconPacks)
         {
             return;
         }
@@ -116,13 +120,25 @@ public partial class CustomIconControlViewModel
             await _iconPackConnectors.LoadIconPacksAsync(IconPackStore.ForCurrentUser(), token,
                 Services.Settings.ReadStoreRepositories());
             token.ThrowIfCancellationRequested();
+            var selectedId = SelectedIconPack?.Id;
+            IconPackChoices.Clear();
             foreach (var provider in _iconPackConnectors.GetSearchProviders(IconPackConnector.Kind))
             {
                 IconPackChoices.Add(new IconPackChoice(provider.Id, provider.Name));
             }
-            SelectedIconPack = IconPackChoices.FirstOrDefault();
-            IconPackStatus = SelectedIconPack != null ? string.Empty : LangProvider.GetLang("StoreIconPacksEmpty");
+            SelectedIconPack = IconPackChoices.FirstOrDefault(choice => choice.Id == selectedId) ?? IconPackChoices.FirstOrDefault();
+            RaisePropertyChanged(nameof(CanRetryIconPacks));
+            IconPackStatus = GetIconPackLoadStatus();
         });
+    }
+
+    private string GetIconPackLoadStatus()
+    {
+        if (_iconPackConnectors.IconPacksPartiallyLoaded)
+        {
+            return LangProvider.GetLang("CustomIconPackPartialLoad");
+        }
+        return SelectedIconPack == null ? LangProvider.GetLang("StoreIconPacksEmpty") : string.Empty;
     }
 
     private async Task MatchIconPacksAsync()
@@ -191,7 +207,8 @@ public partial class CustomIconControlViewModel
         {
             return;
         }
-        var folder = Path.Combine(SelectedDirectory!, row.FolderName);
+        var parent = SelectedDirectory!;
+        var folder = Path.Combine(parent, row.FolderName);
         var workflow = _iconPackConnectors.CaptureWorkflow();
         _isChoosingPackIcon = true;
         try
@@ -207,6 +224,11 @@ public partial class CustomIconControlViewModel
                 initialSearch = "";
                 results = await SearchAsync(initialSearch);
             }
+            if (!IsPickerTargetCurrent(row, parent))
+            {
+                return;
+            }
+
             var completion = new TaskCompletionSource<ListItem?>(TaskCreationOptions.RunContinuationsAsynchronously);
             ListItem? chosen = null;
             _dialogService.ShowSearchResult(new SearchResultDialogParams
@@ -223,7 +245,7 @@ public partial class CustomIconControlViewModel
                 CallBack = result => completion.TrySetResult(result.Result == ButtonResult.OK ? chosen : null)
             });
             var selection = await completion.Task;
-            if (selection?.ConnectorMedia is not { } artwork)
+            if (selection?.ConnectorMedia is not { } artwork || !IsPickerTargetCurrent(row, parent))
             {
                 return;
             }
@@ -254,6 +276,10 @@ public partial class CustomIconControlViewModel
             _isChoosingPackIcon = false;
         }
     }
+
+    private bool IsPickerTargetCurrent(IconPackAssignment row, string parent) =>
+        _isChoosingPackIcon && UseIconPacks && string.Equals(SelectedDirectory, parent, StringComparison.OrdinalIgnoreCase) &&
+        IconPackAssignments.Contains(row);
 
     private Task<ConnectorSearchResult> SearchPackAsync(string query, string packId, CancellationToken token) =>
         _iconPackConnectors.SearchAsync(IconPackConnector.Kind, new ParsedTitle(query, IdType.None, "", 0), packId, token);

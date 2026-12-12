@@ -70,6 +70,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private volatile Dictionary<string, DeclarativeMediaConnector> _community = new(StringComparer.Ordinal);
     private volatile Dictionary<string, IconPackConnector> _iconPacks = new(StringComparer.Ordinal);
+    internal bool IconPacksPartiallyLoaded { get; private set; }
 
     public const string TmdbId = "tmdb";
     public const string IgdbId = "igdb";
@@ -81,6 +82,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     {
         _community = _community,
         _iconPacks = _iconPacks,
+        IconPacksPartiallyLoaded = IconPacksPartiallyLoaded,
         Tmdb = Tmdb,
         Igdb = Igdb
     };
@@ -107,7 +109,7 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     {
         var sources = additionalRepositories ?? [];
         var external = Task.WhenAll(sources.Select(LoadExternalIconPacksAsync));
-        IconPackConnector[] official = [];
+        (IconPackConnector[] Entries, bool IsPartial) official = ([], false);
         Exception officialFailure = null;
         try
         {
@@ -119,7 +121,8 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             Logger.Debug(ex, "The Icon Packs catalog is unavailable");
         }
 
-        var packs = official.Concat((await external.ConfigureAwait(false)).SelectMany(items => items))
+        var catalogs = (await external.ConfigureAwait(false)).Prepend(official).ToArray();
+        var packs = catalogs.SelectMany(catalog => catalog.Entries)
             .OrderBy(pack => pack.DisplayName, StringComparer.CurrentCultureIgnoreCase)
             .ToDictionary(pack => pack.Id, StringComparer.Ordinal);
         token.ThrowIfCancellationRequested();
@@ -128,24 +131,37 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(officialFailure);
         }
         _iconPacks = packs;
+        IconPacksPartiallyLoaded = officialFailure != null || catalogs.Any(catalog => catalog.IsPartial);
 
-        async Task<IconPackConnector[]> LoadExternalIconPacksAsync(string repository)
+        async Task<(IconPackConnector[] Entries, bool IsPartial)> LoadExternalIconPacksAsync(string repository)
         {
             try
             {
                 return await LoadIconPackSourceAsync(IconPackStore.ForGitHubRepository(repository), token)
                     .ConfigureAwait(false);
             }
+            catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return ([], false);
+            }
             catch (Exception ex) when (IconPackStore.Recoverable(ex, token))
             {
                 Logger.Debug(ex, "Icon packs unavailable in {StoreRepository}", repository);
-                return [];
+                return ([], true);
             }
         }
     }
 
-    private static async Task<IconPackConnector[]> LoadIconPackSourceAsync(IconPackStore store, CancellationToken token) =>
-        (await store.GetSearchPacksAsync(token).ConfigureAwait(false)).Select(pack => new IconPackConnector(store, pack)).ToArray();
+    private async Task<(IconPackConnector[] Entries, bool IsPartial)> LoadIconPackSourceAsync(
+        IconPackStore store, CancellationToken token)
+    {
+        var previous = IconPacksPartiallyLoaded
+            ? _iconPacks.Values.Where(pack => pack.Repository == store.Repository)
+                .ToDictionary(pack => pack.Snapshot.Pack.Id, pack => pack.Snapshot, StringComparer.Ordinal)
+            : null;
+        var catalog = await store.GetSearchPacksAsync(token, previous).ConfigureAwait(false);
+        return (catalog.Packs.Select(pack => new IconPackConnector(store, pack)).ToArray(), catalog.IsPartial);
+    }
 
     internal bool HasFolderIconConnectors => FindCommunitySearchConnectors(IconPackConnector.Kind).Any();
 

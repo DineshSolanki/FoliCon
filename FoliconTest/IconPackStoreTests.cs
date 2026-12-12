@@ -86,7 +86,7 @@ public sealed class IconPackStoreTests : IDisposable
         var store = new IconPackStore(client, new Uri("https://store.example/catalog.json"), _root);
         await store.DownloadOfflineAsync(Pack, CancellationToken.None);
         offline = true;
-        var snapshot = Assert.Single(await store.GetSearchPacksAsync(CancellationToken.None));
+        var snapshot = Assert.Single((await store.GetSearchPacksAsync(CancellationToken.None)).Packs);
         var icon = Assert.Single(snapshot.Icons, item => item.Id == "books");
         var png = await store.RenderAsync(snapshot, icon, CancellationToken.None);
         Assert.True(File.Exists(png));
@@ -117,7 +117,7 @@ public sealed class IconPackStoreTests : IDisposable
         Assert.Equal(Latest, Assert.Single(store.GetOffline()).Revision);
 
         catalogIndex = Index with { Revision = new string('a', 40) };
-        var fallback = Assert.Single(await store.GetSearchPacksAsync(CancellationToken.None));
+        var fallback = Assert.Single((await store.GetSearchPacksAsync(CancellationToken.None)).Packs);
         Assert.Equal(Latest, fallback.Revision);
         Assert.True(File.Exists(await store.RenderAsync(fallback, fallback.Icons[0], CancellationToken.None)));
     }
@@ -131,6 +131,42 @@ public sealed class IconPackStoreTests : IDisposable
 
         Assert.Equal(2, IconPackConnector.Search(icons, " ").Items.Count);
         Assert.Empty(IconPackConnector.Search(icons, "🎮").Items);
+    }
+
+    [Fact]
+    public async Task RetryPrioritizesPacksMissingFromAnEarlierPartialLoad()
+    {
+        var other = Pack with { Id = "other", Source = Pack.Source with { Repository = "owner/other" } };
+        var retrying = false;
+        using var client = new HttpClient(new TestHandler(uri =>
+        {
+            if (uri.Host == "store.example")
+            {
+                return Json(new IconPackCatalog(1, [Pack, other]));
+            }
+            if (!retrying && uri.AbsolutePath.StartsWith("/repos/owner/other/", StringComparison.Ordinal))
+            {
+                return null;
+            }
+            if (uri.AbsolutePath.EndsWith("/git/ref/heads/main", StringComparison.Ordinal))
+            {
+                return Json(new { @object = new { sha = Latest } });
+            }
+            return Json(new
+            {
+                truncated = false,
+                tree = Index.Icons.Select(icon => new { path = icon.Path, type = "blob", mode = "100644", size = Svg.Length })
+            });
+        }));
+        var store = new IconPackStore(client, new Uri("https://store.example/catalog.json"), _root);
+        var first = await store.GetSearchPacksAsync(CancellationToken.None);
+        Assert.True(first.IsPartial);
+        Assert.Equal(Pack.Id, Assert.Single(first.Packs).Pack.Id);
+
+        retrying = true;
+        var repeated = await store.GetSearchPacksAsync(CancellationToken.None, first.Packs.ToDictionary(pack => pack.Pack.Id));
+        Assert.False(repeated.IsPartial);
+        Assert.Collection(repeated.Packs, pack => Assert.Equal(other.Id, pack.Pack.Id), pack => Assert.Equal(Pack.Id, pack.Pack.Id));
     }
 
     [Fact]

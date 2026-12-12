@@ -2188,4 +2188,5 @@
   <data name="CustomIconPackName" xml:space="preserve"><value>आइकन पैक</value></data>
   <data name="CustomIconPackClear" xml:space="preserve"><value>हटाएँ</value></data>
   <data name="CustomIconPackLoad" xml:space="preserve"><value>पैक लोड करें</value></data>
+  <data name="CustomIconPackPartialLoad" xml:space="preserve"><value>कुछ आइकन पैक लोड नहीं हुए। फिर से कोशिश करने के लिए पैक लोड करें चुनें।</value></data>
 </root>

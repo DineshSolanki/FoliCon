@@ -602,7 +602,7 @@
                         <Button Grid.Row="3" HorizontalAlignment="Right" Content="{Binding Source={StaticResource FoliConLangs}, Path=[CustomIconPackLoad]}"
                                 Command="{Binding LoadIconPacks}"
                                 Style="{StaticResource ButtonDefault}" Padding="8,0" Margin="0,8,0,0"
-                                Visibility="{Binding SelectedIconPack.Name, Converter={StaticResource InvertedTextToVis}}" />
+                                Visibility="{Binding CanRetryIconPacks, Converter={StaticResource BoolToVis}}" />
                     </Grid>
                 </Border>
             </Grid>

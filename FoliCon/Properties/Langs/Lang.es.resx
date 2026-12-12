@@ -2188,4 +2188,5 @@ y actualizar la caché de iconos?</value>
   <data name="CustomIconPackName" xml:space="preserve"><value>Paquete de iconos</value></data>
   <data name="CustomIconPackClear" xml:space="preserve"><value>Quitar</value></data>
   <data name="CustomIconPackLoad" xml:space="preserve"><value>Cargar paquetes</value></data>
+  <data name="CustomIconPackPartialLoad" xml:space="preserve"><value>No se pudieron cargar algunos paquetes de iconos. Pulsa Cargar paquetes para volver a intentarlo.</value></data>
 </root>

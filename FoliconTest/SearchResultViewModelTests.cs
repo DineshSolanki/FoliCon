@@ -279,8 +279,19 @@ public class SearchResultViewModelTests
         vm.OnDialogClosed();
     }
 
+    [Fact]
+    public void RegularFolderIconDialogShowsAnInitialProviderFailure()
+    {
+        var response = ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.RateLimited);
+        var vm = OpenDialog(new SearchConnector(_ => Task.FromResult(response)), response,
+            searchMode: IconPackConnector.Kind);
+
+        Assert.Contains("HTTP 429", vm.ProviderPageError);
+        vm.OnDialogClosed();
+    }
+
     private static SearchResultViewModel OpenDialog(IMediaConnector connector, ConnectorSearchResult? initial = null,
-        bool assignmentPicker = false)
+        bool assignmentPicker = false, string searchMode = MediaTypes.movie)
     {
         var vm = new SearchResultViewModel(null!);
         var folder = Directory.CreateTempSubdirectory("folicon-live-search-");
@@ -290,7 +301,7 @@ public class SearchResultViewModelTests
             {
                 { "query", "Original" },
                 { "isAssignmentPicker", assignmentPicker },
-                { "searchmode", MediaTypes.movie },
+                { "searchmode", searchMode },
                 { "folderpath", folder.FullName },
                 { "result", initial ?? MakeResults("Original") },
                 { "connectors", new ConnectorRegistry { Tmdb = connector } }

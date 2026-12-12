@@ -249,7 +249,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         else
         {
             IsSearchFocused = true;
-            if (isAssignmentPicker && result.Status != ConnectorSearchStatus.Empty)
+            if ((isAssignmentPicker || SearchMode == IconPackConnector.Kind) && result.Status != ConnectorSearchStatus.Empty)
             {
                 SetSubmissionError(PosterSearchStatusMessage.Get(result, SearchTitle, _connectors));
             }

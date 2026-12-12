@@ -2179,4 +2179,5 @@ and refresh Icon Cache?</value>
   <data name="CustomIconPackName" xml:space="preserve"><value>图标包</value></data>
   <data name="CustomIconPackClear" xml:space="preserve"><value>清除</value></data>
   <data name="CustomIconPackLoad" xml:space="preserve"><value>加载图标包</value></data>
+  <data name="CustomIconPackPartialLoad" xml:space="preserve"><value>部分图标包未能加载。请点击“加载图标包”重试。</value></data>
 </root>

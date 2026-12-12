@@ -2187,4 +2187,5 @@
   <data name="CustomIconPackName" xml:space="preserve"><value>حزمة أيقونات</value></data>
   <data name="CustomIconPackClear" xml:space="preserve"><value>مسح</value></data>
   <data name="CustomIconPackLoad" xml:space="preserve"><value>تحميل الحزم</value></data>
+  <data name="CustomIconPackPartialLoad" xml:space="preserve"><value>تعذّر تحميل بعض حزم الأيقونات. استخدم «تحميل الحزم» للمحاولة مرة أخرى.</value></data>
 </root>

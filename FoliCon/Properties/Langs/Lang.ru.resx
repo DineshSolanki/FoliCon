@@ -2188,4 +2188,5 @@
   <data name="CustomIconPackName" xml:space="preserve"><value>Пакет значков</value></data>
   <data name="CustomIconPackClear" xml:space="preserve"><value>Очистить</value></data>
   <data name="CustomIconPackLoad" xml:space="preserve"><value>Загрузить пакеты</value></data>
+  <data name="CustomIconPackPartialLoad" xml:space="preserve"><value>Некоторые пакеты значков не загрузились. Нажмите «Загрузить пакеты», чтобы повторить попытку.</value></data>
 </root>

@@ -16,6 +16,7 @@ internal sealed record IconPackEntry(string Id, string Name, string Author, stri
     string License, IconPackSource Source);
 internal sealed record IconPackItem(string Id, string Name, string Path);
 internal sealed record IconPackSnapshot(IconPackEntry Pack, string Revision, IconPackItem[] Icons);
+internal sealed record IconPackSearchCatalog(IconPackSnapshot[] Packs, bool IsPartial);
 
 internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, string root, string? storeRepository = null)
 {
@@ -68,7 +69,8 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
         return catalog;
     }
 
-    internal async Task<IconPackSnapshot[]> GetSearchPacksAsync(CancellationToken token)
+    internal async Task<IconPackSearchCatalog> GetSearchPacksAsync(CancellationToken token,
+        IReadOnlyDictionary<string, IconPackSnapshot>? previous = null)
     {
         using var refreshBudget = CancellationTokenSource.CreateLinkedTokenSource(token);
         refreshBudget.CancelAfter(TimeSpan.FromSeconds(8));
@@ -80,27 +82,30 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
         }
         catch (Exception ex) when (Recoverable(ex, token))
         {
-            if (offline.Count == 0)
+            if (offline.Count == 0 && previous?.Count is not > 0)
             {
                 throw;
             }
 
             Logger.Debug(ex, "Using downloaded icon packs because the Store is unavailable");
-            return [.. offline.Values];
+            return new([.. offline.Values.Concat(previous?.Values ?? []).DistinctBy(snapshot => snapshot.Pack.Id)], true);
         }
 
         var result = new List<IconPackSnapshot>();
         Exception? failure = null;
-        foreach (var pack in catalog.IconPacks)
+        var packs = previous == null ? catalog.IconPacks.AsEnumerable() :
+            catalog.IconPacks.OrderBy(pack => previous.ContainsKey(pack.Id));
+        foreach (var pack in packs)
         {
             token.ThrowIfCancellationRequested();
             offline.Remove(pack.Id, out var stored);
             var index = catalog.Index?.FirstOrDefault(snapshot => snapshot.Pack.Id == pack.Id);
-            var fallback = stored ?? index;
+            var prior = previous?.GetValueOrDefault(pack.Id);
+            var fallback = stored ?? prior ?? index;
             try
             {
                 refreshBudget.Token.ThrowIfCancellationRequested();
-                result.Add(await ResolveAsync(pack, index ?? stored, refreshBudget.Token).ConfigureAwait(false));
+                result.Add(await ResolveAsync(pack, index ?? prior ?? stored, refreshBudget.Token).ConfigureAwait(false));
             }
             catch (Exception ex) when (Recoverable(ex, token))
             {
@@ -113,13 +118,14 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
             }
         }
         token.ThrowIfCancellationRequested();
+        var partial = result.Count < catalog.IconPacks.Length || refreshBudget.IsCancellationRequested;
         result.AddRange(offline.Values);
         if (result.Count == 0 && failure != null)
         {
             throw new IOException("No icon pack sources are available.", failure);
         }
 
-        return [.. result];
+        return new([.. result], partial);
     }
 
     internal IReadOnlyList<IconPackSnapshot> GetOffline()

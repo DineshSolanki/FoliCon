@@ -2188,4 +2188,5 @@ and refresh Icon Cache?</value>
   <data name="CustomIconPackName" xml:space="preserve"><value>Icon pack</value></data>
   <data name="CustomIconPackClear" xml:space="preserve"><value>Clear</value></data>
   <data name="CustomIconPackLoad" xml:space="preserve"><value>Load packs</value></data>
+  <data name="CustomIconPackPartialLoad" xml:space="preserve"><value>Some icon packs could not be loaded. Use Load packs to retry.</value></data>
 </root>

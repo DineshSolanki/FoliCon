@@ -2179,4 +2179,5 @@ and refresh Icon Cache?</value>
   <data name="CustomIconPackName" xml:space="preserve"><value>アイコンパック</value></data>
   <data name="CustomIconPackClear" xml:space="preserve"><value>解除</value></data>
   <data name="CustomIconPackLoad" xml:space="preserve"><value>パックを読み込む</value></data>
+  <data name="CustomIconPackPartialLoad" xml:space="preserve"><value>一部のアイコンパックを読み込めませんでした。「パックを読み込む」で再試行してください。</value></data>
 </root>

@@ -2187,4 +2187,5 @@ e renovar o cache dos Ícones?</value>
   <data name="CustomIconPackName" xml:space="preserve"><value>Pacote de ícones</value></data>
   <data name="CustomIconPackClear" xml:space="preserve"><value>Limpar</value></data>
   <data name="CustomIconPackLoad" xml:space="preserve"><value>Carregar pacotes</value></data>
+  <data name="CustomIconPackPartialLoad" xml:space="preserve"><value>Não foi possível carregar alguns pacotes de ícones. Selecione Carregar pacotes para tentar novamente.</value></data>
 </root>

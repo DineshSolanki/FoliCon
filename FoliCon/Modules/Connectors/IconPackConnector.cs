@@ -10,6 +10,8 @@ internal sealed class IconPackConnector(IconPackStore store, IconPackSnapshot pa
     internal string Id => ProviderId(store.Repository is { } repository
         ? $"{repository.ToLowerInvariant()}:{pack.Pack.Id}" : pack.Pack.Id);
     internal string DisplayName => pack.Pack.Name;
+    internal string? Repository => store.Repository;
+    internal IconPackSnapshot Snapshot => pack;
 
     internal static string Normalize(string name) =>
         string.Concat(name.Where(char.IsLetterOrDigit)).ToUpperInvariant();

@@ -291,6 +291,7 @@ public partial class CustomIconControlViewModel : BindableBase, IDialogAware, IF
 
     public virtual void OnDialogClosed()
     {
+        _isChoosingPackIcon = false;
         _cancellationTokenSource?.Cancel();
         _cancellationTokenSource?.Dispose();
         _cancellationTokenSource = null;
