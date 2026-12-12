@@ -54,14 +54,11 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
             if (SetProperty(ref field, value))
             {
                 RaisePropertyChanged(nameof(ShowExternalPane));
-                RaisePropertyChanged(nameof(VisiblePackages));
+                FilterPackages();
             }
         }
     } = [];
-    public IReadOnlyList<ExternalStorePackage> VisiblePackages =>
-        _category == StorePackageKind.Theme && !string.IsNullOrWhiteSpace(ThemeSearch)
-            ? Packages.Where(PackageMatchesThemeSearch).ToArray()
-            : Packages;
+    public IReadOnlyList<ExternalStorePackage> VisiblePackages { get; private set => SetProperty(ref field, value); } = [];
 
     internal string ThemeSearch
     {
@@ -70,10 +67,15 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
         {
             if (SetProperty(ref field, value.Trim()))
             {
-                RaisePropertyChanged(nameof(VisiblePackages));
+                FilterPackages();
             }
         }
     } = "";
+
+    private void FilterPackages() =>
+        VisiblePackages = _category == StorePackageKind.Theme && !string.IsNullOrWhiteSpace(ThemeSearch)
+            ? Packages.Where(PackageMatchesThemeSearch).ToArray()
+            : Packages;
 
     private bool PackageMatchesThemeSearch(ExternalStorePackage package) =>
         package.Name.Contains(ThemeSearch, StringComparison.CurrentCultureIgnoreCase) ||
@@ -159,7 +161,6 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
     {
         _category = category;
         RaisePropertyChanged(nameof(PackageActionLabel));
-        RaisePropertyChanged(nameof(VisiblePackages));
         _ = RefreshAsync();
     }
 

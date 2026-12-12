@@ -151,10 +151,7 @@ public partial class CustomIconControlViewModel
                     IconPackStatus = PosterSearchStatusMessage.Get(found, row.FolderName, _iconPackConnectors);
                     return;
                 }
-                if (found.NextPage == null)
-                {
-                    added += await AssignExactMatchAsync(row, found.Items, token);
-                }
+                added += await AssignExactMatchAsync(row, found, token);
                 Index++;
                 if (Index % 32 == 0)
                 {
@@ -169,10 +166,15 @@ public partial class CustomIconControlViewModel
         }, unmatched.Length);
     }
 
-    private async Task<int> AssignExactMatchAsync(IconPackAssignment row, IReadOnlyList<ConnectorMedia> items, CancellationToken token)
+    private async Task<int> AssignExactMatchAsync(IconPackAssignment row, ConnectorSearchResult results, CancellationToken token)
     {
+        if (results.NextPage != null)
+        {
+            return 0;
+        }
+
         var normalized = IconPackConnector.Normalize(row.FolderName);
-        var exact = items.Where(item => item.Poster != null && IconPackConnector.IsExact(item, normalized))
+        var exact = results.Items.Where(item => item.Poster != null && IconPackConnector.IsExact(item, normalized))
             .Take(2).ToArray();
         if (exact.Length != 1)
         {

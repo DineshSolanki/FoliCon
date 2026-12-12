@@ -1,5 +1,6 @@
 ﻿#nullable enable
 
+using System.Buffers;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -20,6 +21,7 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
 {
     private const int MaxSvgBytes = 4 * 1024 * 1024;
     private const int MaxArchiveBytes = 64 * 1024 * 1024;
+    private static readonly SearchValues<char> LowerHexDigits = SearchValues.Create("0123456789abcdef");
     private static readonly Lock OfflinePublishGate = new();
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
@@ -178,7 +180,7 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
         var offline = FindMatchingOfflineDirectory(snapshot);
         var local = offline == null ? null : Path.Combine(offline, $"{icon.Id}.svg");
         var svg = File.Exists(local)
-            ? await File.ReadAllBytesAsync(local!, token).ConfigureAwait(false)
+            ? await File.ReadAllBytesAsync(local, token).ConfigureAwait(false)
             : await DownloadAsync(artwork, MaxSvgBytes, token).ConfigureAwait(false);
         Directory.CreateDirectory(directory);
         await Task.Run(() => IconPackSvgRenderer.Render(svg, target), token).ConfigureAwait(false);
@@ -348,7 +350,7 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
 
     private static bool IsOfflineDirectoryName(string name) =>
         IsSha(name) || name is { Length: 105 } && name[40] == '-' &&
-        IsSha(name[..40]) && name.AsSpan(41).IndexOfAnyExcept("0123456789abcdef") == -1;
+        IsSha(name[..40]) && !name.AsSpan(41).ContainsAnyExcept(LowerHexDigits);
 
     private string OfflinePath(IconPackSnapshot snapshot) =>
         $"{LegacyOfflinePath(snapshot)}-{Convert.ToHexStringLower(SHA256.HashData(Json.SerializeToUtf8Bytes(snapshot, JsonOptions)))}";
