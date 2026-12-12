@@ -288,14 +288,22 @@ public class SearchResultViewModelTests
 
     private sealed class SearchConnector(Func<string, Task<ConnectorSearchResult>> search) : IMediaConnector
     {
-        Task<ConnectorSearchResult> IMediaConnector.SearchAsync(string mode, ParsedTitle title) => search(title.Title);
+        Task<ConnectorSearchResult> IMediaConnector.SearchAsync(string mode, ParsedTitle title)
+        {
+            Assert.Equal(MediaTypes.movie, mode);
+            return search(title.Title);
+        }
 
-        Task<ConnectorSearchResult> IMediaConnector.LookupAsync(MediaReference reference) => throw new NotSupportedException();
+        Task<ConnectorSearchResult> IMediaConnector.LookupAsync(MediaReference reference) =>
+            throw new NotSupportedException($"Unexpected item lookup for {reference}.");
 
         Task<IReadOnlyList<ConnectorArtwork>> IMediaConnector.GetArtworkAsync(ConnectorMedia item) =>
-            throw new NotSupportedException();
+            throw new NotSupportedException($"Unexpected artwork lookup for {item.Reference}.");
 
-        Task<List<MediaVideo>> IMediaConnector.GetVideosAsync(MediaReference reference) =>
-            Task.FromResult<List<MediaVideo>>([]);
+        Task<List<MediaVideo>> IMediaConnector.GetVideosAsync(MediaReference reference)
+        {
+            Assert.Equal(ConnectorRegistry.TmdbId, reference.ConnectorId);
+            return Task.FromResult<List<MediaVideo>>([]);
+        }
     }
 }

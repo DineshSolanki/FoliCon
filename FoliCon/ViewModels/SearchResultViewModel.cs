@@ -201,8 +201,8 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     {
         _acceptLiveSearch = false;
         _searchVersion++;
-        var cancelSearch = _searchCancellation?.CancelAsync() ?? Task.CompletedTask;
-        var cancelPage = _providerPageCancellation?.CancelAsync() ?? Task.CompletedTask;
+        _searchCancellation?.Cancel();
+        _providerPageCancellation?.Cancel();
         _overviewCancellation?.Cancel();
         CancelResultPreviews();
         _overviewSelection = null;

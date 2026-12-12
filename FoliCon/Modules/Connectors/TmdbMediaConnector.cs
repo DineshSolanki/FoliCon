@@ -3,7 +3,7 @@ namespace FoliCon.Modules.Connectors;
 internal sealed class TmdbMediaConnector(TMDbClient client) : IMediaConnector
 {
     // TMDB image URLs are the documented CDN base, a size, and the returned image path.
-    private const string ImageBaseUrl = "https://image.tmdb.org/t/p/";
+    private static readonly Uri ImageBaseUri = new UriBuilder(Uri.UriSchemeHttps, "image.tmdb.org") { Path = "t/p/" }.Uri;
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private readonly TmdbService _service = new(client);
 
@@ -63,26 +63,27 @@ internal sealed class TmdbMediaConnector(TMDbClient client) : IMediaConnector
 
     private static ConnectorMedia ToMedia(object item, int season) => item switch
     {
-        SearchMovie value => Create(MediaTypes.movie, value.Id, value.Title, value.ReleaseDate,
+        SearchMovie value => Create(Reference(MediaTypes.movie, value.Id), value.Title, value.ReleaseDate,
             value.VoteAverage, value.Overview, value.PosterPath),
-        Movie value => Create(MediaTypes.movie, value.Id, value.Title, value.ReleaseDate,
+        Movie value => Create(Reference(MediaTypes.movie, value.Id), value.Title, value.ReleaseDate,
             value.VoteAverage, value.Overview, value.PosterPath),
-        SearchTv value => Create(MediaTypes.tv, value.Id, value.Name, value.FirstAirDate,
-            value.VoteAverage, value.Overview, value.PosterPath, season),
-        TvShow value => Create(MediaTypes.tv, value.Id, value.Name, value.FirstAirDate,
-            value.VoteAverage, value.Overview, value.PosterPath, season),
-        SearchCollection value => Create(MediaTypes.collection, value.Id, value.Name, null,
+        SearchTv value => Create(Reference(MediaTypes.tv, value.Id, season), value.Name, value.FirstAirDate,
+            value.VoteAverage, value.Overview, value.PosterPath),
+        TvShow value => Create(Reference(MediaTypes.tv, value.Id, season), value.Name, value.FirstAirDate,
+            value.VoteAverage, value.Overview, value.PosterPath),
+        SearchCollection value => Create(Reference(MediaTypes.collection, value.Id), value.Name, null,
             null, value.Overview, value.PosterPath),
-        Collection value => Create(MediaTypes.collection, value.Id, value.Name, null,
+        Collection value => Create(Reference(MediaTypes.collection, value.Id), value.Name, null,
             null, value.Overview, value.PosterPath),
         _ => null
     };
 
-    private static ConnectorMedia Create(string kind, int id, string title, DateTime? date, double? rating,
-        string overview, string posterPath, int season = 0)
+    private static MediaReference Reference(string kind, int id, int season = 0) => new(ConnectorRegistry.TmdbId, kind,
+        id.ToString(CultureInfo.InvariantCulture), season > 0 ? season : null);
+
+    private static ConnectorMedia Create(MediaReference reference, string title, DateTime? date, double? rating,
+        string overview, string posterPath)
     {
-        var reference = new MediaReference(ConnectorRegistry.TmdbId, kind,
-            id.ToString(CultureInfo.InvariantCulture), season > 0 ? season : null);
         return new ConnectorMedia(reference, title, date?.Year, rating, overview,
             string.IsNullOrWhiteSpace(posterPath) ? null : CreateArtwork(posterPath, PosterSize.W185));
     }
@@ -90,8 +91,8 @@ internal sealed class TmdbMediaConnector(TMDbClient client) : IMediaConnector
     private static ConnectorArtwork CreateArtwork(string path, string thumbnailSize)
     {
         var filePath = path.TrimStart('/');
-        return new ConnectorArtwork($"{ImageBaseUrl}{thumbnailSize}/{filePath}",
-            $"{ImageBaseUrl}{PosterSize.Original}/{filePath}");
+        return new ConnectorArtwork(new Uri(ImageBaseUri, $"{thumbnailSize}/{filePath}").AbsoluteUri,
+            new Uri(ImageBaseUri, $"{PosterSize.Original}/{filePath}").AbsoluteUri);
     }
     public async Task<IReadOnlyList<ConnectorArtwork>> GetArtworkAsync(ConnectorMedia item)
     {

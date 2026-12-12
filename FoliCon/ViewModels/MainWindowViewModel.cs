@@ -1013,9 +1013,9 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                 await ProcessPosterFolderAsync(SelectedFolder);
             }
         }
-        catch (OperationCanceledException) when (search.IsCancellationRequested)
+        catch (OperationCanceledException ex) when (search.IsCancellationRequested)
         {
-            Logger.Debug("Connector search cancelled by user.");
+            Logger.Debug(ex, "Connector search cancelled by user.");
         }
         finally
         {
@@ -1858,8 +1858,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         var iconProcessedCount = await Task.Run(()=>IconUtils.MakeIco(IconMode,
             SelectedFolder,
             pickedItems,
-            IsRatingVisible,
-            IsPosterMockupUsed,
+            new IconUtils.AppearanceOptions(IsRatingVisible, IsPosterMockupUsed),
             new Progress<ProgressBarData>(value =>
             {
                 value.Title = Lang.CreatingIcons;

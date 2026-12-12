@@ -57,7 +57,7 @@ internal sealed class ConnectorStore(string root, Version appVersion)
             if (File.Exists(versionFile))
             {
                 // Versions are immutable once staged. This also handles retry after interruption.
-                ReadDefinition(directory, entry.Id, next);
+                _ = ReadDefinition(directory, entry.Id, next);
             }
             else
             {
@@ -266,7 +266,7 @@ internal sealed class ConnectorStore(string root, Version appVersion)
             throw new InvalidOperationException("This connector version does not support the current FoliCon version.");
         }
 
-        ReadDefinition(directory, id, version);
+        _ = ReadDefinition(directory, id, version);
     }
 
     private string GetDirectory(string id) => DeclarativeConnectorDefinition.IsConnectorId(id)

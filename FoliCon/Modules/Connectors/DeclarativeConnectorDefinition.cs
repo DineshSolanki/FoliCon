@@ -213,6 +213,15 @@ internal sealed partial record DeclarativeConnectorDefinition(
         }
         ValidateQuery(operation, isSearch);
         ValidatePagination(operation, isSearch);
+        ValidateOperationSelectors(operation, isSearch);
+        var mapping = operation.Mapping;
+        ValidateResultSelectors(operation, isSearch);
+        ValidatePrimaryMapping(mapping);
+        ValidateAlternateArtwork(mapping, isSearch);
+    }
+
+    private static void ValidateOperationSelectors(ConnectorOperation operation, bool isSearch)
+    {
         Require(isSearch ? IsPointer(operation.ItemsPointer) : operation.ItemsPointer == null,
             "Only search has an items selector.");
         Require(operation.TotalPointer == null || isSearch && IsPointer(operation.TotalPointer),
@@ -221,13 +230,9 @@ internal sealed partial record DeclarativeConnectorDefinition(
             "Invalid next-page selector.");
         Require(operation.ResultPointer == null || !isSearch && IsPointer(operation.ResultPointer),
             "Only lookup supports a result object selector.");
-        var mapping = operation.Mapping;
-        ValidateResultSelectors(operation, isSearch);
-        ValidatePrimaryMapping(mapping);
-        ValidateAlternateArtwork(mapping, isSearch);
     }
 
-    private void ValidateResultSelectors(ConnectorOperation operation, bool isSearch)
+    private static void ValidateResultSelectors(ConnectorOperation operation, bool isSearch)
     {
         var mapping = operation.Mapping;
         Require(mapping.Trailer == null || !isSearch && IsPointer(mapping.Trailer.Id) && IsPointer(mapping.Trailer.Site),
@@ -292,25 +297,24 @@ internal sealed partial record DeclarativeConnectorDefinition(
             : null;
     }
 
+    private static bool IsOptionalPointer(string? value) => value == null || IsPointer(value);
+
     private void ValidatePrimaryMapping(ConnectorResultMapping mapping)
     {
         Require(IsPointer(mapping.Id) && IsPointer(mapping.Title) &&
             (mapping.TitleFallbacks == null || mapping.TitleFallbacks.Length is >= 1 and <= 4 &&
                 mapping.TitleFallbacks.All(IsPointer)) &&
             (mapping.IdPrefix == null || mapping.IdPrefix.Length <= 64 && !mapping.IdPrefix.Any(char.IsControl)) &&
-            (mapping.Year == null || IsPointer(mapping.Year)) &&
-            (mapping.Overview == null || IsPointer(mapping.Overview)) &&
-            (mapping.SeriesTitle == null || IsPointer(mapping.SeriesTitle)) &&
-            (mapping.IssueNumber == null || IsPointer(mapping.IssueNumber)) &&
-            (mapping.Publisher == null || IsPointer(mapping.Publisher)) &&
-            (mapping.PublisherId == null || IsPointer(mapping.PublisherId)) &&
-            (mapping.IssueCount == null || IsPointer(mapping.IssueCount)) &&
-            (mapping.SourceUrl == null || IsPointer(mapping.SourceUrl)) &&
+            IsOptionalPointer(mapping.Year) &&
+            IsOptionalPointer(mapping.Overview) &&
+            IsOptionalPointer(mapping.SeriesTitle) &&
+            IsOptionalPointer(mapping.IssueNumber) &&
+            IsOptionalPointer(mapping.Publisher) &&
+            IsOptionalPointer(mapping.PublisherId) &&
+            IsOptionalPointer(mapping.IssueCount) &&
+            IsOptionalPointer(mapping.SourceUrl) &&
             mapping.OverviewFormat is null or "html" &&
-            (mapping.PosterUrl == null || mapping.Poster == null &&
-             (mapping.PosterUrl.Thumbnail == null || IsPointer(mapping.PosterUrl.Thumbnail)) &&
-             IsPointer(mapping.PosterUrl.Full) && (mapping.PosterUrl.Original == null || IsPointer(mapping.PosterUrl.Original)) &&
-             ArtworkOrigins.Length > 0),
+            IsPrimaryArtworkMappingValid(mapping),
             "Invalid result mapping.");
         if (mapping.Poster is { } poster)
         {
@@ -328,6 +332,10 @@ internal sealed partial record DeclarativeConnectorDefinition(
             }
         }
     }
+
+    private bool IsPrimaryArtworkMappingValid(ConnectorResultMapping mapping) =>
+        mapping.PosterUrl is not { } urls || mapping.Poster == null && ArtworkOrigins.Length > 0 &&
+        IsPointer(urls.Full) && IsOptionalPointer(urls.Thumbnail) && IsOptionalPointer(urls.Original);
 
     private void ValidateAlternateArtwork(ConnectorResultMapping mapping, bool isSearch)
     {
@@ -361,6 +369,7 @@ internal sealed partial record DeclarativeConnectorDefinition(
             }
         }
     }
+
     private void ValidateArtworkSource(ConnectorArtworkSource source)
     {
         const string itemId = "{id}";
@@ -544,7 +553,7 @@ internal sealed record ConnectorRelatedArtwork(string ItemsPointer, string IdPoi
 internal sealed record ConnectorArtworkRedirect(string Host, string? Path = null, string? PathPrefix = null)
 {
     private const string Digits = "{digits}";
-    private const string NumericPathSegment = "/" + Digits + "/";
+    private const string NumericPathSegment = "/{digits}/";
 
     public bool IsValid()
     {
@@ -574,11 +583,13 @@ internal sealed record ConnectorArtworkRedirect(string Host, string? Path = null
 
         return sampleHost.Contains('.') && Uri.CheckHostName(sampleHost) == UriHostNameType.Dns &&
             sampleHost.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-') &&
-            path.Length > 1 && path.StartsWith('/') &&
-            path.All(c => char.IsAsciiLetterOrDigit(c) || c is '/' or '.' or '-' or '_') &&
-            !path.Split('/').Any(segment => segment is "." or "..") &&
-            (PathPrefix == null || path.EndsWith('/'));
+            IsValidPath(path, PathPrefix != null);
     }
+
+    private static bool IsValidPath(string path, bool isPrefix) => path.Length > 1 && path.StartsWith('/') &&
+        path.All(c => char.IsAsciiLetterOrDigit(c) || c is '/' or '.' or '-' or '_') &&
+        !path.Split('/').Any(segment => segment is "." or "..") &&
+        (!isPrefix || path.EndsWith('/'));
 
     public bool Matches(Uri uri)
     {

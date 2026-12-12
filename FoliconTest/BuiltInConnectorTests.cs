@@ -124,13 +124,13 @@ public sealed class BuiltInConnectorTests
             Task.FromResult(ConnectorSearchResult.FromItems([new ConnectorMedia(reference, "Title", null, null, null, null)]));
 
         Task<ConnectorSearchResult> IMediaConnector.SearchAsync(string mode, ParsedTitle title) =>
-            throw new NotSupportedException();
+            throw new NotSupportedException($"Unexpected search of {mode} for {title.Title}.");
 
         Task<IReadOnlyList<ConnectorArtwork>> IMediaConnector.GetArtworkAsync(ConnectorMedia item) =>
-            throw new NotSupportedException();
+            throw new NotSupportedException($"Unexpected artwork lookup for {item.Reference}.");
 
         Task<List<MediaVideo>> IMediaConnector.GetVideosAsync(MediaReference reference) =>
-            throw new NotSupportedException();
+            throw new NotSupportedException($"Unexpected video lookup for {reference}.");
     }
 
     private sealed class TestFolder : IDisposable

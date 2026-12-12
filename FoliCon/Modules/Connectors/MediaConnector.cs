@@ -52,6 +52,8 @@ internal sealed record ConnectorSearchResult(IReadOnlyList<ConnectorMedia> Items
     }
 }
 
+[SuppressMessage("Sonar", "S3871:Exception types should be public",
+    Justification = "The connector registry converts this internal control-flow signal to a search status.")]
 internal sealed class ConnectorCredentialsMissingException : Exception { }
 
 internal interface IMediaConnector

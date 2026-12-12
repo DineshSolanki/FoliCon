@@ -14,6 +14,8 @@ namespace FoliCon.ViewModels;
 /// </summary>
 public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
 {
+    private const string ThemeTarget = "Theme";
+    private const string ConnectorTarget = "Connector";
     private const string defaultRepository = "DineshSolanki/FoliCon-Overlays";
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private readonly IThemeStorageService _themeStorage;
@@ -37,27 +39,30 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     private string _progressStatus = "";
     private LangProvider? _langProvider;
 
+    internal sealed record ConnectorServices(ConnectorRepository Repository, ConnectorStore Store,
+        Func<DeclarativeConnectorDefinition, CancellationToken, Task<bool>> Approve);
+
     public DeepLinkInstallDialogViewModel(IThemeStorageService themeStorage, IThemeParser themeParser,
         IThemeRepositoryService themeRepository, IOverlayRepositoryService overlayRepository, IOverlayProvider overlayProvider,
         IEventAggregator? events = null)
         : this(themeStorage, themeParser, themeRepository, overlayRepository, overlayProvider,
-            ConnectorRepository.ForCurrentApp(), ConnectorStore.ForCurrentUser(), ConnectorStoreViewModel.ApproveAccessAsync, events)
+            new ConnectorServices(ConnectorRepository.ForCurrentApp(), ConnectorStore.ForCurrentUser(),
+                ConnectorStoreViewModel.ApproveAccessAsync), events)
     {
     }
 
     internal DeepLinkInstallDialogViewModel(IThemeStorageService themeStorage, IThemeParser themeParser,
         IThemeRepositoryService themeRepository, IOverlayRepositoryService overlayRepository, IOverlayProvider overlayProvider,
-        ConnectorRepository connectorRepository, ConnectorStore connectorStore,
-        Func<DeclarativeConnectorDefinition, CancellationToken, Task<bool>> approveConnector, IEventAggregator? events = null)
+        ConnectorServices connectors, IEventAggregator? events = null)
     {
         _themeStorage = themeStorage;
         _themeParser = themeParser;
         _defaultThemes = themeRepository;
         _defaultOverlays = overlayRepository;
         _overlayProvider = overlayProvider;
-        _connectorRepository = connectorRepository;
-        _connectorStore = connectorStore;
-        _approveConnector = approveConnector;
+        _connectorRepository = connectors.Repository;
+        _connectorStore = connectors.Store;
+        _approveConnector = connectors.Approve;
         _events = events;
         InstallCommand = new DelegateCommand(async void () =>
             {
@@ -107,20 +112,20 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     public bool Installed { get; private set => SetProperty(ref field, value); }
     public bool CanApplyPreview { get; private set => SetProperty(ref field, value); }
     public int Progress { get; private set => SetProperty(ref field, value); }
-    public bool IsTheme => TargetType == "Theme";
-    public bool IsConnector => TargetType == "Connector";
+    public bool IsTheme => TargetType == ThemeTarget;
+    public bool IsConnector => TargetType == ConnectorTarget;
     public bool ShowArtworkPreview => !IsConnector;
     public bool IsThirdParty => !string.Equals(Repository, defaultRepository, StringComparison.OrdinalIgnoreCase);
     public string InstallLabel => LangProvider.GetLang(TargetType switch
     {
-        "Theme" => "PackageInstallTheme",
-        "Connector" => "PackageInstallConnector",
+        ThemeTarget => "PackageInstallTheme",
+        ConnectorTarget => "PackageInstallConnector",
         _ => "PackageInstallOverlay"
     });
     public string TypeDisplay => LangProvider.GetLang(TargetType switch
     {
-        "Connector" => "PackageConnectorType",
-        "Theme" => "Theme",
+        ConnectorTarget => "PackageConnectorType",
+        ThemeTarget => ThemeTarget,
         _ => "Overlay"
     });
     public DelegateCommand InstallCommand { get; }
@@ -428,8 +433,8 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
             Installed = true;
             SetStatus(TargetType switch
             {
-                "Connector" => "PackageConnectorInstalled",
-                "Theme" => "PackageThemeInstalled",
+                ConnectorTarget => "PackageConnectorInstalled",
+                ThemeTarget => "PackageThemeInstalled",
                 _ => "PackageOverlayInstalled"
             });
         }

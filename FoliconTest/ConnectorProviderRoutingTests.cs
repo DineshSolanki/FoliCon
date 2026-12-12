@@ -16,6 +16,8 @@ public sealed class ConnectorProviderRoutingTests : IDisposable
 {
     private readonly DirectoryInfo _fixture = Directory.CreateTempSubdirectory("folicon-provider-routing-");
 
+    private static readonly string[] ExpectedFallbackHosts = ["first.example.test", "second.example.test"];
+
     [Theory]
     [InlineData(HttpStatusCode.OK)]
     [InlineData(HttpStatusCode.TooManyRequests)]
@@ -44,7 +46,7 @@ public sealed class ConnectorProviderRoutingTests : IDisposable
         Assert.Equal("a-first", registry.GetSearchConnectorId("fixture-comic"));
         var automatic = await registry.SearchAsync("fixture-comic", title);
         Assert.Equal("b-second", Assert.Single(automatic.Items).Reference.ConnectorId);
-        Assert.Equal(new[] { "first.example.test", "second.example.test" }, requests);
+        Assert.Equal(ExpectedFallbackHosts, requests);
 
         requests.Clear();
         var manual = await registry.SearchAsync("fixture-comic", title, preferredConnectorId: "a-first");

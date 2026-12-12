@@ -38,12 +38,13 @@ public sealed class ConnectorMarketplaceTests : IDisposable
         var events = new Prism.Events.EventAggregator();
         string? changed = null;
         events.GetEvent<ConnectorStoreChangedEvent>().Subscribe(id => changed = id);
-        var vm = new DeepLinkInstallDialogViewModel(null!, null!, null!, null!, null!, repository, store, (definition, _) =>
+        var services = new DeepLinkInstallDialogViewModel.ConnectorServices(repository, store, (definition, _) =>
         {
             Assert.Equal("https://books.example.test", definition.ApiOrigin);
             approvals++;
             return Task.FromResult(approval);
-        }, events);
+        });
+        var vm = new DeepLinkInstallDialogViewModel(null!, null!, null!, null!, null!, services, events);
 
         vm.OnDialogOpened(new DialogParameters
         {
