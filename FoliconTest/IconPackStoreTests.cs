@@ -93,6 +93,47 @@ public sealed class IconPackStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadRepairsAnIncompleteSnapshotAndSearchPrefersItOverAnUnavailableNewRevision()
+    {
+        var catalogIndex = Index;
+        var archives = 0;
+        using var client = new HttpClient(new TestHandler(uri =>
+        {
+            if (uri.Host == "codeload.github.com")
+            {
+                archives++;
+                return Archive();
+            }
+            return uri.Host == "store.example" ? Catalog(catalogIndex) : null;
+        }));
+        var store = new IconPackStore(client, new Uri("https://store.example/catalog.json"), _root);
+        await store.DownloadOfflineAsync(Pack, CancellationToken.None);
+        var snapshotFile = Assert.Single(Directory.EnumerateFiles(_root, "snapshot.json", SearchOption.AllDirectories));
+        File.Delete(snapshotFile);
+        Assert.Empty(store.GetOffline());
+
+        await store.DownloadOfflineAsync(Pack, CancellationToken.None);
+        Assert.Equal(2, archives);
+        Assert.Equal(Latest, Assert.Single(store.GetOffline()).Revision);
+
+        catalogIndex = Index with { Revision = new string('a', 40) };
+        var fallback = Assert.Single(await store.GetSearchPacksAsync(CancellationToken.None));
+        Assert.Equal(Latest, fallback.Revision);
+        Assert.True(File.Exists(await store.RenderAsync(fallback, fallback.Icons[0], CancellationToken.None)));
+    }
+
+    [Fact]
+    public void OnlyBlankQueriesBrowseAllIcons()
+    {
+        using var client = new HttpClient();
+        var store = new IconPackStore(client, new Uri("https://store.example/catalog.json"), _root);
+        var icons = new IconPackConnector(store, Index).Items;
+
+        Assert.Equal(2, IconPackConnector.Search(icons, " ").Items.Count);
+        Assert.Empty(IconPackConnector.Search(icons, "🎮").Items);
+    }
+
+    [Fact]
     public void RendererRejectsExternalEntities()
     {
         Directory.CreateDirectory(_root);
@@ -102,7 +143,7 @@ public sealed class IconPackStoreTests : IDisposable
         Assert.False(File.Exists(target));
     }
 
-    private static HttpContent Catalog(params IconPackSnapshot[] index) => Json(new IconPackCatalog(1, [Pack], index));
+    private static StringContent Catalog(params IconPackSnapshot[] index) => Json(new IconPackCatalog(1, [Pack], index));
 
     private static StringContent Json<T>(T value) => new(JsonSerializer.Serialize(value, JsonOptions));
 

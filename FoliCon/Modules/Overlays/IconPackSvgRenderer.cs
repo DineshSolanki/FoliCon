@@ -118,7 +118,7 @@ internal static class IconPackSvgRenderer
         var costs = new Dictionary<XElement, int>();
         Visit(root, 0);
 
-        int Visit(XElement node, int depth)
+        void Visit(XElement node, int depth)
         {
             if (depth > 100 || !current.Add(node))
             {
@@ -131,7 +131,8 @@ internal static class IconPackSvgRenderer
                     .SelectMany(id => ids[id[1..]]);
                 foreach (var target in node.Elements().Concat(targets))
                 {
-                    cost += Visit(target, depth + 1);
+                    Visit(target, depth + 1);
+                    cost += costs[target];
                     if (cost > 20_000)
                     {
                         throw new InvalidDataException("The SVG expands to too many elements.");
@@ -140,7 +141,6 @@ internal static class IconPackSvgRenderer
                 costs[node] = cost;
             }
             current.Remove(node);
-            return cost;
         }
     }
 

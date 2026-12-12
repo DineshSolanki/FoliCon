@@ -58,6 +58,7 @@ internal sealed class FolderIconAssignment
             {
                 throw new IOException("The folder settings have changed since the icon was applied.");
             }
+            _original.RestoreAttributes(_folder);
         }
         else
         {
@@ -126,12 +127,20 @@ internal sealed class FolderIconAssignment
                     {
                         File.Move(staging, path);
                     }
-                    File.SetAttributes(path, IniAttributes);
                 }
                 finally
                 {
                     File.Delete(staging);
                 }
+            }
+            RestoreAttributes(folder);
+        }
+
+        internal void RestoreAttributes(string folder)
+        {
+            if (Contents != null)
+            {
+                File.SetAttributes(Path.Combine(folder, "desktop.ini"), IniAttributes);
             }
             File.SetAttributes(folder, (File.GetAttributes(folder) & ~ShellFolderFlags) | FolderFlags);
         }

@@ -192,7 +192,7 @@ public sealed class ConnectorStoreViewModel : BindableBase
         }
     }
 
-    private void RefreshEntries()
+    internal void RefreshEntries()
     {
         var installed = _store.ReadInstallations().ToDictionary(item => item.Id, StringComparer.Ordinal);
         var catalog = _catalog

@@ -2165,4 +2165,27 @@
   <data name="CustomIconPackChooseFailed" xml:space="preserve"><value>फ़ोल्डर का आइकन नहीं चुना जा सका।</value></data>
   <data name="CustomIconPackAssigned" xml:space="preserve"><value>{1} के लिए {0} आइकन चुना गया।</value></data>
   <data name="CustomIconPackLoadFailed" xml:space="preserve"><value>आइकन पैक लोड नहीं हो सके।</value></data>
+  <data name="CustomIconPackUnassigned" xml:space="preserve"><value>कोई आइकन नहीं दिया गया</value></data>
+  <data name="CustomIconPackChooseParent" xml:space="preserve"><value>पहले मुख्य फ़ोल्डर चुनें।</value></data>
+  <data name="CustomIconPackMatching" xml:space="preserve"><value>फ़ोल्डर के नाम मिलाए जा रहे हैं…</value></data>
+  <data name="CustomIconPackMatchFailed" xml:space="preserve"><value>फ़ोल्डर के नामों का मिलान पूरा नहीं हो सका।</value></data>
+  <data name="CustomIconPackMatchNone" xml:space="preserve"><value>{1} में से {0} फ़ोल्डरों को आइकन मिला। बाकी फ़ोल्डरों के लिए आइकन चुनें।</value></data>
+  <data name="CustomIconPackMatchCount" xml:space="preserve"><value>{0} फ़ोल्डर मिले। {2} में से {1} फ़ोल्डरों को आइकन मिला।</value></data>
+  <data name="CustomIconPackAssignBeforeApply" xml:space="preserve"><value>लागू करने से पहले कम से कम एक आइकन चुनें।</value></data>
+  <data name="CustomIconPackApplying" xml:space="preserve"><value>चुने गए फ़ोल्डर आइकन लागू हो रहे हैं…</value></data>
+  <data name="CustomIconPackApplyFailed" xml:space="preserve"><value>चुने गए आइकन लागू करने का काम पूरा नहीं हो सका।</value></data>
+  <data name="CustomIconPackApplied" xml:space="preserve"><value>{0} फ़ोल्डर आइकन लागू किए गए।</value></data>
+  <data name="CustomIconPackAppliedPartial" xml:space="preserve"><value>{0} फ़ोल्डर आइकन लागू किए गए। {1} लागू नहीं हो सके।</value></data>
+  <data name="CustomIconPackUndoing" xml:space="preserve"><value>आइकन में किए गए बदलाव वापस लिए जा रहे हैं…</value></data>
+  <data name="CustomIconPackUndoFailed" xml:space="preserve"><value>आइकन में किए गए बदलाव पूरी तरह वापस नहीं लिए जा सके।</value></data>
+  <data name="CustomIconPackRestored" xml:space="preserve"><value>{0} फ़ोल्डर बहाल किए गए।</value></data>
+  <data name="CustomIconPackRestoredPartial" xml:space="preserve"><value>{0} फ़ोल्डर बहाल किए गए। {1} बहाल नहीं हो सके।</value></data>
+  <data name="CustomIconPackCanceled" xml:space="preserve"><value>रद्द किया गया।</value></data>
+  <data name="CustomIconPackInstructions" xml:space="preserve"><value>नाम से फ़ोल्डर मिलाएँ और फिर चुने गए आइकन की समीक्षा करें।</value></data>
+  <data name="CustomIconLocalFiles" xml:space="preserve"><value>स्थानीय फ़ाइलें</value></data>
+  <data name="CustomIconPackAssignments" xml:space="preserve"><value>फ़ोल्डरों के लिए चुने गए आइकन</value></data>
+  <data name="CustomIconPackMatch" xml:space="preserve"><value>फ़ोल्डर के नाम से मिलाएँ</value></data>
+  <data name="CustomIconPackName" xml:space="preserve"><value>आइकन पैक</value></data>
+  <data name="CustomIconPackClear" xml:space="preserve"><value>हटाएँ</value></data>
+  <data name="CustomIconPackLoad" xml:space="preserve"><value>पैक लोड करें</value></data>
 </root>

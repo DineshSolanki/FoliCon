@@ -1,6 +1,8 @@
 ﻿#nullable enable
 
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
 using FoliCon.Modules.Connectors;
 using Json = System.Text.Json.JsonSerializer;
 
@@ -18,6 +20,7 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
 {
     private const int MaxSvgBytes = 4 * 1024 * 1024;
     private const int MaxArchiveBytes = 64 * 1024 * 1024;
+    private static readonly Lock OfflinePublishGate = new();
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -65,11 +68,13 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
 
     internal async Task<IconPackSnapshot[]> GetSearchPacksAsync(CancellationToken token)
     {
+        using var refreshBudget = CancellationTokenSource.CreateLinkedTokenSource(token);
+        refreshBudget.CancelAfter(TimeSpan.FromSeconds(8));
         var offline = GetOffline().ToDictionary(snapshot => snapshot.Pack.Id, StringComparer.Ordinal);
         IconPackCatalog catalog;
         try
         {
-            catalog = await ReadCatalogAsync(token).ConfigureAwait(false);
+            catalog = await ReadCatalogAsync(refreshBudget.Token).ConfigureAwait(false);
         }
         catch (Exception ex) when (Recoverable(ex, token))
         {
@@ -86,22 +91,26 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
         Exception? failure = null;
         foreach (var pack in catalog.IconPacks)
         {
+            token.ThrowIfCancellationRequested();
             offline.Remove(pack.Id, out var stored);
             var index = catalog.Index?.FirstOrDefault(snapshot => snapshot.Pack.Id == pack.Id);
+            var fallback = stored ?? index;
             try
             {
-                result.Add(await ResolveAsync(pack, index ?? stored, token).ConfigureAwait(false));
+                refreshBudget.Token.ThrowIfCancellationRequested();
+                result.Add(await ResolveAsync(pack, index ?? stored, refreshBudget.Token).ConfigureAwait(false));
             }
             catch (Exception ex) when (Recoverable(ex, token))
             {
                 failure = ex;
-                if ((index ?? stored) is { } fallback)
+                if (fallback != null)
                 {
                     result.Add(fallback);
                 }
-                Logger.Warn(ex, "Could not refresh icon pack {Pack}", pack.Id);
+                Logger.Debug(ex, "Could not refresh icon pack {Pack}", pack.Id);
             }
         }
+        token.ThrowIfCancellationRequested();
         result.AddRange(offline.Values);
         if (result.Count == 0 && failure != null)
         {
@@ -120,7 +129,7 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
         }
 
         return Directory.EnumerateDirectories(directory)
-            .Select(pack => Directory.EnumerateDirectories(pack).Where(path => IsSha(Path.GetFileName(path)))
+            .Select(pack => Directory.EnumerateDirectories(pack).Where(path => IsOfflineDirectoryName(Path.GetFileName(path)))
                 .OrderByDescending(Directory.GetLastWriteTimeUtc)
                 .Select(ReadOffline).OfType<IconPackSnapshot>().FirstOrDefault())
             .OfType<IconPackSnapshot>().ToArray();
@@ -140,10 +149,9 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
             snapshot = catalog.Index?.FirstOrDefault(index => index.Pack == pack) ?? throw new IOException(
                 "The icon pack has no verified revision to download.", ex);
         }
-        var destination = OfflinePath(snapshot);
-        if (ReadOffline(destination) != null)
+        if (FindMatchingOfflineDirectory(snapshot) is { } directory)
         {
-            Directory.SetLastWriteTimeUtc(destination, DateTime.UtcNow);
+            Directory.SetLastWriteTimeUtc(directory, DateTime.UtcNow);
             return snapshot;
         }
 
@@ -159,17 +167,19 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
 
     internal async Task<string> RenderAsync(IconPackSnapshot snapshot, IconPackItem icon, CancellationToken token)
     {
-        var directory = Path.Combine(root, "rendered", snapshot.Pack.Id, snapshot.Revision);
-        var target = Path.Combine(directory, $"{icon.Id}.png");
+        var artwork = ArtworkUri(snapshot, icon);
+        var directory = Path.Combine(root, "rendered", snapshot.Pack.Id);
+        var target = Path.Combine(directory, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(artwork.AbsoluteUri))) + ".png");
         if (File.Exists(target))
         {
             return target;
         }
 
-        var local = Path.Combine(OfflinePath(snapshot), $"{icon.Id}.svg");
+        var offline = FindMatchingOfflineDirectory(snapshot);
+        var local = offline == null ? null : Path.Combine(offline, $"{icon.Id}.svg");
         var svg = File.Exists(local)
-            ? await File.ReadAllBytesAsync(local, token).ConfigureAwait(false)
-            : await DownloadAsync(ArtworkUri(snapshot, icon), MaxSvgBytes, token).ConfigureAwait(false);
+            ? await File.ReadAllBytesAsync(local!, token).ConfigureAwait(false)
+            : await DownloadAsync(artwork, MaxSvgBytes, token).ConfigureAwait(false);
         Directory.CreateDirectory(directory);
         await Task.Run(() => IconPackSvgRenderer.Render(svg, target), token).ConfigureAwait(false);
         return target;
@@ -256,11 +266,7 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
             SaveAsset(source.LicenseFile, "LICENSE", 256 * 1024);
             SaveAsset(source.CreditsFile, "CREDITS.md", 256 * 1024);
             File.WriteAllBytes(Path.Combine(staging, "snapshot.json"), Json.SerializeToUtf8Bytes(snapshot, JsonOptions));
-            token.ThrowIfCancellationRequested();
-            if (!Directory.Exists(destination))
-            {
-                Directory.Move(staging, destination);
-            }
+            PublishOfflineSnapshot(destination, staging, token);
 
             void SaveAsset(string sourcePath, string filename, int limit)
             {
@@ -284,6 +290,25 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
         }
     }
 
+    private void PublishOfflineSnapshot(string destination, string staging, CancellationToken token)
+    {
+        lock (OfflinePublishGate)
+        {
+            token.ThrowIfCancellationRequested();
+            if (ReadOffline(destination) != null)
+            {
+                return;
+            }
+
+            // The complete snapshot is staged before repairing an incomplete managed cache entry.
+            if (Directory.Exists(destination))
+            {
+                Directory.Delete(destination, recursive: true);
+            }
+            Directory.Move(staging, destination);
+        }
+    }
+
     private IconPackSnapshot? ReadOffline(string path)
     {
         var file = Path.Combine(path, "snapshot.json");
@@ -295,7 +320,12 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
         {
             using var stream = File.OpenRead(file);
             var snapshot = Json.Deserialize<IconPackSnapshot>(stream, JsonOptions);
-            return IsSnapshot(snapshot) && OfflinePath(snapshot!) == path ? snapshot : null;
+            if (!IsSnapshot(snapshot) || (OfflinePath(snapshot!) != path && LegacyOfflinePath(snapshot!) != path))
+            {
+                return null;
+            }
+            return snapshot!.Icons.All(icon => File.Exists(Path.Combine(path, $"{icon.Id}.svg"))) &&
+                File.Exists(Path.Combine(path, "LICENSE")) && File.Exists(Path.Combine(path, "CREDITS.md")) ? snapshot : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
@@ -304,7 +334,26 @@ internal sealed partial class IconPackStore(HttpClient client, Uri catalogUri, s
         }
     }
 
+    private string? FindMatchingOfflineDirectory(IconPackSnapshot snapshot)
+    {
+        var path = OfflinePath(snapshot);
+        if (ReadOffline(path) != null)
+        {
+            return path;
+        }
+        var legacy = LegacyOfflinePath(snapshot);
+        var existing = ReadOffline(legacy);
+        return existing != null && existing.Pack == snapshot.Pack && existing.Icons.SequenceEqual(snapshot.Icons) ? legacy : null;
+    }
+
+    private static bool IsOfflineDirectoryName(string name) =>
+        IsSha(name) || name is { Length: 105 } && name[40] == '-' &&
+        IsSha(name[..40]) && name.AsSpan(41).IndexOfAnyExcept("0123456789abcdef") == -1;
+
     private string OfflinePath(IconPackSnapshot snapshot) =>
+        $"{LegacyOfflinePath(snapshot)}-{Convert.ToHexStringLower(SHA256.HashData(Json.SerializeToUtf8Bytes(snapshot, JsonOptions)))}";
+
+    private string LegacyOfflinePath(IconPackSnapshot snapshot) =>
         Path.Combine(root, "offline", snapshot.Pack.Id, snapshot.Revision);
 
     private async Task<T> ReadJsonAsync<T>(Uri uri, int limit, CancellationToken token) =>

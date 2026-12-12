@@ -2165,4 +2165,27 @@
   <data name="CustomIconPackChooseFailed" xml:space="preserve"><value>Не удалось выбрать значок для папки.</value></data>
   <data name="CustomIconPackAssigned" xml:space="preserve"><value>Значок «{0}» назначен папке «{1}».</value></data>
   <data name="CustomIconPackLoadFailed" xml:space="preserve"><value>Не удалось загрузить пакеты значков.</value></data>
+  <data name="CustomIconPackUnassigned" xml:space="preserve"><value>Значок не назначен</value></data>
+  <data name="CustomIconPackChooseParent" xml:space="preserve"><value>Сначала выберите родительскую папку.</value></data>
+  <data name="CustomIconPackMatching" xml:space="preserve"><value>Поиск совпадений по именам папок…</value></data>
+  <data name="CustomIconPackMatchFailed" xml:space="preserve"><value>Не удалось завершить поиск по именам папок.</value></data>
+  <data name="CustomIconPackMatchNone" xml:space="preserve"><value>Значки назначены для {0} из {1} папок. Выберите значки для оставшихся папок.</value></data>
+  <data name="CustomIconPackMatchCount" xml:space="preserve"><value>Найдено совпадений: {0}. Значки назначены для {1} из {2} папок.</value></data>
+  <data name="CustomIconPackAssignBeforeApply" xml:space="preserve"><value>Назначьте хотя бы один значок перед применением.</value></data>
+  <data name="CustomIconPackApplying" xml:space="preserve"><value>Применение назначенных значков…</value></data>
+  <data name="CustomIconPackApplyFailed" xml:space="preserve"><value>Не удалось завершить применение значков.</value></data>
+  <data name="CustomIconPackApplied" xml:space="preserve"><value>Применено значков папок: {0}.</value></data>
+  <data name="CustomIconPackAppliedPartial" xml:space="preserve"><value>Применено значков папок: {0}. Не удалось применить: {1}.</value></data>
+  <data name="CustomIconPackUndoing" xml:space="preserve"><value>Отмена назначения значков…</value></data>
+  <data name="CustomIconPackUndoFailed" xml:space="preserve"><value>Не удалось завершить отмену назначения значков.</value></data>
+  <data name="CustomIconPackRestored" xml:space="preserve"><value>Восстановлено папок: {0}.</value></data>
+  <data name="CustomIconPackRestoredPartial" xml:space="preserve"><value>Восстановлено папок: {0}. Не удалось восстановить: {1}.</value></data>
+  <data name="CustomIconPackCanceled" xml:space="preserve"><value>Отменено.</value></data>
+  <data name="CustomIconPackInstructions" xml:space="preserve"><value>Подберите значки по именам папок и проверьте назначения.</value></data>
+  <data name="CustomIconLocalFiles" xml:space="preserve"><value>Локальные файлы</value></data>
+  <data name="CustomIconPackAssignments" xml:space="preserve"><value>Назначение значков папкам</value></data>
+  <data name="CustomIconPackMatch" xml:space="preserve"><value>Подобрать по имени папки</value></data>
+  <data name="CustomIconPackName" xml:space="preserve"><value>Пакет значков</value></data>
+  <data name="CustomIconPackClear" xml:space="preserve"><value>Очистить</value></data>
+  <data name="CustomIconPackLoad" xml:space="preserve"><value>Загрузить пакеты</value></data>
 </root>

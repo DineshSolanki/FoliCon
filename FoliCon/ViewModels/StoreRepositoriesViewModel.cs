@@ -54,9 +54,31 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
             if (SetProperty(ref field, value))
             {
                 RaisePropertyChanged(nameof(ShowExternalPane));
+                RaisePropertyChanged(nameof(VisiblePackages));
             }
         }
     } = [];
+    public IReadOnlyList<ExternalStorePackage> VisiblePackages =>
+        _category == StorePackageKind.Theme && !string.IsNullOrWhiteSpace(ThemeSearch)
+            ? Packages.Where(PackageMatchesThemeSearch).ToArray()
+            : Packages;
+
+    internal string ThemeSearch
+    {
+        get;
+        set
+        {
+            if (SetProperty(ref field, value.Trim()))
+            {
+                RaisePropertyChanged(nameof(VisiblePackages));
+            }
+        }
+    } = "";
+
+    private bool PackageMatchesThemeSearch(ExternalStorePackage package) =>
+        package.Name.Contains(ThemeSearch, StringComparison.CurrentCultureIgnoreCase) ||
+        package.Author?.Contains(ThemeSearch, StringComparison.CurrentCultureIgnoreCase) == true ||
+        package.Description?.Contains(ThemeSearch, StringComparison.CurrentCultureIgnoreCase) == true;
     public string Status { get; private set => SetProperty(ref field, value); } = "";
     public string SettingsStatus { get; private set => SetProperty(ref field, value); } = "";
     public bool IsDownloading
@@ -137,6 +159,7 @@ internal sealed class StoreRepositoriesViewModel : BindableBase
     {
         _category = category;
         RaisePropertyChanged(nameof(PackageActionLabel));
+        RaisePropertyChanged(nameof(VisiblePackages));
         _ = RefreshAsync();
     }
 

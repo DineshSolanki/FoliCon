@@ -44,10 +44,7 @@ internal sealed class IconPackStoreViewModel : BindableBase
             try
             {
                 _offline = await Task.Run(_store.GetOffline, token);
-                if (_offline.Count > 0)
-                {
-                    RefreshPacks();
-                }
+                RefreshPacks();
             }
             catch (Exception ex) when (IconPackStore.Recoverable(ex, CancellationToken.None))
             {
@@ -72,7 +69,7 @@ internal sealed class IconPackStoreViewModel : BindableBase
             await _store.DownloadOfflineAsync(entry, token);
             _offline = await Task.Run(_store.GetOffline, token);
             token.ThrowIfCancellationRequested();
-            RefreshPacks(entry.Id);
+            RefreshPacks();
             StatusMessage = LangProvider.GetLang("StoreRepositoriesDownloaded");
         });
     }
@@ -104,9 +101,9 @@ internal sealed class IconPackStoreViewModel : BindableBase
         }
     }
 
-    private void RefreshPacks(string? selectedId = null)
+    private void RefreshPacks()
     {
-        selectedId ??= SelectedPack?.Entry.Id;
+        var selectedId = SelectedPack?.Entry.Id;
         var offline = _offline.ToDictionary(pack => pack.Pack.Id);
         var cards = new List<IconPackCard>();
         foreach (var entry in _catalog)

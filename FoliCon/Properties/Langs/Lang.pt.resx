@@ -2164,4 +2164,27 @@ e renovar o cache dos Ícones?</value>
   <data name="CustomIconPackChooseFailed" xml:space="preserve"><value>Não foi possível selecionar o ícone da pasta.</value></data>
   <data name="CustomIconPackAssigned" xml:space="preserve"><value>Foi atribuído {0} a {1}.</value></data>
   <data name="CustomIconPackLoadFailed" xml:space="preserve"><value>Não foi possível carregar os pacotes de ícones.</value></data>
+  <data name="CustomIconPackUnassigned" xml:space="preserve"><value>Nenhum ícone atribuído</value></data>
+  <data name="CustomIconPackChooseParent" xml:space="preserve"><value>Selecione primeiro uma pasta principal.</value></data>
+  <data name="CustomIconPackMatching" xml:space="preserve"><value>A procurar correspondências por nome…</value></data>
+  <data name="CustomIconPackMatchFailed" xml:space="preserve"><value>Não foi possível concluir a pesquisa por nome.</value></data>
+  <data name="CustomIconPackMatchNone" xml:space="preserve"><value>{0} de {1} pastas têm ícone atribuído. Escolha um ícone para as restantes.</value></data>
+  <data name="CustomIconPackMatchCount" xml:space="preserve"><value>Foram encontradas {0} correspondências. Ícones atribuídos a {1} de {2} pastas.</value></data>
+  <data name="CustomIconPackAssignBeforeApply" xml:space="preserve"><value>Atribua pelo menos um ícone antes de aplicar.</value></data>
+  <data name="CustomIconPackApplying" xml:space="preserve"><value>A aplicar os ícones atribuídos…</value></data>
+  <data name="CustomIconPackApplyFailed" xml:space="preserve"><value>Não foi possível concluir a aplicação dos ícones atribuídos.</value></data>
+  <data name="CustomIconPackApplied" xml:space="preserve"><value>Foram aplicados {0} ícones de pasta.</value></data>
+  <data name="CustomIconPackAppliedPartial" xml:space="preserve"><value>Foram aplicados {0} ícones de pasta. Não foi possível aplicar {1}.</value></data>
+  <data name="CustomIconPackUndoing" xml:space="preserve"><value>A anular as atribuições de ícones…</value></data>
+  <data name="CustomIconPackUndoFailed" xml:space="preserve"><value>Não foi possível concluir a anulação das atribuições.</value></data>
+  <data name="CustomIconPackRestored" xml:space="preserve"><value>Foram restauradas {0} pastas.</value></data>
+  <data name="CustomIconPackRestoredPartial" xml:space="preserve"><value>Foram restauradas {0} pastas. Não foi possível restaurar {1}.</value></data>
+  <data name="CustomIconPackCanceled" xml:space="preserve"><value>Cancelado.</value></data>
+  <data name="CustomIconPackInstructions" xml:space="preserve"><value>Encontre correspondências pelo nome da pasta e reveja os ícones atribuídos.</value></data>
+  <data name="CustomIconLocalFiles" xml:space="preserve"><value>Ficheiros locais</value></data>
+  <data name="CustomIconPackAssignments" xml:space="preserve"><value>Ícones atribuídos às pastas</value></data>
+  <data name="CustomIconPackMatch" xml:space="preserve"><value>Procurar pelo nome da pasta</value></data>
+  <data name="CustomIconPackName" xml:space="preserve"><value>Pacote de ícones</value></data>
+  <data name="CustomIconPackClear" xml:space="preserve"><value>Limpar</value></data>
+  <data name="CustomIconPackLoad" xml:space="preserve"><value>Carregar pacotes</value></data>
 </root>

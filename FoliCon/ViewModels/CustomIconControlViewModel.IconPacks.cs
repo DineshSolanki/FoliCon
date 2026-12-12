@@ -17,7 +17,7 @@ public partial class CustomIconControlViewModel
     {
         public string FolderName { get; } = folderName;
         internal ConnectorMedia? Artwork { get; private set; }
-        public string IconName => Artwork?.Title ?? "No icon assigned";
+        public string IconName => Artwork?.Title ?? LangProvider.GetLang("CustomIconPackUnassigned");
         public bool HasIcon => Artwork != null;
         public string? PreviewPath { get; private set => SetProperty(ref field, value); }
 
@@ -43,9 +43,16 @@ public partial class CustomIconControlViewModel
             RaisePropertyChanged(nameof(BusyContent));
             if (value)
             {
-                KeepExactOnly = false;
+                if (KeepExactOnly)
+                {
+                    KeepExactOnly = false;
+                }
                 SyncIconPackAssignments();
                 _ = LoadIconPacksAsync();
+            }
+            if (Directory.Exists(SelectedDirectory))
+            {
+                Directories = new ObservableCollection<string>(FileUtils.GetFolderNames(SelectedDirectory, value));
             }
         }
     }
@@ -126,24 +133,28 @@ public partial class CustomIconControlViewModel
         }
         if (IconPackAssignments.Count == 0)
         {
-            IconPackStatus = "Choose a parent folder first.";
+            IconPackStatus = LangProvider.GetLang("CustomIconPackChooseParent");
             return;
         }
 
         var unmatched = IconPackAssignments.Where(item => !item.HasIcon).ToArray();
-        await RunPackOperationAsync("Matching folder names…", "Could not finish matching folder names.", async token =>
+        await RunPackOperationAsync(LangProvider.GetLang("CustomIconPackMatching"),
+            LangProvider.GetLang("CustomIconPackMatchFailed"), async token =>
         {
             var added = 0;
             foreach (var row in unmatched)
             {
                 token.ThrowIfCancellationRequested();
                 var found = await SearchPackAsync(row.FolderName, pack.Id, token);
-                if (found.Status == ConnectorSearchStatus.RateLimited)
+                if (found.Status is not (ConnectorSearchStatus.Found or ConnectorSearchStatus.Empty))
                 {
-                    IconPackStatus = $"{pack.Name} is rate limiting searches. {added} folders matched so far.";
+                    IconPackStatus = PosterSearchStatusMessage.Get(found, row.FolderName, _iconPackConnectors);
                     return;
                 }
-                added += await AssignExactMatchAsync(row, found.Items, token);
+                if (found.NextPage == null)
+                {
+                    added += await AssignExactMatchAsync(row, found.Items, token);
+                }
                 Index++;
                 if (Index % 32 == 0)
                 {
@@ -152,8 +163,9 @@ public partial class CustomIconControlViewModel
             }
 
             var assigned = IconPackAssignments.Count(item => item.HasIcon);
-            IconPackStatus = added == 0 ? $"{assigned} of {IconPackAssignments.Count} folders assigned. Choose an icon for any remaining folder." :
-                $"Matched {added} folders. {assigned} of {IconPackAssignments.Count} assigned.";
+            IconPackStatus = added == 0
+                ? LangProvider.GetLang("CustomIconPackMatchNone").Format(assigned, IconPackAssignments.Count)
+                : LangProvider.GetLang("CustomIconPackMatchCount").Format(added, assigned, IconPackAssignments.Count);
         }, unmatched.Length);
     }
 
@@ -267,7 +279,7 @@ public partial class CustomIconControlViewModel
             .Select(row => (Folder: Path.Combine(SelectedDirectory!, row.FolderName), Artwork: row.Artwork!)).ToArray();
         if (assignments.Length == 0)
         {
-            IconPackStatus = "Assign at least one icon before applying.";
+            IconPackStatus = LangProvider.GetLang("CustomIconPackAssignBeforeApply");
             return;
         }
 
@@ -275,7 +287,8 @@ public partial class CustomIconControlViewModel
         var workflow = _iconPackConnectors.CaptureWorkflow();
         try
         {
-            await RunPackOperationAsync("Applying icon pack assignments…", "Could not finish applying icon pack assignments.", async token =>
+            await RunPackOperationAsync(LangProvider.GetLang("CustomIconPackApplying"),
+                LangProvider.GetLang("CustomIconPackApplyFailed"), async token =>
             {
                 var failures = 0;
                 foreach (var (folder, artwork) in assignments)
@@ -295,8 +308,9 @@ public partial class CustomIconControlViewModel
                     }
                     Index++;
                 }
-                IconPackStatus = failures == 0 ? $"Applied {applied.Count} folder icons." :
-                    $"Applied {applied.Count} folder icons. {failures} could not be applied.";
+                IconPackStatus = failures == 0
+                    ? LangProvider.GetLang("CustomIconPackApplied").Format(applied.Count)
+                    : LangProvider.GetLang("CustomIconPackAppliedPartial").Format(applied.Count, failures);
             }, assignments.Length);
         }
         finally
@@ -314,7 +328,8 @@ public partial class CustomIconControlViewModel
     private async Task UndoIconPacksAsync()
     {
         var undone = 0;
-        await RunPackOperationAsync("Undoing icon pack assignments…", "Could not finish undoing icon pack assignments.", async token =>
+        await RunPackOperationAsync(LangProvider.GetLang("CustomIconPackUndoing"),
+            LangProvider.GetLang("CustomIconPackUndoFailed"), async token =>
         {
             foreach (var change in _iconPackUndo.ToArray())
             {
@@ -331,8 +346,9 @@ public partial class CustomIconControlViewModel
                 }
                 Index++;
             }
-            IconPackStatus = _iconPackUndo.Count == 0 ? $"Restored {undone} folders." :
-                $"Restored {undone} folders. {_iconPackUndo.Count} could not be restored.";
+            IconPackStatus = _iconPackUndo.Count == 0
+                ? LangProvider.GetLang("CustomIconPackRestored").Format(undone)
+                : LangProvider.GetLang("CustomIconPackRestoredPartial").Format(undone, _iconPackUndo.Count);
         }, _iconPackUndo.Count);
         IsUndoEnable = _iconPackUndo.Count > 0;
     }
@@ -355,7 +371,7 @@ public partial class CustomIconControlViewModel
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            IconPackStatus = "Canceled.";
+            IconPackStatus = LangProvider.GetLang("CustomIconPackCanceled");
         }
         catch (Exception ex)
         {

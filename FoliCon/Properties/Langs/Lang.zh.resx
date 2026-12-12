@@ -164,7 +164,7 @@
     <value>Browse Icons/Drop here</value>
   </data>
   <data name="Cancel" xml:space="preserve">
-    <value>??</value>
+    <value>取消</value>
   </data>
   <data name="ChangeLanguage" xml:space="preserve">
     <value>Change Language</value>
@@ -188,7 +188,7 @@
     <value>Closing Application</value>
   </data>
   <data name="Confirm" xml:space="preserve">
-    <value>??</value>
+    <value>确认</value>
   </data>
   <data name="ConfirmExplorerRestart" xml:space="preserve">
     <value>Confirm Explorer Restart</value>
@@ -200,16 +200,16 @@
     <value>Confirm Media Info files deletion</value>
   </data>
   <data name="ConfirmToOpenFolder" xml:space="preserve">
-    <value>?????????????</value>
+    <value>点击“确认”以打开文件夹。</value>
   </data>
   <data name="CreateIconsWithFoliCon" xml:space="preserve">
     <value>Create icons with FoliCon</value>
   </data>
   <data name="CreatingIcons" xml:space="preserve">
-    <value>???????</value>
+    <value>正在创建图标…</value>
   </data>
   <data name="CustomIconSetter" xml:space="preserve">
-    <value>???????</value>
+    <value>自定义图标设置</value>
   </data>
   <data name="CustomRating" xml:space="preserve">
     <value>Custom rating: </value>
@@ -341,7 +341,7 @@ and it can fetch 'Games,Movies, and shows' and almost any media folder icons.</v
     <value>Hindi</value>
   </data>
   <data name="IconCreated" xml:space="preserve">
-    <value>?????</value>
+    <value>图标已创建</value>
   </data>
   <data name="IconCreatedWithCount" xml:space="preserve">
     <value>{0} Icon created</value>
@@ -353,7 +353,7 @@ and it can fetch 'Games,Movies, and shows' and almost any media folder icons.</v
     <value>Icon Mode</value>
   </data>
   <data name="IconReloadMayTakeTime" xml:space="preserve">
-    <value>???????????????</value>
+    <value>重新加载图标可能需要一些时间。</value>
   </data>
   <data name="Icons" xml:space="preserve">
     <value>Icons</value>
@@ -405,16 +405,16 @@ and it can fetch 'Games,Movies, and shows' and almost any media folder icons.</v
 Changelog:{1}</value>
   </data>
   <data name="NoFolderOrIconAlready" xml:space="preserve">
-    <value>??????????????????</value>
+    <value>未选择文件夹，或这些文件夹已有图标。</value>
   </data>
   <data name="NoFoldersToProcess" xml:space="preserve">
-    <value>?????????</value>
+    <value>没有可处理的文件夹</value>
   </data>
   <data name="NoIconsSelected" xml:space="preserve">
-    <value>????????</value>
+    <value>未选择任何图标。</value>
   </data>
   <data name="NoIconsToApply" xml:space="preserve">
-    <value>????????</value>
+    <value>没有可应用的图标</value>
   </data>
   <data name="NoInternet" xml:space="preserve">
     <value>Sorry, Internet is Not available.</value>
@@ -437,7 +437,7 @@ Try Searching with Other Title
  or check Search Mode</value>
   </data>
   <data name="OK" xml:space="preserve">
-    <value>??</value>
+    <value>确定</value>
   </data>
   <data name="OnlyKeepExactMatches" xml:space="preserve">
     <value>Only keep exact matches?</value>
@@ -559,7 +559,7 @@ and refresh Icon Cache?</value>
     <value>TMDB API Key :</value>
   </data>
   <data name="ToForceReload" xml:space="preserve">
-    <value>????????????????????</value>
+    <value>如需立即刷新，请点击“重启资源管理器”。</value>
   </data>
   <data name="TV" xml:space="preserve">
     <value>TV</value>
@@ -2156,4 +2156,27 @@ and refresh Icon Cache?</value>
   <data name="CustomIconPackChooseFailed" xml:space="preserve"><value>无法选择文件夹图标。</value></data>
   <data name="CustomIconPackAssigned" xml:space="preserve"><value>已将 {0} 分配给 {1}。</value></data>
   <data name="CustomIconPackLoadFailed" xml:space="preserve"><value>无法加载图标包。</value></data>
+  <data name="CustomIconPackUnassigned" xml:space="preserve"><value>未分配图标</value></data>
+  <data name="CustomIconPackChooseParent" xml:space="preserve"><value>请先选择父文件夹。</value></data>
+  <data name="CustomIconPackMatching" xml:space="preserve"><value>正在按文件夹名称匹配…</value></data>
+  <data name="CustomIconPackMatchFailed" xml:space="preserve"><value>无法完成文件夹名称匹配。</value></data>
+  <data name="CustomIconPackMatchNone" xml:space="preserve"><value>已为 {1} 个文件夹中的 {0} 个分配图标。请为其余文件夹选择图标。</value></data>
+  <data name="CustomIconPackMatchCount" xml:space="preserve"><value>匹配到 {0} 个文件夹。已为 {2} 个文件夹中的 {1} 个分配图标。</value></data>
+  <data name="CustomIconPackAssignBeforeApply" xml:space="preserve"><value>请至少分配一个图标后再应用。</value></data>
+  <data name="CustomIconPackApplying" xml:space="preserve"><value>正在应用已分配的图标…</value></data>
+  <data name="CustomIconPackApplyFailed" xml:space="preserve"><value>无法完成已分配图标的应用。</value></data>
+  <data name="CustomIconPackApplied" xml:space="preserve"><value>已应用 {0} 个文件夹图标。</value></data>
+  <data name="CustomIconPackAppliedPartial" xml:space="preserve"><value>已应用 {0} 个文件夹图标，{1} 个未能应用。</value></data>
+  <data name="CustomIconPackUndoing" xml:space="preserve"><value>正在撤销图标分配…</value></data>
+  <data name="CustomIconPackUndoFailed" xml:space="preserve"><value>无法完成图标分配的撤销。</value></data>
+  <data name="CustomIconPackRestored" xml:space="preserve"><value>已恢复 {0} 个文件夹。</value></data>
+  <data name="CustomIconPackRestoredPartial" xml:space="preserve"><value>已恢复 {0} 个文件夹，{1} 个未能恢复。</value></data>
+  <data name="CustomIconPackCanceled" xml:space="preserve"><value>已取消。</value></data>
+  <data name="CustomIconPackInstructions" xml:space="preserve"><value>按名称匹配文件夹，然后检查分配的图标。</value></data>
+  <data name="CustomIconLocalFiles" xml:space="preserve"><value>本地文件</value></data>
+  <data name="CustomIconPackAssignments" xml:space="preserve"><value>文件夹图标分配</value></data>
+  <data name="CustomIconPackMatch" xml:space="preserve"><value>按文件夹名称匹配</value></data>
+  <data name="CustomIconPackName" xml:space="preserve"><value>图标包</value></data>
+  <data name="CustomIconPackClear" xml:space="preserve"><value>清除</value></data>
+  <data name="CustomIconPackLoad" xml:space="preserve"><value>加载图标包</value></data>
 </root>

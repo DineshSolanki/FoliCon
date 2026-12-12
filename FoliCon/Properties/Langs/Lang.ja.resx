@@ -164,7 +164,7 @@
     <value>Browse Icons/Drop here</value>
   </data>
   <data name="Cancel" xml:space="preserve">
-    <value>?????</value>
+    <value>キャンセル</value>
   </data>
   <data name="ChangeLanguage" xml:space="preserve">
     <value>Change Language</value>
@@ -188,7 +188,7 @@
     <value>Closing Application</value>
   </data>
   <data name="Confirm" xml:space="preserve">
-    <value>??</value>
+    <value>確認</value>
   </data>
   <data name="ConfirmExplorerRestart" xml:space="preserve">
     <value>Confirm Explorer Restart</value>
@@ -200,16 +200,16 @@
     <value>Confirm Media Info files deletion</value>
   </data>
   <data name="ConfirmToOpenFolder" xml:space="preserve">
-    <value>???????????????????????</value>
+    <value>「確認」をクリックするとフォルダーを開きます。</value>
   </data>
   <data name="CreateIconsWithFoliCon" xml:space="preserve">
     <value>Create icons with FoliCon</value>
   </data>
   <data name="CreatingIcons" xml:space="preserve">
-    <value>?????????????</value>
+    <value>アイコンを作成しています…</value>
   </data>
   <data name="CustomIconSetter" xml:space="preserve">
-    <value>??????????</value>
+    <value>カスタムアイコン設定</value>
   </data>
   <data name="CustomRating" xml:space="preserve">
     <value>Custom rating: </value>
@@ -341,7 +341,7 @@ and it can fetch 'Games,Movies, and shows' and almost any media folder icons.</v
     <value>Hindi</value>
   </data>
   <data name="IconCreated" xml:space="preserve">
-    <value>???????????</value>
+    <value>アイコンを作成しました</value>
   </data>
   <data name="IconCreatedWithCount" xml:space="preserve">
     <value>{0} Icon created</value>
@@ -353,7 +353,7 @@ and it can fetch 'Games,Movies, and shows' and almost any media folder icons.</v
     <value>Icon Mode</value>
   </data>
   <data name="IconReloadMayTakeTime" xml:space="preserve">
-    <value>??????????????????????????</value>
+    <value>アイコンの再読み込みには時間がかかる場合があります。</value>
   </data>
   <data name="Icons" xml:space="preserve">
     <value>Icons</value>
@@ -405,16 +405,16 @@ and it can fetch 'Games,Movies, and shows' and almost any media folder icons.</v
 Changelog:{1}</value>
   </data>
   <data name="NoFolderOrIconAlready" xml:space="preserve">
-    <value>?????????????????????????????????</value>
+    <value>フォルダーが選択されていないか、すでにアイコンが設定されています。</value>
   </data>
   <data name="NoFoldersToProcess" xml:space="preserve">
-    <value>???????????????</value>
+    <value>処理するフォルダーがありません</value>
   </data>
   <data name="NoIconsSelected" xml:space="preserve">
-    <value>???????????????</value>
+    <value>アイコンが選択されていません。</value>
   </data>
   <data name="NoIconsToApply" xml:space="preserve">
-    <value>??????????????</value>
+    <value>適用するアイコンがありません</value>
   </data>
   <data name="NoInternet" xml:space="preserve">
     <value>Sorry, Internet is Not available.</value>
@@ -559,7 +559,7 @@ and refresh Icon Cache?</value>
     <value>TMDB API Key :</value>
   </data>
   <data name="ToForceReload" xml:space="preserve">
-    <value>????????????????????????????????????</value>
+    <value>すぐに反映するには、「エクスプローラーを再起動」をクリックしてください。</value>
   </data>
   <data name="TV" xml:space="preserve">
     <value>TV</value>
@@ -2156,4 +2156,27 @@ and refresh Icon Cache?</value>
   <data name="CustomIconPackChooseFailed" xml:space="preserve"><value>フォルダーのアイコンを選択できませんでした。</value></data>
   <data name="CustomIconPackAssigned" xml:space="preserve"><value>{1} に {0} を割り当てました。</value></data>
   <data name="CustomIconPackLoadFailed" xml:space="preserve"><value>アイコンパックを読み込めませんでした。</value></data>
+  <data name="CustomIconPackUnassigned" xml:space="preserve"><value>アイコンが未割り当てです</value></data>
+  <data name="CustomIconPackChooseParent" xml:space="preserve"><value>先に親フォルダーを選択してください。</value></data>
+  <data name="CustomIconPackMatching" xml:space="preserve"><value>フォルダー名を照合しています…</value></data>
+  <data name="CustomIconPackMatchFailed" xml:space="preserve"><value>フォルダー名の照合を完了できませんでした。</value></data>
+  <data name="CustomIconPackMatchNone" xml:space="preserve"><value>{1} 個中 {0} 個のフォルダーに割り当て済みです。残りのフォルダーにはアイコンを選択してください。</value></data>
+  <data name="CustomIconPackMatchCount" xml:space="preserve"><value>{0} 個のフォルダーが一致しました。{2} 個中 {1} 個に割り当て済みです。</value></data>
+  <data name="CustomIconPackAssignBeforeApply" xml:space="preserve"><value>適用する前に、少なくとも 1 つのアイコンを割り当ててください。</value></data>
+  <data name="CustomIconPackApplying" xml:space="preserve"><value>割り当てたアイコンを適用しています…</value></data>
+  <data name="CustomIconPackApplyFailed" xml:space="preserve"><value>割り当てたアイコンの適用を完了できませんでした。</value></data>
+  <data name="CustomIconPackApplied" xml:space="preserve"><value>{0} 個のフォルダーアイコンを適用しました。</value></data>
+  <data name="CustomIconPackAppliedPartial" xml:space="preserve"><value>{0} 個のフォルダーアイコンを適用し、{1} 個は適用できませんでした。</value></data>
+  <data name="CustomIconPackUndoing" xml:space="preserve"><value>アイコンの割り当てを元に戻しています…</value></data>
+  <data name="CustomIconPackUndoFailed" xml:space="preserve"><value>アイコンの割り当てをすべて元に戻せませんでした。</value></data>
+  <data name="CustomIconPackRestored" xml:space="preserve"><value>{0} 個のフォルダーを元に戻しました。</value></data>
+  <data name="CustomIconPackRestoredPartial" xml:space="preserve"><value>{0} 個のフォルダーを元に戻しました。{1} 個は元に戻せませんでした。</value></data>
+  <data name="CustomIconPackCanceled" xml:space="preserve"><value>キャンセルしました。</value></data>
+  <data name="CustomIconPackInstructions" xml:space="preserve"><value>フォルダー名で照合し、割り当てたアイコンを確認します。</value></data>
+  <data name="CustomIconLocalFiles" xml:space="preserve"><value>ローカルファイル</value></data>
+  <data name="CustomIconPackAssignments" xml:space="preserve"><value>フォルダーのアイコン割り当て</value></data>
+  <data name="CustomIconPackMatch" xml:space="preserve"><value>フォルダー名で照合</value></data>
+  <data name="CustomIconPackName" xml:space="preserve"><value>アイコンパック</value></data>
+  <data name="CustomIconPackClear" xml:space="preserve"><value>解除</value></data>
+  <data name="CustomIconPackLoad" xml:space="preserve"><value>パックを読み込む</value></data>
 </root>

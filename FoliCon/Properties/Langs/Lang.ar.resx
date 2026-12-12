@@ -2164,4 +2164,27 @@
   <data name="CustomIconPackChooseFailed" xml:space="preserve"><value>تعذّر اختيار أيقونة المجلد.</value></data>
   <data name="CustomIconPackAssigned" xml:space="preserve"><value>تم تعيين {0} لـ {1}.</value></data>
   <data name="CustomIconPackLoadFailed" xml:space="preserve"><value>تعذّر تحميل حزم الأيقونات.</value></data>
+  <data name="CustomIconPackUnassigned" xml:space="preserve"><value>لم تُعيَّن أيقونة</value></data>
+  <data name="CustomIconPackChooseParent" xml:space="preserve"><value>اختر مجلدًا رئيسيًا أولًا.</value></data>
+  <data name="CustomIconPackMatching" xml:space="preserve"><value>جارٍ مطابقة أسماء المجلدات…</value></data>
+  <data name="CustomIconPackMatchFailed" xml:space="preserve"><value>تعذّر إكمال مطابقة أسماء المجلدات.</value></data>
+  <data name="CustomIconPackMatchNone" xml:space="preserve"><value>تم تعيين أيقونات لـ {0} من {1} من المجلدات. اختر أيقونة للمجلدات المتبقية.</value></data>
+  <data name="CustomIconPackMatchCount" xml:space="preserve"><value>تمت مطابقة {0} من المجلدات. عُيّنت أيقونات لـ {1} من {2}.</value></data>
+  <data name="CustomIconPackAssignBeforeApply" xml:space="preserve"><value>عيّن أيقونة واحدة على الأقل قبل التطبيق.</value></data>
+  <data name="CustomIconPackApplying" xml:space="preserve"><value>جارٍ تطبيق الأيقونات المعيّنة…</value></data>
+  <data name="CustomIconPackApplyFailed" xml:space="preserve"><value>تعذّر إكمال تطبيق الأيقونات المعيّنة.</value></data>
+  <data name="CustomIconPackApplied" xml:space="preserve"><value>تم تطبيق {0} من أيقونات المجلدات.</value></data>
+  <data name="CustomIconPackAppliedPartial" xml:space="preserve"><value>تم تطبيق {0} من أيقونات المجلدات. تعذّر تطبيق {1}.</value></data>
+  <data name="CustomIconPackUndoing" xml:space="preserve"><value>جارٍ التراجع عن تعيين الأيقونات…</value></data>
+  <data name="CustomIconPackUndoFailed" xml:space="preserve"><value>تعذّر إكمال التراجع عن تعيين الأيقونات.</value></data>
+  <data name="CustomIconPackRestored" xml:space="preserve"><value>تمت استعادة {0} من المجلدات.</value></data>
+  <data name="CustomIconPackRestoredPartial" xml:space="preserve"><value>تمت استعادة {0} من المجلدات. تعذّرت استعادة {1}.</value></data>
+  <data name="CustomIconPackCanceled" xml:space="preserve"><value>أُلغيَت العملية.</value></data>
+  <data name="CustomIconPackInstructions" xml:space="preserve"><value>طابق المجلدات حسب الاسم ثم راجع الأيقونات المعيّنة لها.</value></data>
+  <data name="CustomIconLocalFiles" xml:space="preserve"><value>ملفات محلية</value></data>
+  <data name="CustomIconPackAssignments" xml:space="preserve"><value>الأيقونات المعيّنة للمجلدات</value></data>
+  <data name="CustomIconPackMatch" xml:space="preserve"><value>مطابقة حسب اسم المجلد</value></data>
+  <data name="CustomIconPackName" xml:space="preserve"><value>حزمة أيقونات</value></data>
+  <data name="CustomIconPackClear" xml:space="preserve"><value>مسح</value></data>
+  <data name="CustomIconPackLoad" xml:space="preserve"><value>تحميل الحزم</value></data>
 </root>

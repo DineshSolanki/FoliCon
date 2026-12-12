@@ -19,6 +19,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
     private readonly IThemeRepositoryService _themeRepositoryService;
     private readonly IThemeStorageService _themeStorageService;
     private readonly IThemeParser _themeParser;
+    private readonly SubscriptionToken? _connectorStoreSubscription;
 
     // Theme Preview Memento Snapshot
     private ThemeStateSnapshot? _previewSnapshot;
@@ -49,6 +50,8 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         };
         ConnectorsViewModel = new ConnectorStoreViewModel(ConnectorRepository.ForCurrentApp(), ConnectorStore.ForCurrentUser(),
             id => events?.GetEvent<ConnectorStoreChangedEvent>().Publish(id));
+        _connectorStoreSubscription = events?.GetEvent<ConnectorStoreChangedEvent>()
+            .Subscribe(_ => ConnectorsViewModel.RefreshEntries());
         IconPacksViewModel = new IconPackStoreViewModel(IconPackStore.ForCurrentUser());
         RepositoriesViewModel = new StoreRepositoriesViewModel(Services.Settings,
             new ExternalStoreCatalog(new DeclarativeConnectorTransport(), typeof(FoliConStoreViewModel).Assembly.GetName().Version!),
@@ -197,6 +200,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
             if (SetProperty(ref field, value))
             {
                 ApplyFilter();
+                RepositoriesViewModel.ThemeSearch = value;
             }
         }
     } = string.Empty;
@@ -321,6 +325,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
     public void OnDialogClosed()
     {
         ConnectorsViewModel.Close();
+        _connectorStoreSubscription?.Dispose();
         IconPacksViewModel.Close();
         RepositoriesViewModel.Close();
         // UI-01: Auto-revert transient preview if user closes dialog without applying

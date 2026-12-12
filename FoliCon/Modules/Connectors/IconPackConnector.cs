@@ -25,7 +25,13 @@ internal sealed class IconPackConnector(IconPackStore store, IconPackSnapshot pa
     internal static ConnectorSearchResult Search(IEnumerable<ConnectorMedia> items, string title)
     {
         var key = Normalize(title);
-        var matches = items.Where(item => key.Length == 0 || IsExact(item, key) ||
+        var browse = string.IsNullOrWhiteSpace(title);
+        if (!browse && key.Length == 0)
+        {
+            return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Empty);
+        }
+
+        var matches = items.Where(item => browse || IsExact(item, key) ||
                                           Normalize(item.Title).Contains(key, StringComparison.Ordinal))
             .OrderByDescending(item => IsExact(item, key))
             .ThenBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase)
@@ -45,9 +51,21 @@ internal sealed class IconPackConnector(IconPackStore store, IconPackSnapshot pa
     internal async Task CopyArtworkAsync(Uri uri, string destination, CancellationToken token)
     {
         var raster = await PreviewAsync(uri, token).ConfigureAwait(false);
-        await using var source = File.OpenRead(raster);
-        await using var output = File.Create(destination);
-        await source.CopyToAsync(output, token).ConfigureAwait(false);
+        var staging = $"{destination}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await using (var output = File.Open(staging, FileMode.CreateNew))
+            {
+                await using var source = File.OpenRead(raster);
+                await source.CopyToAsync(output, token).ConfigureAwait(false);
+            }
+            token.ThrowIfCancellationRequested();
+            File.Move(staging, destination, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(staging);
+        }
     }
 
     internal Task<string> PreviewAsync(Uri uri, CancellationToken token)

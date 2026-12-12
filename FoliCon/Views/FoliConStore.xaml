@@ -545,7 +545,7 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <ListBox ItemsSource="{Binding Packages}" HorizontalContentAlignment="Stretch"
+                <ListBox ItemsSource="{Binding VisiblePackages}" HorizontalContentAlignment="Stretch"
                          Background="Transparent" BorderThickness="0"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                          AutomationProperties.AutomationId="StoreRepositoryPackages">
