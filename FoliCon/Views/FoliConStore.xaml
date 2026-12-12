@@ -958,6 +958,38 @@
                     </ItemsControl>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="Icon Packs" AutomationProperties.AutomationId="StoreIconPacksTab">
+                <Grid DataContext="{Binding IconPacks}" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ListBox ItemsSource="{Binding Packs}" SelectedItem="{Binding SelectedPack}"
+                             AutomationProperties.AutomationId="IconPackList" AutomationProperties.Name="Icon packs"
+                             HorizontalContentAlignment="Stretch" Margin="0,0,16,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="8,6">
+                                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Author}" Margin="0,3" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Availability}" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Column="1" Margin="8">
+                        <TextBlock Text="{Binding SelectedPack.Name}" FontSize="19" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding SelectedPack.Description}" TextWrapping="Wrap" Margin="0,6,0,3" />
+                        <TextBlock Text="{Binding SelectedPack.License}" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <TextBlock Text="Choose Icon Packs in Search Mode to match folders and review the results."
+                                   TextWrapping="Wrap" Margin="0,16,0,12" />
+                        <Button Content="{Binding SelectedPack.DownloadLabel}" HorizontalAlignment="Left"
+                                AutomationProperties.AutomationId="IconPackDownloadOffline"
+                                Command="{Binding DownloadCommand}" Style="{DynamicResource ButtonPrimary}"
+                                Padding="16,6" />
+                    </StackPanel>
+                </Grid>
+            </TabItem>
         </TabControl>
 
         <!-- Bottom Footer Bar -->

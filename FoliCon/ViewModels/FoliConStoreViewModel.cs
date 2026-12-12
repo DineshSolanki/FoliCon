@@ -49,6 +49,14 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
         };
         ConnectorsViewModel = new ConnectorStoreViewModel(ConnectorRepository.ForCurrentApp(), ConnectorStore.ForCurrentUser(),
             id => events?.GetEvent<ConnectorStoreChangedEvent>().Publish(id));
+        IconPacksViewModel = new IconPackStoreViewModel(IconPackStore.ForCurrentUser());
+        IconPacksViewModel.PropertyChanged += (_, e) =>
+        {
+            if (IsIconPacksTabSelected && e.PropertyName == nameof(IconPackStoreViewModel.StatusMessage))
+            {
+                RaisePropertyChanged(nameof(StatusMessage));
+            }
+        };
         ConnectorsViewModel.PropertyChanged += (_, e) =>
         {
             if (IsConnectorsTabSelected && e.PropertyName == nameof(ConnectorStoreViewModel.StatusMessage))
@@ -80,6 +88,11 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
 
         RefreshCommand = new DelegateCommand(async () =>
         {
+            if (IsIconPacksTabSelected)
+            {
+                await IconPacksViewModel.LoadAsync();
+                return;
+            }
             if (IsConnectorsTabSelected)
             {
                 await ConnectorsViewModel.LoadAsync();
@@ -106,10 +119,15 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
             RaisePropertyChanged(nameof(IsThemesTabSelected));
             RaisePropertyChanged(nameof(IsOverlaysTabSelected));
             RaisePropertyChanged(nameof(IsConnectorsTabSelected));
+            RaisePropertyChanged(nameof(IsIconPacksTabSelected));
             RaisePropertyChanged(nameof(StatusMessage));
             if (IsConnectorsTabSelected && !ConnectorsViewModel.HasLoaded)
             {
                 _ = ConnectorsViewModel.LoadAsync();
+            }
+            if (IsIconPacksTabSelected && !IconPacksViewModel.HasLoaded)
+            {
+                _ = IconPacksViewModel.LoadAsync();
             }
         }
     }
@@ -117,7 +135,10 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
     public bool IsThemesTabSelected => SelectedTabIndex == 0;
     public bool IsOverlaysTabSelected => SelectedTabIndex == 1;
     public bool IsConnectorsTabSelected => SelectedTabIndex == 2;
+    public bool IsIconPacksTabSelected => SelectedTabIndex == 3;
     public ConnectorStoreViewModel ConnectorsViewModel { get; }
+    internal IconPackStoreViewModel IconPacksViewModel { get; }
+    public object IconPacks => IconPacksViewModel;
 
     public string SearchQuery
     {
@@ -142,6 +163,10 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
             if (IsConnectorsTabSelected)
             {
                 return ConnectorsViewModel.StatusMessage;
+            }
+            if (IsIconPacksTabSelected)
+            {
+                return IconPacksViewModel.StatusMessage;
             }
             return string.IsNullOrEmpty(field)
                 ? string.Format(Lang.ThemeStoreThemesAvailable, Themes.Count)
@@ -243,6 +268,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
     public void OnDialogClosed()
     {
         ConnectorsViewModel.Close();
+        IconPacksViewModel.Close();
         // UI-01: Auto-revert transient preview if user closes dialog without applying
         if (IsPreviewing && _previewSnapshot != null)
         {
@@ -273,6 +299,7 @@ public class FoliConStoreViewModel : BindableBase, IDialogAware
             {
                 "overlays" => 1,
                 "connectors" => 2,
+                "icon-packs" => 3,
                 _ => 0
             };
         }

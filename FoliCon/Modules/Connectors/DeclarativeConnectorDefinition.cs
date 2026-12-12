@@ -450,7 +450,7 @@ internal sealed partial record DeclarativeConnectorDefinition(
             "lpt6" or "lpt7" or "lpt8" or "lpt9");
 
     internal static bool IsMediaKind(string? value) =>
-        IsSlug(value) && value is not ("game" or "movie" or "tv" or "auto" or "collection" or "professional");
+        IsSlug(value) && value is not ("game" or "movie" or "tv" or "auto" or "collection" or "professional" or IconPackConnector.Kind);
 
     private static bool IsQueryName(string? value) => value is { Length: > 0 and <= 64 } &&
         value.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');

@@ -37,7 +37,10 @@ public static class IconUtils
              var targetFile = $@"{parentFolder}\{folderName}\{imageName}.ico";
              var pngFilePath = $@"{parentFolder}\{folderName}\{imageName}.png";
 
-             TryDeleteExistingIco(targetFile, forceOverwrite);
+             if (item.MediaReference?.Kind != IconPackConnector.Kind)
+             {
+                 TryDeleteExistingIco(targetFile, forceOverwrite);
+             }
 
              var created = await TryCreateIconFromPng(pngFilePath, targetFile, forceOverwrite, item,
                  iconMode, ratingVisibility, mockupVisibility, activeOverlay);
@@ -89,8 +92,29 @@ public static class IconUtils
             return false;
         }
 
-        var iconProperties = new IconProperties(iconMode, pngFilePath, item.Rating, ratingVisibility, mockupVisibility, item.Title);
-        if (!await BuildFolderIco(iconProperties, overlayDefinition))
+        if (item.MediaReference?.Kind == IconPackConnector.Kind)
+        {
+            using var bitmap = new Bitmap(pngFilePath);
+            var staging = $"{targetFile}.{Guid.NewGuid():N}.tmp";
+            try
+            {
+                PngToIcoService.Convert(bitmap, staging);
+                if (File.Exists(targetFile))
+                {
+                    File.Replace(staging, targetFile, null);
+                }
+                else
+                {
+                    File.Move(staging, targetFile);
+                }
+            }
+            finally
+            {
+                File.Delete(staging);
+            }
+        }
+        else if (!await BuildFolderIco(new IconProperties(iconMode, pngFilePath, item.Rating,
+                     ratingVisibility, mockupVisibility, item.Title), overlayDefinition))
         {
             return false;
         }
