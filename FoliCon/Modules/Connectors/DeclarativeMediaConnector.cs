@@ -117,6 +117,11 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
             return result;
         }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            Logger.Debug(ex, "Search request rejected by connector {ConnectorId}", Id);
+            return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.InvalidQuery);
+        }
         catch (Exception ex) when (ex is JsonException or InvalidDataException)
         {
             Logger.Warn(ex, "Invalid search response from connector {ConnectorId}", Id);

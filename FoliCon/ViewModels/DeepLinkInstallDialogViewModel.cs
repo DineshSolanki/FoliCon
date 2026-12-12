@@ -1,6 +1,4 @@
 #nullable enable
-using System.Security.Cryptography;
-using System.Text;
 using FoliCon.Models.Themes;
 using FoliCon.Modules.Connectors;
 using FoliCon.Modules.Themes;
@@ -16,7 +14,6 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
 {
     private const string ThemeTarget = "Theme";
     private const string ConnectorTarget = "Connector";
-    private const string defaultRepository = "DineshSolanki/FoliCon-Overlays";
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private readonly IThemeStorageService _themeStorage;
     private readonly IThemeParser _themeParser;
@@ -116,7 +113,7 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     public bool IsTheme => TargetType == ThemeTarget;
     public bool IsConnector => TargetType == ConnectorTarget;
     public bool ShowArtworkPreview => !IsConnector;
-    public bool IsThirdParty => !string.Equals(Repository, defaultRepository, StringComparison.OrdinalIgnoreCase);
+    public bool IsThirdParty => !string.Equals(Repository, StoreRepositories.Official, StringComparison.OrdinalIgnoreCase);
     public string InstallLabel => LangProvider.GetLang(TargetType switch
     {
         ThemeTarget => "PackageInstallTheme",
@@ -184,7 +181,7 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
     {
         TargetType = parameters.GetValue<string>("TargetType");
         TargetId = parameters.GetValue<string>("TargetId");
-        Repository = parameters.GetValue<string>("Repository") ?? defaultRepository;
+        Repository = parameters.GetValue<string>("Repository") ?? StoreRepositories.Official;
         TargetName = TargetId;
         CanApplyPreview = IsTheme && parameters.GetValue<bool>("IsPreviewOnly") && _themeStorage.GetThemeById(TargetId) != null;
         if (Application.Current?.Dispatcher.CheckAccess() == true)
@@ -316,8 +313,8 @@ public class DeepLinkInstallDialogViewModel : BindableBase, IDialogAware
 
     private (string Root, string CacheDirectory) GetRepositoryLocation()
     {
-        var root = $"https://raw.githubusercontent.com/{Repository}/main";
-        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Repository.ToLowerInvariant())));
+        var root = StoreRepositories.Root(Repository).AbsoluteUri.TrimEnd('/');
+        var hash = StoreRepositories.CacheKey(Repository);
         var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "FoliCon", "RepositoryCache", hash);
         return (root, cache);

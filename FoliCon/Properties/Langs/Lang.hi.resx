@@ -2123,4 +2123,46 @@
   <data name="ComicIssueSingular" xml:space="preserve"><value>1 ???</value></data>
   <data name="ComicIssuePlural" xml:space="preserve"><value>{0} ???</value></data>
   <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>{0} के लिए API कुंजी चाहिए। उसे जोड़ने के लिए सेटिंग्स → Connector credentials पर जाएँ।</value></data>
+  <data name="StoreRepositoriesTab" xml:space="preserve"><value>रिपॉज़िटरी सेटिंग्स</value></data>
+  <data name="StoreRepositoriesAddress" xml:space="preserve"><value>GitHub रिपॉज़िटरी का पता</value></data>
+  <data name="StoreRepositoriesPlaceholder" xml:space="preserve"><value>GitHub URL या owner/repo</value></data>
+  <data name="StoreRepositoriesAdd" xml:space="preserve"><value>रिपॉज़िटरी जोड़ें</value></data>
+  <data name="StoreRepositoriesRemove" xml:space="preserve"><value>हटाएँ</value></data>
+  <data name="StoreRepositoriesEdit" xml:space="preserve"><value>संपादित करें</value></data>
+  <data name="StoreRepositoriesSaveEdit" xml:space="preserve"><value>रिपॉज़िटरी सहेजें</value></data>
+  <data name="StoreRepositoriesSource" xml:space="preserve"><value>रिपॉज़िटरी</value></data>
+  <data name="StoreRepositoriesAll" xml:space="preserve"><value>सभी रिपॉज़िटरी</value></data>
+  <data name="StoreRepositoriesNone" xml:space="preserve"><value>कोई रिपॉज़िटरी नहीं चुनी गई</value></data>
+  <data name="StoreRepositoriesSelected" xml:space="preserve"><value>चुनी गई रिपॉज़िटरी: {0}</value></data>
+  <data name="StoreRepositoriesOfficialName" xml:space="preserve"><value>आधिकारिक स्टोर</value></data>
+  <data name="StoreRepositoriesChooseSource" xml:space="preserve"><value>पैकेज देखने के लिए ऊपर से एक रिपॉज़िटरी चुनें।</value></data>
+  <data name="StoreRepositoriesDownload" xml:space="preserve"><value>ऑफ़लाइन उपयोग के लिए डाउनलोड करें</value></data>
+  <data name="StoreRepositoriesReviewInstall" xml:space="preserve"><value>समीक्षा करें और इंस्टॉल करें</value></data>
+  <data name="StoreRepositoriesInvalid" xml:space="preserve"><value>GitHub रिपॉज़िटरी का पता या owner/repo दर्ज करें।</value></data>
+  <data name="StoreRepositoriesOfficial" xml:space="preserve"><value>आधिकारिक FoliCon स्टोर पहले से उपलब्ध है।</value></data>
+  <data name="StoreRepositoriesDuplicate" xml:space="preserve"><value>यह रिपॉज़िटरी पहले से जोड़ी गई है।</value></data>
+  <data name="StoreRepositoriesLimit" xml:space="preserve"><value>आप स्टोर में अधिकतम {0} रिपॉज़िटरी जोड़ सकते हैं।</value></data>
+  <data name="StoreRepositoriesSaveFailed" xml:space="preserve"><value>स्टोर की रिपॉज़िटरी सहेजी नहीं जा सकीं।</value></data>
+  <data name="StoreRepositoriesNoPackages" xml:space="preserve"><value>इस श्रेणी में कोई पैकेज नहीं मिला। रिपॉज़िटरी और उसकी main शाखा जाँचें।</value></data>
+  <data name="StoreRepositoriesPartialFailure" xml:space="preserve"><value>{0} लोड नहीं हो सका। फिर से कोशिश करने के लिए रीफ़्रेश करें।</value></data>
+  <data name="StoreRepositoriesDownloading" xml:space="preserve"><value>आइकन पैक डाउनलोड हो रहा है…</value></data>
+  <data name="StoreRepositoriesDownloaded" xml:space="preserve"><value>आइकन पैक ऑफ़लाइन उपयोग के लिए तैयार है।</value></data>
+  <data name="StoreRepositoriesDownloadFailed" xml:space="preserve"><value>यह आइकन पैक डाउनलोड नहीं हो सका।</value></data>
+  <data name="ConnectorInvalidQuery" xml:space="preserve"><value>{0} ने यह खोज अस्वीकार कर दी। कम या सरल शब्दों से खोजें।</value></data>
+  <data name="StoreConnectorsTab" xml:space="preserve"><value>कनेक्टर</value></data>
+  <data name="StoreIconPacksTab" xml:space="preserve"><value>आइकन पैक</value></data>
+  <data name="StoreIconPacksLoading" xml:space="preserve"><value>आइकन पैक लोड हो रहे हैं…</value></data>
+  <data name="StoreIconPacksLoadFailed" xml:space="preserve"><value>कैटलॉग रीफ़्रेश नहीं हो सका। डाउनलोड किए गए पैक अब भी उपलब्ध हैं।</value></data>
+  <data name="StoreIconPacksEmpty" xml:space="preserve"><value>कोई आइकन पैक उपलब्ध नहीं है।</value></data>
+  <data name="StoreIconPackAvailableOnline" xml:space="preserve"><value>ऑनलाइन उपलब्ध</value></data>
+  <data name="StoreIconPackAvailableOffline" xml:space="preserve"><value>ऑफ़लाइन उपयोग के लिए डाउनलोड किया गया</value></data>
+  <data name="StoreIconPackUpdateOffline" xml:space="preserve"><value>ऑफ़लाइन कॉपी अपडेट करें</value></data>
+  <data name="StoreIconPackSearchHint" xml:space="preserve"><value>फ़ोल्डर से आइकन मिलाने और नतीजे देखने के लिए खोज मोड में आइकन पैक चुनें।</value></data>
+  <data name="PackageConnectorRepositoryConflict" xml:space="preserve"><value>इस ID वाला कनेक्टर किसी दूसरी रिपॉज़िटरी से पहले से इंस्टॉल है।</value></data>
+  <data name="CustomIconPackChoose" xml:space="preserve"><value>आइकन चुनें</value></data>
+  <data name="CustomIconPackChooseFor" xml:space="preserve"><value>{0} के लिए आइकन चुनें</value></data>
+  <data name="CustomIconPackPreviewLoading" xml:space="preserve"><value>आइकन का पूर्वावलोकन लोड हो रहा है…</value></data>
+  <data name="CustomIconPackChooseFailed" xml:space="preserve"><value>फ़ोल्डर का आइकन नहीं चुना जा सका।</value></data>
+  <data name="CustomIconPackAssigned" xml:space="preserve"><value>{1} के लिए {0} आइकन चुना गया।</value></data>
+  <data name="CustomIconPackLoadFailed" xml:space="preserve"><value>आइकन पैक लोड नहीं हो सके।</value></data>
 </root>

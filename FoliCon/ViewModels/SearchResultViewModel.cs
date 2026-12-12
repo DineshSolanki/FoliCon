@@ -24,6 +24,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     private ListItem[] _orderedResults = [];
     private ListItem _overviewSelection;
     private bool _acceptLiveSearch;
+    private bool _allowEmptySearch;
 
 
     #region Variables
@@ -216,6 +217,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         _publisherId = parameters.GetValue<string>("publisherId");
         SearchMode = parameters.GetValue<string>("searchmode");
         var isAssignmentPicker = parameters.GetValue<bool>("isAssignmentPicker");
+        _allowEmptySearch = isAssignmentPicker;
         ShowSkipAll = !isAssignmentPicker;
         RaisePropertyChanged(nameof(ShowSkipAll));
         ShowSubfolderProcessing = !isAssignmentPicker && !parameters.GetValue<bool>("isHierarchySearch");
@@ -228,12 +230,16 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         {
             SkipAllText = Lang.SkipThisPlaceholderParent.Format(parent.Name);
         }
-        SearchAgainTitle = SearchTitle;
+        SearchAgainTitle = parameters.GetValue<string>("initialSearchText") ?? SearchTitle;
         _acceptLiveSearch = true;
         FileList = FileUtils.GetFileNamesFromFolder(fullFolderPath);
         if (result.Items.Count > 0 || result.NextPage != null)
         {
-            LoadData(result, SearchTitle);
+            LoadData(result, SearchAgainTitle);
+            if (isAssignmentPicker && string.IsNullOrEmpty(SearchAgainTitle))
+            {
+                IsSearchFocused = true;
+            }
         }
         else if (result.Status == ConnectorSearchStatus.Empty &&
                  parameters.GetValue<bool>("allowAutomaticRetry") && !string.IsNullOrWhiteSpace(SearchTitle))
@@ -243,6 +249,10 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         else
         {
             IsSearchFocused = true;
+            if (isAssignmentPicker && result.Status != ConnectorSearchStatus.Empty)
+            {
+                SetSubmissionError(PosterSearchStatusMessage.Get(result, SearchTitle, _connectors));
+            }
         }
     }
 
@@ -563,8 +573,8 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
     internal async Task SearchAgainAsync(bool immediate = false)
     {
-        var title = SearchAgainTitle?.Trim();
-        if (immediate && !string.IsNullOrEmpty(title) && title == _inFlightLiveSearchTitle)
+        var title = SearchAgainTitle?.Trim() ?? "";
+        if (immediate && (_allowEmptySearch || title.Length > 0) && title == _inFlightLiveSearchTitle)
         {
             _liveSearchSubmitted = true;
             return;
@@ -584,7 +594,7 @@ public class SearchResultViewModel : BindableBase, IDialogAware
                 await Task.Delay(LiveSearchDelay, request.Token);
             }
 
-            if (version != _searchVersion || string.IsNullOrEmpty(title))
+            if (version != _searchVersion || !_allowEmptySearch && title.Length == 0)
             {
                 return;
             }

@@ -312,7 +312,7 @@ public partial class CustomIconControlViewModel : BindableBase, IDialogAware, IF
         if (Directories.Count <= 0 || SelectedDirectory is null)
         {
             Logger.Warn("No folders to process");
-            MessageBox.Show(CustomMessageBox.Error(Lang.NoFolderOrIconAlready, Lang.NoFoldersToProcess));
+            ThemedMessageWindow.Present(Lang.NoFoldersToProcess, Lang.NoFolderOrIconAlready);
             return;
         }
 
@@ -324,7 +324,7 @@ public partial class CustomIconControlViewModel : BindableBase, IDialogAware, IF
 
         if (Icons.Count <= 0 || SelectedIconsDirectory is null)
         {
-            MessageBox.Show(CustomMessageBox.Error(Lang.NoIconsSelected, Lang.NoIconsToApply));
+            ThemedMessageWindow.Present(Lang.NoIconsToApply, Lang.NoIconsSelected);
             return;
         }
 
@@ -361,7 +361,7 @@ public partial class CustomIconControlViewModel : BindableBase, IDialogAware, IF
         {
             Logger.Error(ex, "Failed to generate custom icons");
             RecordUndoDirectories(changedFolders);
-            MessageBox.Show(CustomMessageBox.Error(ex.Message, Lang.CreatingIcons));
+            ThemedMessageWindow.Present(Lang.CreatingIcons, ex.Message);
             return;
         }
         finally
@@ -384,10 +384,9 @@ public partial class CustomIconControlViewModel : BindableBase, IDialogAware, IF
         };
         RecordUndoDirectories(changedFolders);
         Growl.SuccessGlobal(info);
-        if (MessageBox.Show(
-                CustomMessageBox.Ask(
-                    $"{Lang.IconReloadMayTakeTime} {Environment.NewLine}{Lang.ToForceReload} {Environment.NewLine}{Lang.ConfirmToOpenFolder}",
-                    Lang.IconCreated)) == MessageBoxResult.Yes)
+        if (ThemedMessageWindow.Present(Lang.IconCreated,
+                $"{Lang.IconReloadMayTakeTime}{Environment.NewLine}{Lang.ToForceReload}{Environment.NewLine}{Lang.ConfirmToOpenFolder}",
+                confirm: true))
         {
             ProcessUtils.StartProcess(selectedDirectory + Path.DirectorySeparatorChar);
         }

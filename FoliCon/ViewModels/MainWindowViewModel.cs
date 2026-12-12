@@ -794,7 +794,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                 IsBusy = true;
                 try
                 {
-                    await _posterConnectors.LoadIconPacksAsync(IconPackStore.ForCurrentUser(), CancellationToken.None);
+                    await _posterConnectors.LoadIconPacksAsync(IconPackStore.ForCurrentUser(), CancellationToken.None,
+                        Services.Settings.ReadStoreRepositories());
                     RefreshSearchModes();
                     RefreshSearchProviderChoices();
                 }

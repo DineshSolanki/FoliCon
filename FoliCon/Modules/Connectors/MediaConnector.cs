@@ -20,7 +20,8 @@ internal enum ConnectorSearchStatus
     CredentialsMissing,
     AuthenticationRequired,
     RateLimited,
-    Failed
+    Failed,
+    InvalidQuery
 }
 
 internal sealed record ConnectorSearchResult(IReadOnlyList<ConnectorMedia> Items, int TotalCount,
@@ -101,20 +102,50 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         LoadInstalledDefinitions(store);
     }
 
-    internal async Task LoadIconPacksAsync(IconPackStore store, CancellationToken token)
+    internal async Task LoadIconPacksAsync(IconPackStore store, CancellationToken token,
+        IReadOnlyList<string> additionalRepositories = null)
     {
+        var sources = additionalRepositories ?? [];
+        var external = Task.WhenAll(sources.Select(LoadExternalIconPacksAsync));
+        IconPackConnector[] official = [];
+        Exception officialFailure = null;
         try
         {
-            var packs = await store.GetSearchPacksAsync(token).ConfigureAwait(false);
-            _iconPacks = packs.Select(pack => new IconPackConnector(store, pack))
-                .OrderBy(pack => pack.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-                .ToDictionary(pack => pack.Id, StringComparer.Ordinal);
+            official = await LoadIconPackSourceAsync(store, token).ConfigureAwait(false);
         }
-        catch (Exception ex) when (HasFolderIconConnectors && IconPackStore.Recoverable(ex, token))
+        catch (Exception ex) when (IconPackStore.Recoverable(ex, token))
         {
+            officialFailure = ex;
             Logger.Debug(ex, "The Icon Packs catalog is unavailable");
         }
+
+        var packs = official.Concat((await external.ConfigureAwait(false)).SelectMany(items => items))
+            .OrderBy(pack => pack.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .ToDictionary(pack => pack.Id, StringComparer.Ordinal);
+        token.ThrowIfCancellationRequested();
+        if (packs.Count == 0 && officialFailure != null && !HasFolderIconConnectors)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(officialFailure);
+        }
+        _iconPacks = packs;
+
+        async Task<IconPackConnector[]> LoadExternalIconPacksAsync(string repository)
+        {
+            try
+            {
+                return await LoadIconPackSourceAsync(IconPackStore.ForGitHubRepository(repository), token)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex) when (IconPackStore.Recoverable(ex, token))
+            {
+                Logger.Debug(ex, "Icon packs unavailable in {StoreRepository}", repository);
+                return [];
+            }
+        }
     }
+
+    private static async Task<IconPackConnector[]> LoadIconPackSourceAsync(IconPackStore store, CancellationToken token) =>
+        (await store.GetSearchPacksAsync(token).ConfigureAwait(false)).Select(pack => new IconPackConnector(store, pack)).ToArray();
 
     internal bool HasFolderIconConnectors => FindCommunitySearchConnectors(IconPackConnector.Kind).Any();
 

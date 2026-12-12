@@ -8,8 +8,8 @@ internal sealed record IconPackCard(IconPackEntry Entry, IconPackSnapshot? Offli
     public string Author => Entry.Author;
     public string Description => Entry.Description;
     public string License => Entry.License;
-    public string Availability => Offline is null ? "Available online" : "Downloaded for offline use";
-    public string DownloadLabel => Offline is null ? "Download for offline use" : "Update offline copy";
+    public string Availability => LangProvider.GetLang(Offline is null ? "StoreIconPackAvailableOnline" : "StoreIconPackAvailableOffline");
+    public string DownloadLabel => LangProvider.GetLang(Offline is null ? "StoreRepositoriesDownload" : "StoreIconPackUpdateOffline");
 }
 
 internal sealed class IconPackStoreViewModel : BindableBase
@@ -18,6 +18,7 @@ internal sealed class IconPackStoreViewModel : BindableBase
     private readonly IconPackStore _store;
     private readonly CancellationTokenSource _lifetime = new();
     private IconPackEntry[] _catalog = [];
+    private IReadOnlyList<IconPackSnapshot> _offline = [];
 
     internal IconPackStoreViewModel(IconPackStore store)
     {
@@ -35,13 +36,26 @@ internal sealed class IconPackStoreViewModel : BindableBase
 
     internal async Task LoadAsync()
     {
-        await RunAsync("Loading icon packs…", "Could not refresh the catalog. Downloaded packs are still available.", async token =>
+        await RunAsync("StoreIconPacksLoading", "StoreIconPacksLoadFailed", async token =>
         {
-            RefreshPacks();
-            _catalog = await _store.LoadCatalogAsync(token);
+            var catalogRequest = _store.LoadCatalogAsync(token);
+            try
+            {
+                _offline = await Task.Run(_store.GetOffline, token);
+                if (_offline.Count > 0)
+                {
+                    RefreshPacks();
+                }
+            }
+            catch (Exception ex) when (IconPackStore.Recoverable(ex, CancellationToken.None))
+            {
+                Logger.Debug(ex, "Could not read offline icon packs");
+            }
+            _catalog = await catalogRequest;
+            token.ThrowIfCancellationRequested();
             RefreshPacks();
             HasLoaded = true;
-            StatusMessage = Packs.Count == 0 ? "No icon packs available." : string.Empty;
+            StatusMessage = Packs.Count == 0 ? LangProvider.GetLang("StoreIconPacksEmpty") : string.Empty;
         });
     }
 
@@ -51,22 +65,24 @@ internal sealed class IconPackStoreViewModel : BindableBase
         {
             return;
         }
-        await RunAsync("Downloading icon pack…", "Could not download the icon pack.", async token =>
+        await RunAsync("StoreRepositoriesDownloading", "StoreRepositoriesDownloadFailed", async token =>
         {
             await _store.DownloadOfflineAsync(entry, token);
+            _offline = await Task.Run(_store.GetOffline, token);
+            token.ThrowIfCancellationRequested();
             RefreshPacks(entry.Id);
-            StatusMessage = "The icon pack is ready for offline use.";
+            StatusMessage = LangProvider.GetLang("StoreRepositoriesDownloaded");
         });
     }
 
-    private async Task RunAsync(string pending, string failure, Func<CancellationToken, Task> action)
+    private async Task RunAsync(string pendingKey, string failureKey, Func<CancellationToken, Task> action)
     {
         if (IsBusy || _lifetime.IsCancellationRequested)
         {
             return;
         }
         IsBusy = true;
-        StatusMessage = pending;
+        StatusMessage = LangProvider.GetLang(pendingKey);
         try
         {
             await action(_lifetime.Token);
@@ -76,8 +92,8 @@ internal sealed class IconPackStoreViewModel : BindableBase
         }
         catch (Exception ex)
         {
-            Logger.Warn(ex, "{Status}", failure);
-            StatusMessage = failure;
+            Logger.Warn(ex, "Icon Pack Store operation failed ({StatusKey})", failureKey);
+            StatusMessage = LangProvider.GetLang(failureKey);
         }
         finally
         {
@@ -88,7 +104,7 @@ internal sealed class IconPackStoreViewModel : BindableBase
     private void RefreshPacks(string? selectedId = null)
     {
         selectedId ??= SelectedPack?.Entry.Id;
-        var offline = _store.GetOffline().ToDictionary(pack => pack.Pack.Id);
+        var offline = _offline.ToDictionary(pack => pack.Pack.Id);
         var cards = new List<IconPackCard>();
         foreach (var entry in _catalog)
         {

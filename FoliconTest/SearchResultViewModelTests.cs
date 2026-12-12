@@ -260,20 +260,46 @@ public class SearchResultViewModelTests
         vm.OnDialogClosed();
     }
 
-    private static SearchResultViewModel OpenDialog(IMediaConnector connector, ConnectorSearchResult? initial = null)
+    [Fact]
+    public async Task AssignmentPickerKeepsFolderTitleAndClearingTheSearchBrowsesAgain()
+    {
+        var vm = OpenDialog(new SearchConnector(title => Task.FromResult(MakeResults(title.Length == 0 ? "Browse" : title))),
+            MakeResults("Browse"), assignmentPicker: true);
+
+        Assert.Equal("Original", vm.SearchTitle);
+        Assert.Equal("", vm.SearchAgainTitle);
+        Assert.True(vm.IsSearchFocused);
+        vm.SearchAgainTitle = "Books";
+        await vm.SearchAgainAsync(immediate: true);
+        Assert.Equal("Books", vm.ResultListViewData.SelectedItem.Title);
+
+        vm.SearchAgainTitle = "";
+        await vm.SearchAgainAsync(immediate: true);
+        Assert.Equal("Browse", vm.ResultListViewData.SelectedItem.Title);
+        vm.OnDialogClosed();
+    }
+
+    private static SearchResultViewModel OpenDialog(IMediaConnector connector, ConnectorSearchResult? initial = null,
+        bool assignmentPicker = false)
     {
         var vm = new SearchResultViewModel(null!);
         var folder = Directory.CreateTempSubdirectory("folicon-live-search-");
         try
         {
-            vm.OnDialogOpened(new DialogParameters
+            var parameters = new DialogParameters
             {
                 { "query", "Original" },
+                { "isAssignmentPicker", assignmentPicker },
                 { "searchmode", MediaTypes.movie },
                 { "folderpath", folder.FullName },
                 { "result", initial ?? MakeResults("Original") },
                 { "connectors", new ConnectorRegistry { Tmdb = connector } }
-            });
+            };
+            if (assignmentPicker)
+            {
+                parameters.Add("initialSearchText", "");
+            }
+            vm.OnDialogOpened(parameters);
             return vm;
         }
         finally

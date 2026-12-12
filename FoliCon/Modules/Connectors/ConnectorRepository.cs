@@ -51,15 +51,19 @@ internal sealed class ConnectorRepository
 
     internal bool IsCompatible(ConnectorCatalogEntry entry) => entry.IsCompatible(_appVersion);
 
-    internal ConnectorRepository ForGitHubRepository(string repository)
+    internal ConnectorRepository ForGitHubRepository(string repository) =>
+        ForGitHubRepository(repository, _appVersion, _transport);
+
+    internal static ConnectorRepository ForGitHubRepository(string repository, Version appVersion,
+        DeclarativeConnectorTransport transport)
     {
         if (!Protocol.DeepLinkDispatcher.IsConnectorRepository(repository))
         {
             throw new ArgumentException("Expected a GitHub repository in owner/repo format.", nameof(repository));
         }
 
-        var root = new Uri($"https://raw.githubusercontent.com/{repository}/main/");
-        return new ConnectorRepository(new Uri(root, "connectors/catalog.json"), _appVersion, _transport)
+        var root = StoreRepositories.Root(repository);
+        return new ConnectorRepository(new Uri(root, "connectors/catalog.json"), appVersion, transport)
         {
             SourceRepository = repository,
             ExternalPackagePath = root.AbsolutePath

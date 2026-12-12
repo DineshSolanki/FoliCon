@@ -14,7 +14,7 @@ internal sealed record IconPackEntry(string Id, string Name, string Author, stri
 internal sealed record IconPackItem(string Id, string Name, string Path);
 internal sealed record IconPackSnapshot(IconPackEntry Pack, string Revision, IconPackItem[] Icons);
 
-internal sealed class IconPackStore(HttpClient client, Uri catalogUri, string root)
+internal sealed class IconPackStore(HttpClient client, Uri catalogUri, string root, string? repository = null)
 {
     private const int MaxSvgBytes = 4 * 1024 * 1024;
     private const int MaxArchiveBytes = 64 * 1024 * 1024;
@@ -33,7 +33,16 @@ internal sealed class IconPackStore(HttpClient client, Uri catalogUri, string ro
 
     internal static IconPackStore ForCurrentUser() => new(StoreClient,
         new Uri($"{OverlayConstants.defaultBaseUrl}/icon-packs/catalog.json"),
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FoliCon", "IconPackLibrary"));
+        LibraryRoot);
+
+    private static string LibraryRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "FoliCon", "IconPackLibrary");
+
+    internal static IconPackStore ForGitHubRepository(string repository) => new(StoreClient,
+        new Uri(StoreRepositories.Root(repository), "icon-packs/catalog.json"),
+        Path.Combine(LibraryRoot, "repositories", StoreRepositories.CacheKey(repository)), repository);
+
+    internal string? Repository { get; } = repository;
 
     internal async Task<IconPackEntry[]> LoadCatalogAsync(CancellationToken token) =>
         (await ReadCatalogAsync(token).ConfigureAwait(false)).IconPacks;

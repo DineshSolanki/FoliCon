@@ -5,9 +5,10 @@ namespace FoliCon.Modules.Connectors;
 internal sealed class IconPackConnector(IconPackStore store, IconPackSnapshot pack) : IMediaConnector
 {
     internal const string Kind = "folder-icon";
-    internal const string Name = "Icon Packs";
+    internal static string Name => LangProvider.GetLang("StoreIconPacksTab");
     internal static string ProviderId(string packId) => "icon-pack:" + packId;
-    internal string Id => ProviderId(pack.Pack.Id);
+    internal string Id => ProviderId(store.Repository is { } repository
+        ? $"{repository.ToLowerInvariant()}:{pack.Pack.Id}" : pack.Pack.Id);
     internal string DisplayName => pack.Pack.Name;
 
     internal static string Normalize(string name) =>

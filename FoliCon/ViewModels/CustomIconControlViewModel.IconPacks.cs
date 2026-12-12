@@ -104,17 +104,18 @@ public partial class CustomIconControlViewModel
         {
             return;
         }
-        await RunPackOperationAsync("Loading icon packs…", "Could not load icon packs.", async token =>
+        await RunPackOperationAsync(LangProvider.GetLang("StoreIconPacksLoading"), LangProvider.GetLang("CustomIconPackLoadFailed"), async token =>
         {
             _iconPackConnectors.LoadLocalDefinitions();
-            await _iconPackConnectors.LoadIconPacksAsync(IconPackStore.ForCurrentUser(), token);
+            await _iconPackConnectors.LoadIconPacksAsync(IconPackStore.ForCurrentUser(), token,
+                Services.Settings.ReadStoreRepositories());
             token.ThrowIfCancellationRequested();
             foreach (var provider in _iconPackConnectors.GetSearchProviders(IconPackConnector.Kind))
             {
                 IconPackChoices.Add(new IconPackChoice(provider.Id, provider.Name));
             }
             SelectedIconPack = IconPackChoices.FirstOrDefault();
-            IconPackStatus = SelectedIconPack != null ? string.Empty : "No icon packs are available.";
+            IconPackStatus = SelectedIconPack != null ? string.Empty : LangProvider.GetLang("StoreIconPacksEmpty");
         });
     }
 
@@ -175,11 +176,15 @@ public partial class CustomIconControlViewModel
         _isChoosingPackIcon = true;
         try
         {
-            var query = row.Artwork?.Title ?? row.FolderName;
-            var results = await SearchPackAsync(query, pack.Id, CancellationToken.None);
-            if (results.Items.Count == 0)
+            var initialSearch = workflow.IsIconPack(pack.Id) ? row.Artwork?.Title ?? row.FolderName : "";
+            Task<ConnectorSearchResult> SearchAsync(string query) =>
+                workflow.SearchAsync(IconPackConnector.Kind, new ParsedTitle(query, IdType.None, "", 0), pack.Id);
+
+            var results = await SearchAsync(initialSearch);
+            if (initialSearch.Length > 0 && results.Status == ConnectorSearchStatus.Empty && results.NextPage == null)
             {
-                results = await SearchPackAsync(string.Empty, pack.Id, CancellationToken.None);
+                initialSearch = "";
+                results = await SearchAsync(initialSearch);
             }
             var completion = new TaskCompletionSource<ListItem?>(TaskCreationOptions.RunContinuationsAsynchronously);
             ListItem? chosen = null;
@@ -187,7 +192,8 @@ public partial class CustomIconControlViewModel
             {
                 SearchMode = IconPackConnector.Kind,
                 SearchProviderId = pack.Id,
-                Query = query,
+                Query = row.FolderName,
+                InitialSearchText = initialSearch,
                 FolderPath = folder,
                 Connectors = workflow,
                 SearchResult = results,
@@ -201,7 +207,7 @@ public partial class CustomIconControlViewModel
                 return;
             }
 
-            var status = $"Assigned {artwork.Title} to {row.FolderName}.";
+            var status = LangProvider.GetLang("CustomIconPackAssigned").Format(artwork.Title, row.FolderName);
             if (File.Exists(selection.Poster))
             {
                 row.SetArtwork(artwork, selection.Poster);
@@ -209,7 +215,8 @@ public partial class CustomIconControlViewModel
             }
             else
             {
-                await RunPackOperationAsync("Loading icon preview…", "Could not choose the folder icon.", async token =>
+                await RunPackOperationAsync(LangProvider.GetLang("CustomIconPackPreviewLoading"),
+                    LangProvider.GetLang("CustomIconPackChooseFailed"), async token =>
                 {
                     await AssignAsync(row, artwork, workflow, token);
                     IconPackStatus = status;
@@ -219,7 +226,7 @@ public partial class CustomIconControlViewModel
         catch (Exception ex)
         {
             Logger.Warn(ex, "Could not choose the folder icon");
-            IconPackStatus = "Could not choose the folder icon.";
+            IconPackStatus = LangProvider.GetLang("CustomIconPackChooseFailed");
         }
         finally
         {

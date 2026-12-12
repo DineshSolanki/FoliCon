@@ -11,10 +11,10 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
-    [GeneratedRegex(@"^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+\z", RegexOptions.CultureInvariant)]
     private static partial Regex RepoRegex();
 
-    [GeneratedRegex(@"^[a-zA-Z0-9_-]+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[a-zA-Z0-9_-]+\z", RegexOptions.CultureInvariant)]
     private static partial Regex SafeIdRegex();
 
     public DeepLinkRequest Parse(string uriString)
@@ -115,7 +115,7 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
 
     private static void AssignTargetAndRepo(DeepLinkRequest request, Dictionary<string, string> queryParams)
     {
-        if (queryParams.TryGetValue("id", out var targetId) && SafeIdRegex().IsMatch(targetId))
+        if (queryParams.TryGetValue("id", out var targetId) && IsPackageId(targetId))
         {
             request.TargetId = targetId;
         }
@@ -133,6 +133,8 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
             request.Action = DeepLinkAction.Unknown;
         }
     }
+
+    internal static bool IsPackageId(string id) => SafeIdRegex().IsMatch(id);
 
     private static void ParseConnectorRoute(DeepLinkRequest request, string query,
         Dictionary<string, string> queryParams)
@@ -155,7 +157,7 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
         request.Action = DeepLinkAction.ConnectorInstall;
     }
 
-    internal static bool IsConnectorRepository(string repository) => RepoRegex().IsMatch(repository) &&
+    internal static bool IsConnectorRepository(string repository) => repository.Length <= 140 && RepoRegex().IsMatch(repository) &&
         !repository.Contains("..", StringComparison.Ordinal) &&
         !repository.StartsWith("./", StringComparison.Ordinal) && !repository.EndsWith("/.", StringComparison.Ordinal);
 
@@ -248,7 +250,7 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
         };
         if (!connector)
         {
-            parameters.Add("Repository", request.Repository ?? "DineshSolanki/FoliCon-Overlays");
+            parameters.Add("Repository", request.Repository ?? StoreRepositories.Official);
             parameters.Add("IsPreviewOnly", request.Action == DeepLinkAction.ThemePreview);
         }
         else if (request.Repository != null)

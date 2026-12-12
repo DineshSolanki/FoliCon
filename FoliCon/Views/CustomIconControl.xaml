@@ -570,11 +570,18 @@
                                                 Visibility="{Binding HasIcon, Converter={StaticResource BoolToVis}}"
                                                 Command="{Binding DataContext.ClearPackIcon, RelativeSource={RelativeSource AncestorType=ListBox}}"
                                                 CommandParameter="{Binding}" />
-                                        <Button DockPanel.Dock="Right" Content="Choose icon" Padding="8,0" Margin="6,0,0,0"
+                                        <Button DockPanel.Dock="Right" Padding="8,0" Margin="6,0,0,0"
+                                                Content="{Binding Source={StaticResource FoliConLangs}, Path=[CustomIconPackChoose]}"
                                                 Style="{StaticResource ButtonDefault}"
-                                                AutomationProperties.Name="{Binding FolderName, StringFormat='Choose icon for {0}'}"
                                                 Command="{Binding DataContext.ChoosePackIcon, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                                CommandParameter="{Binding}" />
+                                                CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{StaticResource LocalizedFormat}">
+                                                    <Binding Source="{StaticResource FoliConLangs}" Path="[CustomIconPackChooseFor]" />
+                                                    <Binding Path="FolderName" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                        </Button>
                                         <Image DockPanel.Dock="Left" Source="{Binding PreviewPath}"
                                                Width="32" Height="32" Margin="0,0,7,0" />
                                         <StackPanel VerticalAlignment="Center">
