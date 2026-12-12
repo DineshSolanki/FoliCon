@@ -1,0 +1,48 @@
+---
+layout: default
+title: FoliCon Store
+description: Browse and install community themes, overlays, and media connectors for FoliCon.
+---
+<link rel="stylesheet" href="css/store.css">
+
+<div class="store" id="folicon-store">
+    <p class="store-back"><a href="./">&larr; FoliCon home</a></p>
+    <p class="store-intro">Choose <strong>Install in FoliCon</strong> to open the package in the Windows app and confirm installation.</p>
+    <p><a href="https://github.com/DineshSolanki/FoliCon/releases/latest">Get the latest FoliCon release</a></p>
+
+    <nav class="store-nav" aria-label="Store categories">
+        <a href="#themes">Themes</a>
+        <a href="#overlays">Overlays</a>
+        <a href="#connectors">Connectors</a>
+    </nav>
+
+    <noscript>
+        <p>Enable JavaScript to load the Store, or
+            <a href="https://github.com/DineshSolanki/FoliCon-Overlays">browse the packages on GitHub</a>.</p>
+    </noscript>
+
+    <section id="themes" aria-labelledby="themes-heading">
+        <h2 id="themes-heading">Themes</h2>
+        <p class="store-status" role="status"></p>
+        <div class="store-grid"></div>
+        <button class="store-retry" type="button" hidden>Retry themes</button>
+    </section>
+
+    <section id="overlays" aria-labelledby="overlays-heading">
+        <h2 id="overlays-heading">Overlays</h2>
+        <p class="store-status" role="status"></p>
+        <div class="store-grid"></div>
+        <button class="store-retry" type="button" hidden>Retry overlays</button>
+    </section>
+
+    <section id="connectors" aria-labelledby="connectors-heading">
+        <h2 id="connectors-heading">Connectors</h2>
+        <p class="store-status" role="status"></p>
+        <div class="store-grid"></div>
+        <button class="store-retry" type="button" hidden>Retry connectors</button>
+    </section>
+
+    <p class="store-source"><a href="https://github.com/DineshSolanki/FoliCon-Overlays">View the Store repository on GitHub</a></p>
+</div>
+
+<script src="js/store.js" defer></script>

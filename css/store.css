@@ -1,0 +1,142 @@
+.store {
+    --store-ink: #17354d;
+    --store-muted: #4b6271;
+    --store-border: #d4e2e8;
+    --store-accent: #086753;
+    color: var(--store-ink);
+}
+
+.store .store-back {
+    margin-bottom: .5rem;
+    font-size: .9rem;
+}
+
+.store-intro {
+    max-width: 58ch;
+    color: var(--store-muted);
+}
+
+.store-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    padding: 1rem 0;
+    border-block: 1px solid var(--store-border);
+}
+
+.store-nav a {
+    padding: .35rem .85rem;
+    border-radius: .4rem;
+    background: #edf6f4;
+    color: var(--store-accent);
+    font-weight: 600;
+}
+
+.store section {
+    margin-block: 2rem;
+    scroll-margin-top: 1rem;
+}
+
+.store section h2 {
+    margin: 0 0 .8rem;
+    color: var(--store-ink);
+    font-weight: 700;
+}
+
+.store-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+}
+
+.store-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+    border: 1px solid var(--store-border);
+    border-radius: .75rem;
+    background: #fff;
+    overflow-wrap: anywhere;
+}
+
+.store-card img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: contain;
+    background: #edf3f6;
+}
+
+.store-card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: .55rem;
+    padding: 1rem;
+}
+
+.store-card-body h3,
+.store-card-body p {
+    margin: 0;
+}
+
+.store-card-body h3 {
+    color: var(--store-ink);
+    font-weight: 700;
+}
+
+.store-meta,
+.store-kinds,
+.store-status {
+    color: var(--store-muted);
+    font-size: .9rem;
+}
+
+.store-kinds {
+    text-transform: capitalize;
+}
+
+.store-status:empty {
+    display: none;
+}
+
+.store-card-action {
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: .5rem;
+    margin-top: auto;
+    padding-top: .45rem;
+}
+
+.store .store-install,
+.store-retry {
+    padding: .45rem .8rem;
+    border: 1px solid var(--store-accent);
+    border-radius: .4rem;
+    background: var(--store-accent);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+}
+
+.store .store-install:hover,
+.store-retry:hover {
+    background: #075546;
+    text-decoration: none;
+}
+
+.store-retry {
+    cursor: pointer;
+}
+
+.store :focus-visible {
+    outline: 2px solid #176ba0;
+    outline-offset: 3px;
+}
+
+.store-source {
+    padding-top: 1rem;
+    border-top: 1px solid var(--store-border);
+}
