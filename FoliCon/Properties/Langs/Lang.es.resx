@@ -2106,4 +2106,21 @@ y actualizar la caché de iconos?</value>
   <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>Acento principal</value></data>
   <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>Acento secundario</value></data>
   <data name="ThemeStoreSwatchText" xml:space="preserve"><value>Texto principal</value></data>
+  <data name="ConnectorFind" xml:space="preserve"><value>Buscar</value></data>
+  <data name="ConnectorProvider" xml:space="preserve"><value>Proveedor</value></data>
+  <data name="ConnectorProviderLabel" xml:space="preserve"><value>Proveedor: {0}</value></data>
+  <data name="ConnectorProviderCount" xml:space="preserve"><value>{0} · {1} proveedores</value></data>
+  <data name="ConnectorAutomaticSetup" xml:space="preserve"><value>Automático · requiere configuración</value></data>
+  <data name="ConnectorAutomaticFirst" xml:space="preserve"><value>Automático · primero {0}</value></data>
+  <data name="ConnectorProviderNeedsKey" xml:space="preserve"><value>{0} · requiere clave de API</value></data>
+  <data name="ConnectorProviderUnavailable" xml:space="preserve"><value>{0} · no disponible</value></data>
+  <data name="PackageInstallConnector" xml:space="preserve"><value>Instalar conector</value></data>
+  <data name="PackageConnectorType" xml:space="preserve"><value>Conector</value></data>
+  <data name="PackageVersionFormat" xml:space="preserve"><value>Versión: {0}</value></data>
+  <data name="PackageConnectorInstalled" xml:space="preserve"><value>Conector instalado. Selecciona su tipo de contenido en el modo Póster.</value></data>
+  <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>Esta versión ya está instalada. Puedes administrarla en la tienda.</value></data>
+  <data name="PackageConnectorIncompatible" xml:space="preserve"><value>Esta versión del conector no es compatible con esta versión de FoliCon.</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1 número</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>{0} números</value></data>
+  <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>{0} necesita una clave de API. Ve a Configuración → Connector credentials para añadirla.</value></data>
 </root>

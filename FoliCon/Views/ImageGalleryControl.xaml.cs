@@ -1,10 +1,13 @@
 using System.Collections;
+using WpfScrollViewer = System.Windows.Controls.ScrollViewer;
 
 namespace FoliCon.Views;
 
 [Localizable(false)]
 public partial class ImageGalleryControl
 {
+    private bool _loadMoreQueued;
+
     public ImageGalleryControl()
     {
         InitializeComponent();
@@ -28,6 +31,9 @@ public partial class ImageGalleryControl
     public static readonly DependencyProperty PreviewCommandProperty =
         DependencyProperty.Register(nameof(PreviewCommand), typeof(ICommand), typeof(ImageGalleryControl), new PropertyMetadata(null));
 
+    public static readonly DependencyProperty LoadMoreCommandProperty =
+        DependencyProperty.Register(nameof(LoadMoreCommand), typeof(ICommand), typeof(ImageGalleryControl), new PropertyMetadata(null));
+
     public static readonly DependencyProperty ClickCommandProperty =
         DependencyProperty.Register(nameof(ClickCommand), typeof(ICommand), typeof(ImageGalleryControl), new PropertyMetadata(null));
 
@@ -43,6 +49,10 @@ public partial class ImageGalleryControl
         DependencyProperty.Register(nameof(UseCacheConverter), typeof(bool),
             typeof(ImageGalleryControl),
             new PropertyMetadata(false));
+
+    public static readonly DependencyProperty DecodePixelWidthProperty =
+        DependencyProperty.Register(nameof(DecodePixelWidth), typeof(int),
+            typeof(ImageGalleryControl), new PropertyMetadata(0));
 
     public static readonly DependencyProperty ImageStretchProperty =
         DependencyProperty.Register(nameof(ImageStretch), typeof(Stretch),
@@ -93,6 +103,12 @@ public partial class ImageGalleryControl
         set => SetValue(PreviewCommandProperty, value);
     }
 
+    public ICommand LoadMoreCommand
+    {
+        get => (ICommand)GetValue(LoadMoreCommandProperty);
+        set => SetValue(LoadMoreCommandProperty, value);
+    }
+
     public ICommand ClickCommand
     {
         get => GetValue(ClickCommandProperty) as ICommand;
@@ -109,6 +125,12 @@ public partial class ImageGalleryControl
     {
         get => GetValue(UseCacheConverterProperty) as bool? ?? false;
         set => SetValue(UseCacheConverterProperty, value);
+    }
+
+    public int DecodePixelWidth
+    {
+        get => (int)GetValue(DecodePixelWidthProperty);
+        set => SetValue(DecodePixelWidthProperty, value);
     }
 
     public Stretch ImageStretch
@@ -165,6 +187,27 @@ public partial class ImageGalleryControl
     private void ListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         // Intentionally no-op: ClickCommand is dispatched exclusively on explicit mouse click.
+    }
+
+    private void ItemsListBox_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (_loadMoreQueued || LoadMoreCommand == null || e.OriginalSource is not WpfScrollViewer viewer ||
+            (e.VerticalChange <= 0 && viewer.ScrollableHeight > 0))
+        {
+            return;
+        }
+
+        _loadMoreQueued = true;
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            _loadMoreQueued = false;
+            if (IsLoaded && viewer.ViewportHeight > 0 &&
+                viewer.ScrollableHeight - viewer.VerticalOffset <= ItemHeight / 2 &&
+                LoadMoreCommand?.CanExecute(null) == true)
+            {
+                LoadMoreCommand.Execute(null);
+            }
+        }, DispatcherPriority.Background);
     }
 
     private void FrameworkElement_OnUnloaded(object sender, RoutedEventArgs e)

@@ -103,7 +103,7 @@ public partial class App
             if (cmdArgs.TryGetValue("capture", out var captureDir))
             {
                 if (cmdArgs.TryGetValue("capture-scale", out var scaleText)
-                    && double.TryParse(scaleText, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var scale)
+                    && double.TryParse(scaleText, NumberStyles.Float, CultureInfo.InvariantCulture, out var scale)
                     && scale is > 0 and <= 4)
                 {
                     Modules.Capture.ScreenCaptureService.Scale = scale;
@@ -148,7 +148,7 @@ public partial class App
                 exitCode = 1;
             }
             Shutdown(exitCode);
-        }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }, DispatcherPriority.ApplicationIdle);
     }
 
     private void ReceiveForwardedArguments(string jsonArgs)
@@ -204,6 +204,7 @@ public partial class App
         _ipcService?.Dispose();
         LogManager.Shutdown();
         LogUtils.ShutdownSentry();
+        Modules.Connectors.DeclarativeConnectorTransport.CleanUpPreviews();
         base.OnExit(e);
     }
 

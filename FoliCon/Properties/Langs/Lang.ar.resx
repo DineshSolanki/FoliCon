@@ -2105,4 +2105,21 @@
   <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>اللون المميز الأساسي</value></data>
   <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>اللون المميز الثانوي</value></data>
   <data name="ThemeStoreSwatchText" xml:space="preserve"><value>لون النص</value></data>
+  <data name="ConnectorFind" xml:space="preserve"><value>بحث</value></data>
+  <data name="ConnectorProvider" xml:space="preserve"><value>المزوّد</value></data>
+  <data name="ConnectorProviderLabel" xml:space="preserve"><value>المزوّد: {0}</value></data>
+  <data name="ConnectorProviderCount" xml:space="preserve"><value>{0} · عدد المزوّدين: {1}</value></data>
+  <data name="ConnectorAutomaticSetup" xml:space="preserve"><value>تلقائي · يلزم الإعداد</value></data>
+  <data name="ConnectorAutomaticFirst" xml:space="preserve"><value>تلقائي · {0} أولاً</value></data>
+  <data name="ConnectorProviderNeedsKey" xml:space="preserve"><value>{0} · يلزم مفتاح API</value></data>
+  <data name="ConnectorProviderUnavailable" xml:space="preserve"><value>{0} · غير متاح</value></data>
+  <data name="PackageInstallConnector" xml:space="preserve"><value>تثبيت الموصل</value></data>
+  <data name="PackageConnectorType" xml:space="preserve"><value>الموصل</value></data>
+  <data name="PackageVersionFormat" xml:space="preserve"><value>الإصدار: {0}</value></data>
+  <data name="PackageConnectorInstalled" xml:space="preserve"><value>تم تثبيت الموصل. اختر نوع الوسائط الخاص به في وضع الملصق.</value></data>
+  <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>هذا الإصدار مثبت بالفعل. يمكنك إدارته من المتجر.</value></data>
+  <data name="PackageConnectorIncompatible" xml:space="preserve"><value>إصدار الموصل هذا غير متوافق مع هذا الإصدار من FoliCon.</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>??? ????</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>??? ?????????: {0}</value></data>
+  <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>يتطلب {0} مفتاح API. لإضافته، انتقل إلى الإعدادات ← Connector credentials.</value></data>
 </root>

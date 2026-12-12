@@ -2106,4 +2106,21 @@
   <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>Основной акцент</value></data>
   <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>Дополнительный акцент</value></data>
   <data name="ThemeStoreSwatchText" xml:space="preserve"><value>Цвет текста</value></data>
+  <data name="ConnectorFind" xml:space="preserve"><value>Найти</value></data>
+  <data name="ConnectorProvider" xml:space="preserve"><value>Поставщик</value></data>
+  <data name="ConnectorProviderLabel" xml:space="preserve"><value>Поставщик: {0}</value></data>
+  <data name="ConnectorProviderCount" xml:space="preserve"><value>{0} · поставщиков: {1}</value></data>
+  <data name="ConnectorAutomaticSetup" xml:space="preserve"><value>Автоматически · требуется настройка</value></data>
+  <data name="ConnectorAutomaticFirst" xml:space="preserve"><value>Автоматически · сначала {0}</value></data>
+  <data name="ConnectorProviderNeedsKey" xml:space="preserve"><value>{0} · требуется ключ API</value></data>
+  <data name="ConnectorProviderUnavailable" xml:space="preserve"><value>{0} · недоступен</value></data>
+  <data name="PackageInstallConnector" xml:space="preserve"><value>Установить коннектор</value></data>
+  <data name="PackageConnectorType" xml:space="preserve"><value>Коннектор</value></data>
+  <data name="PackageVersionFormat" xml:space="preserve"><value>Версия: {0}</value></data>
+  <data name="PackageConnectorInstalled" xml:space="preserve"><value>Коннектор установлен. Выберите его тип медиа в режиме постеров.</value></data>
+  <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>Эта версия уже установлена. Управлять ею можно в магазине.</value></data>
+  <data name="PackageConnectorIncompatible" xml:space="preserve"><value>Эта версия коннектора несовместима с текущей версией FoliCon.</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1 ??????</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>????????: {0}</value></data>
+  <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>Для {0} нужен ключ API. Чтобы добавить его, откройте «Настройки» → Connector credentials.</value></data>
 </root>

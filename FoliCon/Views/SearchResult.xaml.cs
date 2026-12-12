@@ -2,6 +2,7 @@
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Window = System.Windows.Window;
+using WpfScrollViewer = System.Windows.Controls.ScrollViewer;
 
 namespace FoliCon.Views;
 
@@ -18,11 +19,119 @@ public partial class SearchResult
     private bool _previousTopmost;
     private bool _isFullScreen;
     private Window? _parentWindow;
+    private WpfScrollViewer? _candidateScroller;
+    private bool _candidateViewportQueued;
+    private bool _candidatesScrolledDown;
 
     public SearchResult()
     {
         InitializeComponent();
         WebBox.FullScreenChanged += (_, isFullScreen) => OnVideoFullScreenChanged(isFullScreen);
+        ListViewResult.ItemContainerGenerator.StatusChanged += (_, _) => ScheduleCandidateViewport();
+    }
+
+    private void Candidates_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (e.OriginalSource is WpfScrollViewer scroller)
+        {
+            _candidateScroller = scroller;
+            _candidatesScrolledDown |= e.VerticalChange > 0;
+            ScheduleCandidateViewport();
+        }
+    }
+
+    private void Candidates_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.Delta < 0)
+        {
+            ScheduleDownwardCandidateNavigation();
+        }
+    }
+
+    private void Candidates_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key is Key.Down or Key.PageDown or Key.End)
+        {
+            ScheduleDownwardCandidateNavigation();
+        }
+    }
+
+    private void SearchBar_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        if (!e.IsRepeat && DataContext is SearchResultViewModel viewModel)
+        {
+            viewModel.SearchAgainCommand.Execute();
+        }
+    }
+
+    private void ScheduleDownwardCandidateNavigation()
+    {
+        _candidatesScrolledDown = true;
+        ScheduleCandidateViewport();
+    }
+
+    private void ScheduleCandidateViewport()
+    {
+        if (_candidateViewportQueued)
+        {
+            return;
+        }
+
+        _candidateViewportQueued = true;
+        _ = Dispatcher.InvokeAsync(UpdateCandidateViewport, DispatcherPriority.Background);
+    }
+
+    private void UpdateCandidateViewport()
+    {
+        _candidateViewportQueued = false;
+        var scrolledDown = _candidatesScrolledDown;
+        _candidatesScrolledDown = false;
+        if (!ListViewResult.IsLoaded || DataContext is not SearchResultViewModel viewModel ||
+            _candidateScroller is not { ViewportHeight: > 0 } scroller)
+        {
+            return;
+        }
+
+        var viewport = scroller.Template.FindName("PART_ScrollContentPresenter", scroller) as FrameworkElement ?? scroller;
+        var bounds = new Rect(viewport.RenderSize);
+        var visible = new List<ListItem>();
+        var lastVisible = -1;
+        for (var index = 0; index < ListViewResult.Items.Count; index++)
+        {
+            if (ListViewResult.ItemContainerGenerator.ContainerFromIndex(index) is ListViewItem
+                { DataContext: ListItem item, IsVisible: true } row && viewport.IsAncestorOf(row) &&
+                row.TransformToAncestor(viewport).TransformBounds(new Rect(row.RenderSize)).IntersectsWith(bounds))
+            {
+                visible.Add(item);
+                lastVisible = index;
+            }
+        }
+
+        if (lastVisible >= 0)
+        {
+            var end = Math.Min(lastVisible + 3, ListViewResult.Items.Count);
+            for (var index = lastVisible + 1; index < end; index++)
+            {
+                if (ListViewResult.Items[index] is ListItem item)
+                {
+                    visible.Add(item);
+                }
+            }
+        }
+
+        viewModel.UpdateVisibleResultPreviews(visible);
+        if ((scrolledDown || scroller.ScrollableHeight == 0) &&
+            scroller.ScrollableHeight - scroller.VerticalOffset <= 72)
+        {
+            viewModel.AppendResultPage();
+            _ = viewModel.LoadNextProviderPageAsync(fromScroll: scrolledDown);
+        }
     }
 
     private void OnVideoFullScreenChanged(bool isFullScreen)

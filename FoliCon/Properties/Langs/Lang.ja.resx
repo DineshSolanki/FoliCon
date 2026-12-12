@@ -2105,4 +2105,13 @@ and refresh Icon Cache?</value>
   <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>メインアクセント</value></data>
   <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>サブアクセント</value></data>
   <data name="ThemeStoreSwatchText" xml:space="preserve"><value>文字色</value></data>
+  <data name="PackageInstallConnector" xml:space="preserve"><value>コネクタをインストール</value></data>
+  <data name="PackageConnectorType" xml:space="preserve"><value>コネクタ</value></data>
+  <data name="PackageVersionFormat" xml:space="preserve"><value>バージョン: {0}</value></data>
+  <data name="PackageConnectorInstalled" xml:space="preserve"><value>コネクタをインストールしました。ポスターモードで対応するメディアの種類を選択してください。</value></data>
+  <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>このバージョンはインストール済みです。ストアで管理できます。</value></data>
+  <data name="PackageConnectorIncompatible" xml:space="preserve"><value>このコネクタのバージョンは、現在の FoliCon と互換性がありません。</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1?</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>{0}?</value></data>
+  <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>{0} には API キーが必要です。設定 → Connector credentials で追加してください。</value></data>
 </root>

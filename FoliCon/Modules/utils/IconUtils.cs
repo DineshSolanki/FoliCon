@@ -1,4 +1,5 @@
 ﻿#nullable enable
+using FoliCon.Modules.Connectors;
 using FoliCon.Modules.Media;
 
 namespace FoliCon.Modules.utils;
@@ -11,15 +12,17 @@ public static class IconUtils
 
     public static string GetImageName() => imageName;
 
+    public readonly record struct AppearanceOptions(bool ShowRating, bool UsePosterMockup);
+
     public static async Task<int> MakeIco(string iconMode, string selectedFolder, List<PickedListItem> pickedListDataTable,
-         bool isRatingVisible, bool isMockupVisible, IProgress<ProgressBarData> progressCallback, bool forceOverwrite)
+         AppearanceOptions appearance, IProgress<ProgressBarData> progressCallback, bool forceOverwrite, IProgress<string>? metadataWriteFailures = null)
      {
          Logger.Debug(
              "Creating Icons from PNG, Icon Mode: {IconMode}, Selected Folder: {SelectedFolder}, isRatingVisible: {IsRatingVisible}, isMockupVisible: {IsMockupVisible}, ForceOverwrite: {ForceOverwrite}",
-             iconMode, selectedFolder, isRatingVisible, isMockupVisible, forceOverwrite);
+             iconMode, selectedFolder, appearance.ShowRating, appearance.UsePosterMockup, forceOverwrite);
          var iconProcessedCount = 0;
-         var ratingVisibility = isRatingVisible ? "visible" : "hidden";
-         var mockupVisibility = isMockupVisible ? "visible" : "hidden";
+         var ratingVisibility = appearance.ShowRating ? "visible" : "hidden";
+         var mockupVisibility = appearance.UsePosterMockup ? "visible" : "hidden";
          var max = pickedListDataTable.Count;
          var extractionProgress = new ProgressBarData(0, max, Lang.CreatingIconWithCount.Format(0, max));
          progressCallback.Report(extractionProgress);
@@ -40,6 +43,11 @@ public static class IconUtils
                  iconMode, ratingVisibility, mockupVisibility, activeOverlay);
 
              ApplyFolderIcon(targetFile, folderName, parentFolder);
+             if (created && item.MediaReference is { } reference &&
+                 !ConnectorFolderMetadata.TrySave(item.Folder, reference))
+             {
+                 metadataWriteFailures?.Report(item.Folder);
+             }
 
              lock (lockObj)
              {

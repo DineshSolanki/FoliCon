@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "id": "mangadex",
+  "version": "1.0.0",
+  "displayName": "MangaDex",
+  "mediaKinds": [
+    {
+      "id": "manga",
+      "displayName": "Manga"
+    }
+  ],
+  "apiOrigin": "https://api.mangadex.org",
+  "artworkOrigins": [
+    "https://uploads.mangadex.org"
+  ],
+  "auth": {
+    "type": "none"
+  },
+  "operations": {
+    "search": {
+      "method": "GET",
+      "path": "/manga",
+      "query": {
+        "title": {
+          "input": "title"
+        },
+        "includes[]": {
+          "literal": "cover_art"
+        }
+      },
+      "pagination": {
+        "offsetParameter": "offset",
+        "pageSizeParameter": "limit",
+        "pageSize": 12
+      },
+      "itemsPointer": "/data",
+      "totalPointer": "/total",
+      "mapping": {
+        "id": "/id",
+        "title": "/attributes/title/en",
+        "titleFallbacks": [
+          "/attributes/title/ja-ro",
+          "/attributes/title",
+          "/attributes/altTitles/0"
+        ],
+        "year": "/attributes/year",
+        "overview": "/attributes/description/en",
+        "poster": {
+          "thumbnail": "https://uploads.mangadex.org/covers/{manga}/{file}.256.jpg",
+          "full": "https://uploads.mangadex.org/covers/{manga}/{file}.512.jpg",
+          "original": "https://uploads.mangadex.org/covers/{manga}/{file}",
+          "values": {
+            "manga": {
+              "pointer": "/id"
+            },
+            "file": {
+              "pointer": "/relationships",
+              "firstMatch": {
+                "pointer": "/type",
+                "equalsValue": "cover_art",
+                "valuePointer": "/attributes/fileName"
+              }
+            }
+          }
+        }
+      }
+    },
+    "lookupById": {
+      "method": "GET",
+      "path": "/manga/{id}",
+      "query": {
+        "includes[]": {
+          "literal": "cover_art"
+        }
+      },
+      "resultPointer": "/data",
+      "mapping": {
+        "id": "/id",
+        "title": "/attributes/title/en",
+        "titleFallbacks": [
+          "/attributes/title/ja-ro",
+          "/attributes/title",
+          "/attributes/altTitles/0"
+        ],
+        "year": "/attributes/year",
+        "overview": "/attributes/description/en",
+        "poster": {
+          "thumbnail": "https://uploads.mangadex.org/covers/{manga}/{file}.256.jpg",
+          "full": "https://uploads.mangadex.org/covers/{manga}/{file}.512.jpg",
+          "original": "https://uploads.mangadex.org/covers/{manga}/{file}",
+          "values": {
+            "manga": {
+              "pointer": "/id"
+            },
+            "file": {
+              "pointer": "/relationships",
+              "firstMatch": {
+                "pointer": "/type",
+                "equalsValue": "cover_art",
+                "valuePointer": "/attributes/fileName"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

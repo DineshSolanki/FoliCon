@@ -1,3 +1,4 @@
+using FoliCon.Modules.Connectors;
 using DelegateCommand = Prism.Commands.DelegateCommand;
 
 namespace FoliCon.ViewModels;
@@ -5,20 +6,35 @@ namespace FoliCon.ViewModels;
 [Localizable(false)]
 public class SearchResultViewModel : BindableBase, IDialogAware
 {
+    private const int ResultPageSize = 12;
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
-    private const string youtubeEmbedUrl = "https://www.youtube.com/embed/{0}";
+    private static readonly TimeSpan LiveSearchDelay = TimeSpan.FromMilliseconds(220);
+    private int _searchVersion;
+    private CancellationTokenSource _searchCancellation;
+    private string _inFlightLiveSearchTitle;
+    private bool _liveSearchSubmitted;
+    private CancellationTokenSource _providerPageCancellation;
+    private Func<CancellationToken, Task<ConnectorSearchResult>> _nextProviderPage;
+    private int? _autoFilledAtResultCount;
+    private CancellationTokenSource _overviewCancellation;
+    private readonly SemaphoreSlim _previewSlots = new(4);
+    private readonly Dictionary<ListItem, CancellationTokenSource> _pendingResultPreviews = [];
+    private readonly HashSet<ListItem> _failedResultPreviews = [];
+    private ListItem[] _rankedResults = [];
+    private ListItem[] _orderedResults = [];
+    private ListItem _overviewSelection;
+    private bool _acceptLiveSearch;
+
 
     #region Variables
 
-    private string _fullFolderPath;
     private readonly IDialogService _dialogService;
-    private bool _isPickedById;
     public DialogCloseListener RequestClose { get; }
 
-    private Tmdb _tmdbObject;
-    private IgdbClass _igdbObject;
-
-    private PosterPickerDialogParams _dialogParams;
+    private ConnectorRegistry _connectors;
+    private string _searchProviderId;
+    private string _publisherId;
+    private Action<ListItem, string> _pickPoster;
 
     #endregion Variables
 
@@ -63,7 +79,13 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     public string SearchAgainTitle
     {
         get;
-        set => SetProperty(ref field, value);
+        set
+        {
+            if (SetProperty(ref field, value) && _acceptLiveSearch)
+            {
+                _ = SearchAgainAsync();
+            }
+        }
     }
 
     public string SkipAllText
@@ -73,12 +95,6 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     } = Lang.SkipThisPlaceholder;
 
     public List<string> FileList
-    {
-        get;
-        set => SetProperty(ref field, value);
-    }
-
-    public ResultResponse SearchResult
     {
         get;
         set => SetProperty(ref field, value);
@@ -96,6 +112,8 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         set => SetProperty(ref field, value);
     }
 
+    public bool ShowSubfolderProcessing { get; private set; }
+
     public bool SubfolderProcessingEnabled
     {
         get;
@@ -109,13 +127,26 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
     private const string defaultSortKey = "Default";
     private bool _sortDescending = true;
-    private bool _hasAttemptedFallback;
+
 
     public string CurrentSort
     {
         get;
         set => SetProperty(ref field, value);
     } = defaultSortKey;
+
+    public string ResultPageCount => _orderedResults.Length > ResultPageSize
+        ? $"{ResultListViewData.Data.Count} / {_orderedResults.Length}"
+        : "";
+    public int AvailableResultCount => _orderedResults.Length;
+    internal bool HasNextProviderPage => _nextProviderPage != null;
+    private string _loadedSearchTitle;
+    private string _pageError;
+    private string _submissionError;
+    public string ProviderPageError => _submissionError ?? _pageError;
+
+    private void SetPageError(string error) => SetProperty(ref _pageError, error, nameof(ProviderPageError));
+    private void SetSubmissionError(string error) => SetProperty(ref _submissionError, error, nameof(ProviderPageError));
 
     #endregion Properties
 
@@ -133,9 +164,11 @@ public class SearchResultViewModel : BindableBase, IDialogAware
     public SearchResultViewModel(IDialogService dialogService)
     {
         _dialogService = dialogService;
-        SearchAgainCommand = new DelegateCommand(SearchAgainMethod);
+        SearchAgainCommand = new DelegateCommand(() => _ = SearchAgainAsync(immediate: true));
         SkipCommand = new DelegateCommand(delegate { CloseDialog("false"); });
-        ResultListViewData = new ListViewData { Data = new ObservableCollection<ListItem>(), SelectedItem = null };
+        ResultListViewData = new ListViewData { Data =
+        [
+        ], SelectedItem = null };
         PickCommand = new DelegateCommand<MouseButtonEventArgs>(PickMethod);
         ResetPosterCommand = new DelegateCommand(ResetPoster);
         SortCommand = new DelegateCommand<string>(SortMethod);
@@ -166,198 +199,447 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
     public virtual void OnDialogClosed()
     {
+        _acceptLiveSearch = false;
+        _searchVersion++;
+        _searchCancellation?.Cancel();
+        _providerPageCancellation?.Cancel();
+        _overviewCancellation?.Cancel();
+        CancelResultPreviews();
+        _overviewSelection = null;
     }
-
     public virtual void OnDialogOpened(IDialogParameters parameters)
     {
         SearchTitle = parameters.GetValue<string>("query");
-        SearchResult = parameters.GetValue<ResultResponse>("result");
+        var result = parameters.GetValue<ConnectorSearchResult>("result");
+        _searchProviderId = parameters.GetValue<string>("searchProviderId");
+        _publisherId = parameters.GetValue<string>("publisherId");
         SearchMode = parameters.GetValue<string>("searchmode");
-        _tmdbObject = parameters.GetValue<Tmdb>("tmdbObject");
-        _igdbObject = parameters.GetValue<IgdbClass>("igdbObject");
-        _fullFolderPath = parameters.GetValue<string>("folderpath");
-        _isPickedById = parameters.GetValue<bool>("isPickedById");
-        var parent = Directory.GetParent(_fullFolderPath);
+        ShowSubfolderProcessing = !parameters.GetValue<bool>("isHierarchySearch");
+        RaisePropertyChanged(nameof(ShowSubfolderProcessing));
+        _connectors = parameters.GetValue<ConnectorRegistry>("connectors");
+        _pickPoster = parameters.GetValue<Action<ListItem, string>>("pickPoster");
+        var fullFolderPath = parameters.GetValue<string>("folderpath");
+        var parent = Directory.GetParent(fullFolderPath);
         if (parent != null)
         {
             SkipAllText = Lang.SkipThisPlaceholderParent.Format(parent.Name);
         }
-        _dialogParams = new PosterPickerDialogParams
-        {
-            TmdbObject = _tmdbObject,
-            IgdbObject = _igdbObject,
-            IsPickedById = _isPickedById,
-            Result = SearchResult,
-            ResultData = ResultListViewData.Data
-        };
-        LoadData(SearchTitle);
         SearchAgainTitle = SearchTitle;
-        FileList = FileUtils.GetFileNamesFromFolder(_fullFolderPath);
+        _acceptLiveSearch = true;
+        FileList = FileUtils.GetFileNamesFromFolder(fullFolderPath);
+        if (result.Items.Count > 0 || result.NextPage != null)
+        {
+            LoadData(result, SearchTitle);
+        }
+        else if (result.Status == ConnectorSearchStatus.Empty &&
+                 parameters.GetValue<bool>("allowAutomaticRetry") && !string.IsNullOrWhiteSpace(SearchTitle))
+        {
+            _ = ExecuteFallbackSearchAsync(SearchTitle);
+        }
+        else
+        {
+            IsSearchFocused = true;
+        }
     }
 
-    private async Task StartSearch(bool useBusy)
+    private async Task<ConnectorSearchResult> FindResultsAsync(string title, CancellationToken cancellationToken)
     {
-        Logger.Debug("StartSearch called, show loader: {UseBusy}", useBusy);
-        if (useBusy)
+        var query = new ParsedTitle(title.Replace(@"\", " "), IdType.None, "", 0);
+        return _publisherId == null
+            ? await _connectors.SearchAsync(SearchMode, query, _searchProviderId, cancellationToken)
+            : (await _connectors.SearchOperationAsync(SearchMode, query, _searchProviderId, cancellationToken))
+                .RestrictToPublisher(_publisherId);
+    }
+    private void LoadData(ConnectorSearchResult result, string title)
+    {
+        CancelResultPreviews();
+        _failedResultPreviews.Clear();
+        _nextProviderPage = result.NextPage;
+        _loadedSearchTitle = title;
+        SetSubmissionError(null);
+        _autoFilledAtResultCount = null;
+        SetPageError(null);
+        _rankedResults =
+        [
+            .. result.Items.Select(CreateResultItem)
+        ];
+        _orderedResults = _rankedResults;
+        CurrentSort = defaultSortKey;
+        ResetResultPage();
+        RaisePropertyChanged(nameof(AvailableResultCount));
+    }
+
+    private ListItem CreateResultItem(ConnectorMedia item) => new()
+    {
+        ConnectorMedia = item,
+        CanBrowseArtwork = _connectors.CanBrowseArtwork(item),
+        SearchProviderName = _connectors.ProviderName(item.Reference.ConnectorId),
+        ConnectorMediaKindLabel = _connectors.MediaKindName(item.Reference.Kind),
+        Id = item.Reference.ItemId,
+        Title = item.Title,
+        Year = item.Year?.ToString(CultureInfo.InvariantCulture) ?? "",
+        Rating = item.Rating?.ToString(CultureInfo.CurrentCulture) ?? "",
+        Overview = item.Overview,
+        Poster = string.IsNullOrEmpty(item.Poster?.ThumbnailUrl) ? null : item.Poster.ThumbnailUrl,
+        MediaType = item.Reference.Kind switch
         {
-            IsBusy = true;
+            MediaTypes.movie => MediaType.Movie,
+            MediaTypes.tv => MediaType.Tv,
+            _ => MediaType.Unknown
+        }
+    };
+
+    private void ResetResultPage(ListItem selected = null, int visibleCount = ResultPageSize)
+    {
+        visibleCount = Math.Max(visibleCount, Array.IndexOf(_orderedResults, selected) + 1);
+        var page = new ObservableCollection<ListItem>(_orderedResults.Take(visibleCount));
+        ResultListViewData.Data = page;
+        ResultListViewData.SelectedItem = page.Contains(selected) ? selected : page.FirstOrDefault();
+        RaisePropertyChanged(nameof(ResultPageCount));
+        PerformSelectionChanged();
+    }
+
+    internal void AppendResultPage()
+    {
+        if (!_acceptLiveSearch)
+        {
+            return;
         }
 
+        var shown = ResultListViewData.Data.Count;
+        var end = Math.Min(shown + ResultPageSize, _orderedResults.Length);
+        for (var index = shown; index < end; index++)
+        {
+            ResultListViewData.Data.Add(_orderedResults[index]);
+        }
+
+        if (end > shown)
+        {
+            RaisePropertyChanged(nameof(ResultPageCount));
+        }
+    }
+
+    internal async Task LoadNextProviderPageAsync(bool fromScroll = true)
+    {
+        if (!_acceptLiveSearch || _nextProviderPage == null || _providerPageCancellation != null ||
+            _searchCancellation != null || ResultListViewData.Data.Count < _orderedResults.Length ||
+            !fromScroll && (ProviderPageError != null || _autoFilledAtResultCount == AvailableResultCount))
+        {
+            return;
+        }
+
+        if (!fromScroll)
+        {
+            _autoFilledAtResultCount = AvailableResultCount;
+        }
+
+        var version = _searchVersion;
+        using var request = new CancellationTokenSource();
+        _providerPageCancellation = request;
+        SetPageError(null);
         try
         {
-            _isPickedById = false;
-            var titleToSearch = SearchAgainTitle ?? SearchTitle;
-            Logger.Info("Searching for {TitleToSearch}", titleToSearch);
-            BusyContent = Lang.SearchingWithName.Format(titleToSearch);
-            var result = SearchMode == MediaTypes.game
-                ? await _igdbObject.SearchGameAsync(titleToSearch.Replace(@"\", " "))
-                : await _tmdbObject.SearchAsync(titleToSearch.Replace(@"\", " "), SearchMode);
-            if (DataUtils.GetResultCount(_isPickedById, result.Result, SearchMode) == 0)
+            var page = await _nextProviderPage(request.Token);
+            if (request.IsCancellationRequested || version != _searchVersion)
             {
                 return;
             }
 
-            SearchResult = result;
-            LoadData(titleToSearch);
+            if (page.Status is not (ConnectorSearchStatus.Empty or ConnectorSearchStatus.Found))
+            {
+                SetPageError(PosterSearchStatusMessage.Get(page, _loadedSearchTitle, _connectors));
+                return;
+            }
+
+            ApplyProviderPage(page);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // Cancellation belongs to the superseded or closed dialog operation.
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(ex, "Could not load the next connector search page");
+            if (version == _searchVersion)
+            {
+                SetPageError(Lang.NetworkError);
+            }
         }
         finally
         {
-            if (useBusy)
-            {
-                IsBusy = false;
-            }
+            _providerPageCancellation = null;
         }
     }
 
-    private void LoadData(string searchTitle)
+    private void ApplyProviderPage(ConnectorSearchResult page)
     {
-        if (SearchResult?.Result is null)
+        var seen = _rankedResults.Select(item => item.ConnectorMedia.Reference).ToHashSet();
+        var added = page.Items.Where(item => seen.Add(item.Reference)).Select(CreateResultItem).ToArray();
+        _nextProviderPage = page.NextPage;
+        if (added.Length > 0)
         {
-            IsSearchFocused = true;
-            return;
-        }
-
-        if (!HasSearchResult())
-        {
-            if (_hasAttemptedFallback || string.IsNullOrWhiteSpace(searchTitle))
+            var selected = ResultListViewData.SelectedItem;
+            _rankedResults = [.. _rankedResults, .. added];
+            _orderedResults = SortLoadedResults(CurrentSort);
+            if (CurrentSort == defaultSortKey)
             {
-                IsSearchFocused = true;
-                return;
+                AppendResultPage();
+                if (selected == null)
+                {
+                    ResultListViewData.SelectedItem = ResultListViewData.Data.FirstOrDefault();
+                }
+            }
+            else
+            {
+                var visibleCount = Math.Max(ResultListViewData.Data.Count + ResultPageSize,
+                    Array.IndexOf(_orderedResults, selected) + 1);
+                ResetResultPage(selected, visibleCount);
             }
 
-            _hasAttemptedFallback = true;
-            Logger.Warn("SearchResult has no results; attempting fallback title search for '{SearchTitle}'", searchTitle);
-            _ = ExecuteFallbackSearchAsync(searchTitle);
-            return;
+            RaisePropertyChanged(nameof(AvailableResultCount));
         }
+    }
 
-        Logger.Info("Search result found for {SearchTitle}", searchTitle);
-        ResultListViewData.Data = FileUtils.FetchAndAddDetailsToListView(SearchResult, searchTitle, _isPickedById);
-        if (ResultListViewData.Data.Count == 0)
+    internal void UpdateVisibleResultPreviews(IEnumerable<ListItem> visible)
+    {
+        if (!_acceptLiveSearch)
         {
-            if (_hasAttemptedFallback || string.IsNullOrWhiteSpace(searchTitle))
-            {
-                IsSearchFocused = true;
-                return;
-            }
-
-            _hasAttemptedFallback = true;
-            Logger.Warn("ResultListViewData has 0 items despite search result; attempting fallback search for '{SearchTitle}'", searchTitle);
-            _ = ExecuteFallbackSearchAsync(searchTitle);
             return;
         }
 
-        ResultListViewData.SelectedItem = ResultListViewData.Data[0];
-        CurrentSort = defaultSortKey;
-        PerformSelectionChanged();
+        var ordered = visible.Prepend(ResultListViewData.SelectedItem)
+            .Where(item => item?.InitialPosterPreview == null && item?.ConnectorMedia?.Poster?.PreviewSourceUrl != null)
+            .Distinct().ToArray();
+        var wanted = ordered.ToHashSet();
+
+        foreach (var item in _pendingResultPreviews.Keys.Where(item => !wanted.Contains(item)).ToArray())
+        {
+            var request = _pendingResultPreviews[item];
+            _pendingResultPreviews.Remove(item);
+            item.IsPosterPreviewLoading = false;
+            request.Cancel();
+        }
+
+        foreach (var item in ordered.Where(item => !_pendingResultPreviews.ContainsKey(item) && !_failedResultPreviews.Contains(item)))
+        {
+            _ = FetchResultPreviewAsync(item);
+        }
+    }
+
+    private void CancelResultPreviews()
+    {
+        var pending = _pendingResultPreviews.ToArray();
+        _pendingResultPreviews.Clear();
+        foreach (var (item, request) in pending)
+        {
+            item.IsPosterPreviewLoading = false;
+            request.Cancel();
+        }
+    }
+
+    private async Task FetchResultPreviewAsync(ListItem item)
+    {
+        using var request = new CancellationTokenSource();
+        _pendingResultPreviews.Add(item, request);
+        item.IsPosterPreviewLoading = true;
+        try
+        {
+            await _previewSlots.WaitAsync(request.Token);
+            try
+            {
+                request.Token.ThrowIfCancellationRequested();
+                var media = item.ConnectorMedia;
+                var path = await _connectors.PreviewPosterAsync(media.Reference.ConnectorId, media.Poster.PreviewSourceUrl, request.Token);
+                if (!request.IsCancellationRequested)
+                {
+                    item.SetInitialPosterPreview(path);
+                }
+            }
+            finally
+            {
+                _previewSlots.Release();
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // Cancellation belongs to the superseded or closed dialog operation.
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException
+                                      or UnauthorizedAccessException or FormatException or NotSupportedException)
+        {
+            if (!request.IsCancellationRequested)
+            {
+                _failedResultPreviews.Add(item);
+                Logger.Debug(ex, "Could not load search thumbnail for {Title}", item.Title);
+            }
+        }
+        finally
+        {
+            if (_pendingResultPreviews.TryGetValue(item, out var active) && ReferenceEquals(active, request))
+            {
+                _pendingResultPreviews.Remove(item);
+                item.IsPosterPreviewLoading = false;
+            }
+        }
     }
 
     internal async Task ExecuteFallbackSearchAsync(string searchTitle)
     {
+        var version = ++_searchVersion;
+        using var request = new CancellationTokenSource();
+        _searchCancellation = request;
+        IsBusy = true;
+        BusyContent = Lang.SearchingWithName.Format(searchTitle);
         try
         {
-            await StartSearch(false);
-            if (!HasSearchResult() || ResultListViewData.Data.Count == 0)
+            var result = await FindResultsAsync(searchTitle, request.Token);
+            if (version != _searchVersion)
+            {
+                return;
+            }
+
+            if (result.Items.Count > 0 || result.NextPage != null)
+            {
+                LoadData(result, searchTitle);
+            }
+            else
             {
                 IsSearchFocused = true;
             }
         }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // Cancellation belongs to the superseded or closed dialog operation.
+        }
         catch (Exception ex)
         {
-            Logger.Error(ex, "Fallback search failed for '{SearchTitle}'", searchTitle);
-            IsSearchFocused = true;
+            Logger.Error(ex, "Fallback search failed for {SearchTitle}", searchTitle);
+            if (version == _searchVersion)
+            {
+                IsSearchFocused = true;
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_searchCancellation, request))
+            {
+                _searchCancellation = null;
+            }
+
+            IsBusy = false;
         }
     }
-
     private void SortMethod(string sortKey)
     {
-        if (ResultListViewData?.Data == null || ResultListViewData.Data.Count == 0)
+        if (_rankedResults.Length == 0)
         {
             return;
         }
 
-        var view = CollectionViewSource.GetDefaultView(ResultListViewData.Data);
-        if (view == null)
-        {
-            return;
-        }
-
-        if (sortKey == defaultSortKey)
-        {
-            view.SortDescriptions.Clear();
-            CurrentSort = defaultSortKey;
-            view.Refresh();
-            return;
-        }
-
-        if (CurrentSort == sortKey)
-        {
-            _sortDescending = !_sortDescending;
-        }
-        else
-        {
-            _sortDescending = sortKey != "Title";
-        }
-
+        _sortDescending = CurrentSort == sortKey ? !_sortDescending : sortKey != "Title";
         CurrentSort = sortKey;
-        var direction = _sortDescending ? ListSortDirection.Descending : ListSortDirection.Ascending;
-
-        view.SortDescriptions.Clear();
-        var propName = sortKey switch
-        {
-            "Rating" => nameof(ListItem.NumericRating),
-            "Year" => nameof(ListItem.NumericYear),
-            _ => nameof(ListItem.Title)
-        };
-        view.SortDescriptions.Add(new SortDescription(propName, direction));
-        view.Refresh();
-
-        if (ResultListViewData.SelectedItem == null && ResultListViewData.Data.Count > 0)
-        {
-            ResultListViewData.SelectedItem = ResultListViewData.Data[0];
-        }
+        _orderedResults = SortLoadedResults(sortKey);
+        ResetResultPage(ResultListViewData.SelectedItem);
     }
 
-    private async void SearchAgainMethod()
+    private ListItem[] SortLoadedResults(string sortKey) => sortKey switch
     {
-        _hasAttemptedFallback = false;
-        if (string.IsNullOrWhiteSpace(SearchAgainTitle))
+        "Rating" => SortResults(item => item.NumericRating),
+        "Year" => SortResults(item => item.NumericYear),
+        "Title" => SortResults(item => item.Title),
+        _ => _rankedResults
+    };
+
+    private ListItem[] SortResults<TKey>(Func<ListItem, TKey> key) =>
+    [
+        .. _sortDescending
+            ? _rankedResults.OrderByDescending(key)
+            : _rankedResults.OrderBy(key)
+    ];
+
+    internal async Task SearchAgainAsync(bool immediate = false)
+    {
+        var title = SearchAgainTitle?.Trim();
+        if (immediate && !string.IsNullOrEmpty(title) && title == _inFlightLiveSearchTitle)
         {
+            _liveSearchSubmitted = true;
             return;
         }
 
+        var version = ++_searchVersion;
+        var cancelSearch = _searchCancellation?.CancelAsync() ?? Task.CompletedTask;
+        var cancelPage = _providerPageCancellation?.CancelAsync() ?? Task.CompletedTask;
+        using var request = new CancellationTokenSource();
+        _searchCancellation = request;
+        _inFlightLiveSearchTitle = immediate ? title : null;
+        _liveSearchSubmitted = immediate;
         try
         {
-            await StartSearch(false);
-            if (!HasSearchResult() || ResultListViewData.Data.Count == 0)
+            if (!immediate)
             {
-                IsSearchFocused = true;
+                await Task.Delay(LiveSearchDelay, request.Token);
             }
+
+            if (version != _searchVersion || string.IsNullOrEmpty(title))
+            {
+                return;
+            }
+
+            _inFlightLiveSearchTitle = title;
+            SetSubmissionError(null);
+            if (_overviewCancellation is { IsCancellationRequested: false } overview)
+            {
+                _overviewSelection = null;
+                await overview.CancelAsync();
+            }
+
+            var result = await FindResultsAsync(title, request.Token);
+            if (version != _searchVersion)
+            {
+                return;
+            }
+
+            ApplyLiveSearchResult(result, title);
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // Cancellation belongs to the superseded or closed dialog operation.
         }
         catch (Exception ex)
         {
-            Logger.Error(ex, "Search again failed for '{SearchAgainTitle}'", SearchAgainTitle);
-            IsSearchFocused = true;
+            Logger.Error(ex, "Search again failed");
+            if (version == _searchVersion && _liveSearchSubmitted)
+            {
+                SetSubmissionError(Lang.NetworkError);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_searchCancellation, request))
+            {
+                _searchCancellation = null;
+                _inFlightLiveSearchTitle = null;
+            }
+            await Task.WhenAll(cancelSearch, cancelPage);
+        }
+    }
+
+    private void ApplyLiveSearchResult(ConnectorSearchResult result, string title)
+    {
+        if (result.Items.Count > 0 || result.NextPage != null ||
+            _liveSearchSubmitted && result.Status == ConnectorSearchStatus.Empty)
+        {
+            LoadData(result, title);
+        }
+
+        if (result.Items.Count == 0 && result.NextPage == null)
+        {
+            if (_liveSearchSubmitted)
+            {
+                SetSubmissionError(PosterSearchStatusMessage.Get(result, title, _connectors));
+            }
+
+            _ = LoadSelectedOverviewAsync(ResultListViewData.SelectedItem);
         }
     }
 
@@ -378,46 +660,18 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             Logger.Warn("No Item selected");
             return;
         }
-        var pickedIndex = ResultListViewData.Data.IndexOf(ResultListViewData.SelectedItem);
-        var rating = "";
-        if (CustomRating is not 0)
-        {
-            rating = CustomRating.ToString(CultureInfo.InvariantCulture);
-            Logger.Info("Custom rating {Rating} selected", rating);
-        }
-
+        var rating = CustomRating == 0 ? "" : CustomRating.ToString(CultureInfo.CurrentCulture);
         try
         {
-            if (_isPickedById)
-            {
-                if (SearchResult.MediaType == MediaTypes.game)
-                {
-                    _igdbObject.ResultPicked(SearchResult.Result[pickedIndex], _fullFolderPath, rating);
-                }
-                else
-                {
-                    _tmdbObject.ResultPicked(SearchResult.Result, SearchResult.MediaType,
-                        _fullFolderPath, rating, _isPickedById);
-                }
-            }
-            else if (SearchMode == MediaTypes.game)
-            {
-                _igdbObject.ResultPicked(SearchResult.Result[pickedIndex], _fullFolderPath, rating);
-            }
-            else
-            {
-                _tmdbObject.ResultPicked(SearchResult.Result.Results[pickedIndex], SearchResult.MediaType,
-                    _fullFolderPath, rating);
-            }
+            _pickPoster(ResultListViewData.SelectedItem, rating);
         }
         catch (Exception ex)
         {
-            Logger.ForErrorEvent().Message("Exception occurred while picking result, {Message}", ex.Message)
-                .Exception(ex)
-                .Log();
+            Logger.Error(ex, "Could not select poster for {SearchTitle}", SearchTitle);
             MessageBox.Show(ex.Message == "NoPoster"
                 ? CustomMessageBox.Warning(Lang.NoPosterFound, SearchTitle)
                 : CustomMessageBox.Error(ex.Message, SearchTitle));
+            return;
         }
 
         CloseDialog("true");
@@ -435,30 +689,11 @@ public class SearchResultViewModel : BindableBase, IDialogAware
             return;
         }
 
-        var pickedIndex = ResultListViewData.Data.IndexOf(ResultListViewData.SelectedItem);
-        try
+        _dialogService.ShowPosterPicker(new PosterPickerDialogParams
         {
-            if (SearchResult.MediaType == MediaTypes.game && SearchResult.Result[pickedIndex].Artworks is null)
-            {
-                Logger.Warn("No more poster found for {SearchTitle}", SearchTitle);
-                MessageBox.Show(CustomMessageBox.Warning(Lang.NoPosterFound, SearchTitle));
-                return;
-            }
-            _dialogParams.PickedIndex = pickedIndex;
-            _dialogParams.ResultData = ResultListViewData.Data;
-            _dialogParams.Result = SearchResult;
-            _dialogService.ShowPosterPicker(_dialogParams);
-        }
-        catch (Exception ex)
-        {
-            Logger.ForErrorEvent().Message("Exception occurred while showing more poster, {Message}", ex.Message)
-                .Exception(ex)
-                .Log();
-            if (ex.Message == "NoPoster")
-            {
-                MessageBox.Show(CustomMessageBox.Warning(Lang.NoPosterFound, SearchTitle));
-            }
-        }
+            Item = ResultListViewData.SelectedItem,
+            Connectors = _connectors
+        });
     }
 
     private DelegateCommand _selectionChanged;
@@ -466,150 +701,76 @@ public class SearchResultViewModel : BindableBase, IDialogAware
 
     private async void PerformSelectionChanged()
     {
-        if (ResultListViewData.SelectedItem == null)
+        var selected = ResultListViewData.SelectedItem;
+        _ = LoadSelectedOverviewAsync(selected);
+        if (selected?.ConnectorMedia is not { } media)
         {
             return;
         }
 
-        CustomRating = ResultListViewData.SelectedItem.NumericRating;
-
-        if (!ResultListViewData.SelectedItem.TrailerKey.IsNullOrEmpty())
+        CustomRating = selected.NumericRating;
+        if (selected.Videos != null)
         {
             return;
         }
 
-        var itemId = ResultListViewData.SelectedItem.Id;
-
-        switch (SearchResult.MediaType)
-        {
-            case MediaTypes.game:
-                await HandleMediaType(itemId, GetGameTrailer);
-                break;
-            case MediaTypes.movie:
-                await HandleMediaType(itemId, GetMovieTrailer);
-                break;
-            case MediaTypes.tv:
-                await HandleMediaType(itemId, GetTvTrailer);
-                break;
-            case MediaTypes.mtv:
-                await HandleMtvMediaType(itemId);
-                break;
-            case MediaTypes.collection:
-                Logger.Warn("Collection media type not supported for trailer");
-                break;
-            default:
-                Logger.Warn("Unknown media type {MediaType}", SearchResult.MediaType);
-                break;
-        }
-    }
-
-    private async Task HandleMtvMediaType(string itemId)
-    {
-        switch (ResultListViewData.SelectedItem.MediaType)
-        {
-            case MediaType.Tv:
-                await HandleMediaType(itemId, GetTvTrailer);
-                break;
-            case MediaType.Movie:
-                await HandleMediaType(itemId, GetMovieTrailer);
-                break;
-            default:
-                Logger.Warn("Unknown media type {MediaType}", ResultListViewData.SelectedItem.MediaType);
-                break;
-        }
-    }
-
-    private static async Task HandleMediaType(string itemId, Func<string, Task> handleAction) => await handleAction(itemId);
-
-    private async Task GetGameTrailer(string itemId)
-    {
-        var r = await _igdbObject.GetGameVideo(itemId);
-        if (r == null || r.Length == 0)
-        {
-            return;
-        }
-        SetVideos(r);
-    }
-
-
-    private async Task GetMovieTrailer(string itemId)
-    {
         try
         {
-            var result = await _tmdbObject.GetClient().GetMovieVideosAsync(itemId.ConvertToInt());
-
-            if (result != null)
-            {
-                SetVideos(result.Results);
-            }
+            selected.Videos = [];
+            selected.Videos = await _connectors.GetVideosAsync(media.Reference);
         }
         catch (Exception ex)
         {
-            Logger.Error(ex, "Error fetching movie trailer for {Title}", ResultListViewData.SelectedItem.Title);
+            selected.Videos = null;
+            Logger.Warn(ex, "Could not load videos for {Title}", selected.Title);
         }
     }
 
-    private async Task GetTvTrailer(string itemId)
+    private async Task LoadSelectedOverviewAsync(ListItem selected)
     {
-        var result = await _tmdbObject.GetClient().GetTvShowVideosAsync(itemId.ConvertToInt());
-
-        if (result == null)
-        {
-            return;
-        }
-        SetVideos(result.Results);
-    }
-
-    private static Video ChooseTrailer(IReadOnlyCollection<Video> results)
-    {
-        var trailerYouTube = results.FirstOrDefault(item => item is { Type: "Trailer", Site: "YouTube" });
-        return trailerYouTube ?? results.FirstOrDefault();
-    }
-
-    private void SetVideos(List<Video> videos)
-    {
-        if (videos == null || videos.Count == 0)
+        if (ReferenceEquals(_overviewSelection, selected))
         {
             return;
         }
 
-        var trailer = ChooseTrailer(videos);
-        var videoList = new List<MediaVideo>
+        var cancellation = _overviewCancellation?.CancelAsync() ?? Task.CompletedTask;
+        _overviewSelection = selected;
+        await cancellation;
+        if (!ReferenceEquals(_overviewSelection, selected))
         {
-            new(trailer.Name, youtubeEmbedUrl.Format(trailer.Key))
-        };
-
-        videoList.AddRange(
-            videos.Where(video => video != trailer)
-                .Select(video => new MediaVideo(video.Name, youtubeEmbedUrl.Format(video.Key)))
-        );
-
-        ResultListViewData.SelectedItem.Videos = videoList;
-    }
-
-    private void SetVideos(GameVideo[] videos)
-    {
-        var trailer = videos.FirstOrDefault(v => v.Name == "Trailer");
-
-        List<MediaVideo> videoList;
-
-        if (trailer != null)
-        {
-            videoList = [new MediaVideo(trailer.Name, youtubeEmbedUrl.Format(trailer.VideoId))];
-
-            videoList.AddRange(
-                videos.Where(video => video != trailer)
-                    .Select(video => new MediaVideo(video.Name, youtubeEmbedUrl.Format(video.VideoId)))
-            );
+            return;
         }
-        else
+        if (selected?.ConnectorMedia is not { } item || !string.IsNullOrWhiteSpace(selected.Overview) ||
+            !_connectors.IsCommunity(item.Reference.ConnectorId))
         {
-            videoList = videos.Select(video =>
-                new MediaVideo(video.Name, youtubeEmbedUrl.Format(video.VideoId))
-            ).ToList();
+            return;
         }
 
-        ResultListViewData.SelectedItem.Videos = videoList;
+        using var request = new CancellationTokenSource();
+        _overviewCancellation = request;
+        try
+        {
+            var overview = await _connectors.GetOverviewAsync(item.Reference, request.Token);
+            if (!request.IsCancellationRequested && ReferenceEquals(_overviewSelection, selected) && overview != null)
+            {
+                selected.Overview = overview;
+            }
+        }
+        catch (OperationCanceledException) when (request.IsCancellationRequested)
+        {
+            // Cancellation belongs to the superseded or closed dialog operation.
+        }
+        catch (Exception ex)
+        {
+            Logger.Warn(ex, "Could not load synopsis for connector {ConnectorId}", item.Reference.ConnectorId);
+        }
+        finally
+        {
+            if (ReferenceEquals(_overviewCancellation, request))
+            {
+                _overviewCancellation = null;
+            }
+        }
     }
 
     private void ResetPoster()
@@ -622,18 +783,4 @@ public class SearchResultViewModel : BindableBase, IDialogAware
         ResultListViewData.SelectedItem.ResetInitialPoster();
     }
 
-    private bool HasSearchResult()
-    {
-        if (_isPickedById)
-        {
-            return SearchResult.Result != null;
-        }
-
-        if (SearchMode == MediaTypes.game)
-        {
-            return (SearchResult.Result as Game[])?.Length != 0;
-        }
-
-        return SearchResult.Result.TotalResults != 0;
-    }
 }

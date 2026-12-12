@@ -1,8 +1,4 @@
 #nullable enable
-using System.IO;
-using System.Windows.Media.Imaging;
-using FoliCon.Modules.UI;
-using Prism.Dialogs;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Window = System.Windows.Window;
@@ -16,8 +12,8 @@ namespace FoliCon.Modules.Capture;
 [Localizable(false)]
 public sealed class ScreenCaptureService(
     IDialogService dialogService,
-    FoliCon.Modules.Themes.IThemeStorageService themeStorage,
-    FoliCon.Modules.Themes.IThemeParser themeParser)
+    Themes.IThemeStorageService themeStorage,
+    Themes.IThemeParser themeParser)
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
 
@@ -161,7 +157,10 @@ public sealed class ScreenCaptureService(
         }
     }
 
-    private static HashSet<Window> OpenWindows() => Application.Current.Windows.OfType<Window>().ToHashSet();
+    private static HashSet<Window> OpenWindows() =>
+    [
+        .. Application.Current.Windows.OfType<Window>()
+    ];
 
     /// <summary>Runs a real Poster-mode search on CaptureFolder and captures Search Result + Poster Picker. Writes no icons.</summary>
     private static async Task CaptureSearchFlowAsync(MainWindowViewModel vm, string dir)

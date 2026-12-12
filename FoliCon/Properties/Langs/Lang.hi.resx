@@ -2106,4 +2106,21 @@
   <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>मुख्य एक्सेंट</value></data>
   <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>द्वितीयक एक्सेंट</value></data>
   <data name="ThemeStoreSwatchText" xml:space="preserve"><value>मुख्य टेक्स्ट</value></data>
+  <data name="ConnectorFind" xml:space="preserve"><value>खोजें</value></data>
+  <data name="ConnectorProvider" xml:space="preserve"><value>प्रदाता</value></data>
+  <data name="ConnectorProviderLabel" xml:space="preserve"><value>प्रदाता: {0}</value></data>
+  <data name="ConnectorProviderCount" xml:space="preserve"><value>{0} · {1} प्रदाता</value></data>
+  <data name="ConnectorAutomaticSetup" xml:space="preserve"><value>स्वचालित · सेटअप आवश्यक</value></data>
+  <data name="ConnectorAutomaticFirst" xml:space="preserve"><value>स्वचालित · पहले {0}</value></data>
+  <data name="ConnectorProviderNeedsKey" xml:space="preserve"><value>{0} · API कुंजी आवश्यक</value></data>
+  <data name="ConnectorProviderUnavailable" xml:space="preserve"><value>{0} · अनुपलब्ध</value></data>
+  <data name="PackageInstallConnector" xml:space="preserve"><value>कनेक्टर इंस्टॉल करें</value></data>
+  <data name="PackageConnectorType" xml:space="preserve"><value>कनेक्टर</value></data>
+  <data name="PackageVersionFormat" xml:space="preserve"><value>संस्करण: {0}</value></data>
+  <data name="PackageConnectorInstalled" xml:space="preserve"><value>कनेक्टर इंस्टॉल हो गया। पोस्टर मोड में उसका मीडिया प्रकार चुनें।</value></data>
+  <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>यह संस्करण पहले से इंस्टॉल है। इसे स्टोर में प्रबंधित करें।</value></data>
+  <data name="PackageConnectorIncompatible" xml:space="preserve"><value>कनेक्टर का यह संस्करण FoliCon के इस बिल्ड के साथ संगत नहीं है।</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1 ???</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>{0} ???</value></data>
+  <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>{0} के लिए API कुंजी चाहिए। उसे जोड़ने के लिए सेटिंग्स → Connector credentials पर जाएँ।</value></data>
 </root>

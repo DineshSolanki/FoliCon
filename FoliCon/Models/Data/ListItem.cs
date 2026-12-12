@@ -1,7 +1,26 @@
+using FoliCon.Modules.Connectors;
+
 namespace FoliCon.Models.Data;
 
 public class ListItem : BindableBase
 {
+    internal ConnectorMedia ConnectorMedia { get; init; }
+    internal string SelectedArtworkUrl { get; set; }
+    internal string ConnectorMediaKindLabel { get; init; }
+    public string MediaKindLabel => ConnectorMediaKindLabel ?? (MediaType == MediaType.Unknown ? null : MediaType.ToString());
+    public bool CanBrowseArtwork { get; init; }
+    public bool IsPosterPreviewLoading { get; internal set => SetProperty(ref field, value); }
+    public string SourceUrl => ConnectorMedia?.SourceUrl;
+    public string SourceName => ConnectorMedia?.SourceName;
+    public string SearchProviderName { get; init; }
+    public string Publisher => ConnectorMedia?.Publisher;
+    public string IssueCountText => ConnectorMedia?.IssueCount switch
+    {
+        null => null,
+        1 => Lang.ResourceManager.GetString("ComicIssueSingular", Lang.Culture),
+        int count => string.Format(CultureInfo.CurrentCulture,
+            Lang.ResourceManager.GetString("ComicIssuePlural", Lang.Culture), count)
+    };
     private string _title;
     private string _year;
     private string _rating;
@@ -70,7 +89,28 @@ public class ListItem : BindableBase
     public string Poster
     {
         get => _poster;
-        set => SetProperty(ref _poster, value);
+        set
+        {
+            if (SetProperty(ref _poster, value))
+            {
+                RaisePropertyChanged(nameof(HasPoster));
+            }
+        }
+    }
+
+    public bool HasPoster => ConnectorMedia?.Poster != null || !string.IsNullOrEmpty(Poster);
+    internal string InitialPosterPreview => _isInitialSet ? _initialPoster : _poster;
+
+    internal void SetInitialPosterPreview(string path)
+    {
+        if (_isInitialSet)
+        {
+            _initialPoster = path;
+        }
+        else
+        {
+            Poster = path;
+        }
     }
 
     public Uri Trailer
@@ -110,6 +150,7 @@ public class ListItem : BindableBase
         }
 
         Poster = _initialPoster;
+        SelectedArtworkUrl = null;
         CanResetPoster = false;
     }
     public void SetInitialPoster()

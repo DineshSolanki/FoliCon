@@ -19,6 +19,7 @@ public class Tmdb
     {
         Logger.Debug("Initializing TMDB Helper Class");
         _tmdbService = new TmdbService(serviceClient);
+        _tmdbService.EnsureImageConfigurationAsync().GetAwaiter().GetResult();
         _dataTransformer = new TmdbDataTransformer(ref listDataTable, ref imgDownloadList, serviceClient);
         Logger.Debug("Initialized TMDB Helper Class");
     }

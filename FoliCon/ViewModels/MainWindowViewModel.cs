@@ -3,9 +3,11 @@ using Windows.Networking.Connectivity;
 using FoliCon.Models.Configs;
 using FoliCon.Models.Localization;
 using FoliCon.Models.Themes;
+using FoliCon.Modules.Connectors;
 using FoliCon.Modules.Convertor;
 using FoliCon.Modules.Themes;
 using HandyControl.Themes;
+using Prism.Events;
 using Brushes = System.Windows.Media.Brushes;
 using Color = System.Windows.Media.Color;
 using DropShadowEffect = System.Windows.Media.Effects.DropShadowEffect;
@@ -63,12 +65,16 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     #region Variables
 
     private TMDbClient _tmdbClient;
-    private IgdbClass _igdbObject;
-    private Tmdb _tmdbObject;
+    private readonly ConnectorRegistry _posterConnectors = new();
+    private PosterWorkflow? _posterWorkflow;
+
+    private sealed record PosterWorkflow(ConnectorRegistry Connectors, string Mode, string? Provider, bool IsHierarchy);
+    private bool _refreshingSearchProviderChoices;
+    private CancellationTokenSource? _connectorSearchCancellation;
     private DArt _dArtObject;
 
-    private List<ImageToDownload> _imgDownloadList = [];
-    private List<PickedListItem> _pickedListDataTable = [];
+    private readonly List<ImageToDownload> _imgDownloadList = [];
+    private readonly List<PickedListItem> _pickedListDataTable = [];
     private bool IsObjectsInitialized { get; set; }
 
     public bool IsPosterWindowShown
@@ -151,11 +157,224 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
     } = "Poster";
 
-    private string SearchMode
+    public string SearchMode
     {
         get;
-        set => SetProperty(ref field, value);
+        set
+        {
+            if (value != null && SetProperty(ref field, value))
+            {
+                RefreshFindOptions();
+                RefreshSearchModes();
+                RefreshSearchProviderChoices();
+            }
+        }
     } = MediaTypes.movie;
+
+    private IReadOnlyList<ConnectorMode>? _searchModes;
+
+    public IReadOnlyList<ConnectorMode> SearchModes => _searchModes ??=
+    [
+        new(MediaTypes.movie, Lang.Movie),
+        new(MediaTypes.tv, Lang.TV),
+        new(MediaTypes.game, Lang.Game),
+        new(MediaTypes.mtv, Lang.Auto),
+        .. _posterConnectors.CommunitySearchModes
+            .OrderBy(mode => mode.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .Select(DescribeSearchMode)
+    ];
+
+    private readonly Dictionary<string, string> _selectedFindKinds = new(StringComparer.Ordinal);
+    private IReadOnlyList<ConnectorFindOption> _findOptions = [];
+    private string? _selectedFindKind;
+
+    private static CultureInfo FindCulture => LangProvider.Culture ?? CultureInfo.CurrentUICulture;
+
+    public IReadOnlyList<FindOptionChoice> FindOptions { get; private set; } = [];
+
+    public sealed class FindOptionChoice(string id, string displayName) : BindableBase
+    {
+        public string Id { get; } = id;
+
+        public string DisplayName
+        {
+            get;
+            internal set => SetProperty(ref field, value);
+        } = displayName;
+
+        public override string ToString() => DisplayName;
+    }
+
+    public bool ShowFindOptions => _findOptions.Count > 1;
+
+    public string? SelectedFindKind
+    {
+        get => _selectedFindKind;
+        set
+        {
+            if (value != null && _findOptions.Any(option => option.Kind == value) && SetProperty(ref _selectedFindKind, value))
+            {
+                _selectedFindKinds[SearchMode] = value;
+                RefreshSearchModes();
+                RaisePropertyChanged(nameof(SearchMode));
+                RefreshSearchProviderChoices();
+            }
+        }
+    }
+
+    private void RefreshFindOptions()
+    {
+        _findOptions = _posterConnectors.GetFindOptions(SearchMode);
+        var culture = FindCulture;
+        FindOptions =
+        [
+            .. _findOptions.Select(option =>
+                new FindOptionChoice(option.Kind, option.Localize(culture).DisplayName ?? option.DisplayName))
+        ];
+        RaisePropertyChanged(nameof(FindOptions));
+        RaisePropertyChanged(nameof(ShowFindOptions));
+        var selected = _selectedFindKinds.GetValueOrDefault(SearchMode);
+        if (!_findOptions.Any(option => option.Kind == selected))
+        {
+            selected = (_findOptions.Count > 0 ? _findOptions[0].Kind : null);
+        }
+
+        _selectedFindKind = selected;
+        RaisePropertyChanged(nameof(SelectedFindKind));
+    }
+
+    private void RefreshFindLabels()
+    {
+        var culture = FindCulture;
+        for (var i = 0; i < FindOptions.Count; i++)
+        {
+            var option = _findOptions[i];
+            FindOptions[i].DisplayName = option.Localize(culture).DisplayName ?? option.DisplayName;
+        }
+    }
+
+    private ConnectorFindOption? ActiveFindOption => _findOptions.FirstOrDefault(option => option.Kind == SelectedFindKind)
+        ?? (_findOptions.Count > 0 ? _findOptions[0] : null);
+
+    private string EffectiveSearchMode => ActiveFindOption?.Kind ?? SearchMode;
+
+    public bool IsComicHierarchy => IconMode != professionalMode && ActiveFindOption?.SeriesKind != null;
+
+    public ICollectionView SearchProviderChoices
+    {
+        get;
+        private set => SetProperty(ref field, value);
+    } = CollectionViewSource.GetDefaultView(Array.Empty<SearchProviderChoice>());
+
+    public bool ShowSearchProviderPicker => SearchProviderChoices.Cast<SearchProviderChoice>().Skip(2).Any();
+
+    public SearchProviderChoice? SelectedSearchProvider => SearchProviderChoices.CurrentItem as SearchProviderChoice;
+
+    private void SearchProviderChoiceChanged(object? sender, EventArgs args)
+    {
+        if (_refreshingSearchProviderChoices || SelectedSearchProvider is not { } selected ||
+            selected.Id == (PreferredSearchProviderId ?? ""))
+        {
+            return;
+        }
+
+        try
+        {
+            Services.Settings.SavePreferredSearchProvider(EffectiveSearchMode, selected.Id.Length == 0 ? null : selected.Id);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or
+                                      System.Security.Cryptography.CryptographicException)
+        {
+            Logger.Warn(ex, "Could not save the search provider for {SearchMode}", SearchMode);
+            MessageBox.Show(CustomMessageBox.Warning("The search provider choice could not be saved.", Lang.Configuration));
+        }
+
+        RefreshSearchProviderChoices();
+    }
+
+    private string? PreferredSearchProviderId => Services.Settings.ReadPreferredSearchProvider(EffectiveSearchMode);
+
+    private string? ActiveSearchProviderId => _posterConnectors.GetSearchConnectorId(EffectiveSearchMode, PreferredSearchProviderId);
+
+    public string SearchProviderName => _posterConnectors.ProviderName(ActiveSearchProviderId);
+
+    public string SearchProviderLabelText => LangProvider.GetLang(LangKeys.ConnectorProviderLabel).Format(SearchProviderName);
+
+    public string? FindOptionDescription => ActiveSearchProviderId is { } provider
+        ? _posterConnectors.GetFindOption(EffectiveSearchMode, provider)?.Localize(FindCulture).Description
+        : null;
+
+    public bool HasFindOptionDescription => FindOptionDescription != null;
+
+    public sealed record SearchProviderChoice(string Id, string DisplayName)
+    {
+        public override string ToString() => DisplayName;
+    }
+
+    private void RefreshSearchModes()
+    {
+        _searchModes = null;
+        RaisePropertyChanged(nameof(SearchModes));
+    }
+
+    private ConnectorMode DescribeSearchMode(ConnectorMode mode)
+    {
+        var options = _posterConnectors.GetFindOptions(mode.Id);
+        var defaultKind = options.Count > 0 ? options[0].Kind : mode.Id;
+        var kind = mode.Id == SearchMode ? EffectiveSearchMode : defaultKind;
+        var count = _posterConnectors.GetSearchProviders(kind).Count;
+        return count > 1
+            ? mode with { DisplayName = LangProvider.GetLang(LangKeys.ConnectorProviderCount).Format(mode.DisplayName, count) }
+            : mode;
+    }
+
+    private void RefreshSearchProviderChoices()
+    {
+        var providers = _posterConnectors.GetSearchProviders(EffectiveSearchMode);
+        var first = providers.FirstOrDefault(provider => provider.IsConfigured);
+        List<SearchProviderChoice> choices =
+        [
+
+            new("", first == null ? LangProvider.GetLang(LangKeys.ConnectorAutomaticSetup) : LangProvider.GetLang(LangKeys.ConnectorAutomaticFirst).Format(first.Name)),
+
+            .. providers.Select(provider => new SearchProviderChoice(provider.Id,
+                provider.IsConfigured ? provider.Name : LangProvider.GetLang(LangKeys.ConnectorProviderNeedsKey).Format(provider.Name)))
+        ];
+        if (PreferredSearchProviderId is { } saved && providers.All(provider => provider.Id != saved))
+        {
+            choices.Add(new SearchProviderChoice(saved, LangProvider.GetLang(LangKeys.ConnectorProviderUnavailable).Format(saved)));
+        }
+
+        _refreshingSearchProviderChoices = true;
+        try
+        {
+            var selectedId = PreferredSearchProviderId ?? "";
+            if (!SearchProviderChoices.Cast<SearchProviderChoice>().SequenceEqual(choices))
+            {
+                SearchProviderChoices.CurrentChanged -= SearchProviderChoiceChanged;
+                var view = CollectionViewSource.GetDefaultView(choices);
+                view.MoveCurrentTo(choices.First(choice => choice.Id == selectedId));
+                SearchProviderChoices = view;
+                view.CurrentChanged += SearchProviderChoiceChanged;
+            }
+            else
+            {
+                SearchProviderChoices.MoveCurrentTo(choices.First(choice => choice.Id == selectedId));
+            }
+
+            RaisePropertyChanged(nameof(SelectedSearchProvider));
+            RaisePropertyChanged(nameof(ShowSearchProviderPicker));
+            RaisePropertyChanged(nameof(IsComicHierarchy));
+            RaisePropertyChanged(nameof(SearchProviderName));
+            RaisePropertyChanged(nameof(SearchProviderLabelText));
+            RaisePropertyChanged(nameof(FindOptionDescription));
+            RaisePropertyChanged(nameof(HasFindOptionDescription));
+        }
+        finally
+        {
+            _refreshingSearchProviderChoices = false;
+        }
+    }
 
     #endregion Variables
 
@@ -314,6 +533,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     #region SettingMenu
 
     public DelegateCommand SetupWizardCommand { get; set; }
+    public DelegateCommand ConnectorCredentialsCommand { get; private set; }
+    public bool HasConnectorCredentials => _posterConnectors.GetCredentialOptions().Count > 0;
     public DelegateCommand PosterIconConfigCommand { get; set; }
     public DelegateCommand SubfolderProcessingConfigCommand { get; set; }
 
@@ -367,7 +588,6 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     public DelegateCommand LoadCommand { get; private set; }
     public DelegateCommand SearchAndMakeCommand { get; private set; }
     public DelegateCommand<object> IconModeChangedCommand { get; private set; }
-    public DelegateCommand<object> SearchModeChangedCommand { get; private set; }
     public DelegateCommand ListViewDoubleClickCommand { get; private set; }
     public DelegateCommand SelectedFolderDClickCommand { get; private set; }
     public DelegateCommand DownloadCancelCommand { get; private set; }
@@ -381,7 +601,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     public MainWindowViewModel(
         IDialogService dialogService,
         IThemeStorageService? themeStorageService = null,
-        IThemeParser? themeParser = null)
+        IThemeParser? themeParser = null,
+        IEventAggregator? events = null)
     {
         _dialogService = dialogService;
         _themeStorageService = themeStorageService;
@@ -400,6 +621,11 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             ApplyInitialTheme();
             SetCultureInfo();
             InitializeDelegates();
+            _posterConnectors.LoadLocalDefinitions();
+            events?.GetEvent<ConnectorStoreChangedEvent>().Subscribe(RefreshInstalledConnector);
+            RefreshSearchModes();
+            RaisePropertyChanged(nameof(HasConnectorCredentials));
+            RefreshSearchProviderChoices();
             InitializeProperties();
             InitializeNetworkMonitoring();
             ProcessCommandLineArgs();
@@ -408,6 +634,21 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         {
             Logger.Fatal(ex, "Fatal error during MainWindowViewModel initialization");
         }
+    }
+
+    private void RefreshInstalledConnector(string id)
+    {
+        _posterConnectors.LoadInstalledDefinitions(ConnectorStore.ForCurrentUser(), id);
+        RefreshFindOptions();
+        if (!_posterConnectors.KnowsSearchMode(EffectiveSearchMode))
+        {
+            SearchMode = MediaTypes.movie;
+        }
+
+        RefreshSearchModes();
+        RaisePropertyChanged(nameof(SearchMode));
+        RefreshSearchProviderChoices();
+        RaisePropertyChanged(nameof(HasConnectorCredentials));
     }
 
     private void ApplyInitialTheme()
@@ -478,7 +719,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
         try
         {
-            bool isAvailable = await Task.Run(NetworkUtils.IsNetworkAvailable);
+            bool isAvailable = await Task.Run(NetworkUtils.IsNetworkAvailable, CancellationToken.None);
             var iconPath = isAvailable ? @"\Resources\icons\Strong-WiFi.png" : @"\Resources\icons\No-WiFi.png";
 
             if (StatusBarProperties != null && StatusBarProperties.NetIcon != iconPath)
@@ -533,7 +774,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     private async void SearchAndMakeMethod()
     {
         Logger.Debug("SearchAndMakeMethod Called.");
-        if (IsBusy)
+        if (IsBusy || _posterWorkflow != null)
         {
             Logger.Debug("SearchAndMakeMethod: Already busy, ignoring.");
             return;
@@ -570,6 +811,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
             if (IconMode == "Poster")
             {
+                _posterWorkflow = new PosterWorkflow(_posterConnectors.CaptureWorkflow(), EffectiveSearchMode,
+                    PreferredSearchProviderId, IsComicHierarchy);
                 await ProcessPosterModeAsync();
             }
             else
@@ -594,6 +837,10 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         {
             HandleException(e);
         }
+        finally
+        {
+            _posterWorkflow = null;
+        }
     }
 
     /// <summary>
@@ -615,37 +862,58 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             return false;
         }
 
-        // Poster mode
-        if (SearchMode == MediaTypes.game)
-        {
-            if (_igdbObject != null)
-            {
-                return true;
-            }
-            Logger.Warn("IGDB not configured. Game search unavailable.");
-            MessageBox.Show(CustomMessageBox.Warning(
-                Lang.ServiceNotConfigured.Format("IGDB/Twitch"),
-                Lang.Configuration));
-            return false;
-        }
-
-        // Movie, TV, Auto — all require TMDB
-        if (_tmdbObject != null)
+        var preferred = PreferredSearchProviderId;
+        if (_posterConnectors.IsConfigured(EffectiveSearchMode, preferred))
         {
             return true;
         }
-        Logger.Warn("TMDB not configured. Movie/TV search unavailable.");
-        MessageBox.Show(CustomMessageBox.Warning(
-            Lang.ServiceNotConfigured.Format("TMDB"),
-            Lang.Configuration));
-        return false;
 
+        var connectorId = _posterConnectors.GetSearchConnectorId(EffectiveSearchMode, preferred);
+        if (_posterConnectors.GetCredentialOptions().Any(option => option.Scope.Id == connectorId))
+        {
+            ShowConnectorCredentials(connectorId);
+            return _posterConnectors.IsConfigured(EffectiveSearchMode, preferred);
+        }
+
+        var provider = _posterConnectors.ProviderName(connectorId ?? preferred) ?? SearchMode;
+        Logger.Warn("Connector {Connector} is not configured", provider);
+        MessageBox.Show(CustomMessageBox.Warning(Lang.ServiceNotConfigured.Format(provider), Lang.Configuration));
+        return false;
+    }
+    private void ShowConnectorCredentials(string? connectorId = null)
+    {
+        var options = _posterConnectors.GetCredentialOptions();
+        if (options.Count == 0)
+        {
+            return;
+        }
+
+        var dialog = new ConnectorCredentialsWindow(options, connectorId ?? "");
+        if (Application.Current?.MainWindow is { IsLoaded: true } owner)
+        {
+            dialog.Owner = owner;
+        }
+
+        dialog.ShowDialog();
+        RefreshSearchProviderChoices();
     }
 
     private bool ValidateFolder()
     {
         if (Directory.Exists(SelectedFolder))
         {
+            if (IsComicHierarchy)
+            {
+                var publisher = new DirectoryInfo(SelectedFolder);
+                if (publisher.Parent != null && !IsLinkedDirectory(publisher))
+                {
+                    return true;
+                }
+
+                MessageBox.Show(CustomMessageBox.Warning("Select an existing publisher folder.", Lang.InvalidPath));
+                return false;
+            }
+
             Fnames = FileUtils.GetFolderNames(SelectedFolder, IncludeAlreadyProcessed);
             var isProcessSelectedFolderEffective = ProcessSelectedFolder
                 && (IncludeAlreadyProcessed || !FileUtils.FileExists(Path.Combine(SelectedFolder, $"{IconUtils.GetImageName()}.ico")));
@@ -733,7 +1001,122 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     {
         Logger.Debug("Entered ProcessPosterModeAsync method");
         IsMakeEnabled = false;
-        await ProcessPosterFolderAsync(SelectedFolder);
+        using var search = new CancellationTokenSource();
+        _connectorSearchCancellation = search;
+        try
+        {
+            if (_posterWorkflow.IsHierarchy)
+            {
+                await ProcessComicHierarchyAsync(new DirectoryInfo(SelectedFolder), search.Token);
+            }
+            else
+            {
+                await ProcessPosterFolderAsync(SelectedFolder);
+            }
+        }
+        catch (OperationCanceledException ex) when (search.IsCancellationRequested)
+        {
+            Logger.Debug(ex, "Connector search cancelled by user.");
+        }
+        finally
+        {
+            _connectorSearchCancellation = null;
+        }
+    }
+
+    private static bool IsLinkedDirectory(DirectoryInfo folder) =>
+        (folder.Attributes & FileAttributes.ReparsePoint) != 0;
+
+    private bool NeedsComicArtwork(DirectoryInfo folder) => IncludeAlreadyProcessed ||
+        !FileUtils.FileExists(Path.Combine(folder.FullName, $"{IconUtils.GetImageName()}.ico"));
+
+    private async Task ProcessComicHierarchyAsync(DirectoryInfo publisher, CancellationToken token)
+    {
+        var workflow = _posterWorkflow;
+        var publisherKind = workflow.Mode;
+        var needsPublisherArtwork = NeedsComicArtwork(publisher);
+        var series = publisher.EnumerateDirectories()
+            .Where(folder => !IsLinkedDirectory(folder) && NeedsComicArtwork(folder)).ToArray();
+        if (!needsPublisherArtwork && series.Length == 0)
+        {
+            MessageBox.Show(CustomMessageBox.Info(Lang.IconsAlready, Lang.FolderError));
+            return;
+        }
+
+        var preferred = workflow.Provider;
+        StatusBarProperties.TotalFolders = 1;
+        var (_, publisherReference) = await PickComicFolderArtworkAsync(publisher, publisherKind, preferred, null, (item, rating) =>
+        {
+            if (needsPublisherArtwork)
+            {
+                QueuePoster(item.ConnectorMedia, item.SelectedArtworkUrl, item.Poster, publisher.FullName, rating);
+                AddToFinalList(publisher.Name);
+            }
+        }, token);
+        if (publisherReference == null ||
+            workflow.Connectors.GetFindOption(publisherKind, publisherReference.ConnectorId) is not { SeriesKind: { } seriesKind } option)
+        {
+            return;
+        }
+
+        var seriesFolders = series.Where(folder => !workflow.Connectors.MatchesExcludedTitle(
+            publisherReference.ConnectorId, option, folder.Name)).ToArray();
+        StatusBarProperties.TotalFolders += seriesFolders.Length;
+        foreach (var folder in seriesFolders)
+        {
+            token.ThrowIfCancellationRequested();
+            var (skipAll, _) = await PickComicFolderArtworkAsync(folder, seriesKind,
+                publisherReference.ConnectorId, publisherReference.ItemId, (item, rating) =>
+                {
+                    QueuePoster(item.ConnectorMedia, item.SelectedArtworkUrl, item.Poster, folder.FullName, rating);
+                    AddToFinalList(folder.Name);
+                }, token);
+            if (skipAll)
+            {
+                break;
+            }
+        }
+    }
+
+    private async Task<(bool SkipAll, MediaReference? Selection)> PickComicFolderArtworkAsync(DirectoryInfo folder, string kind, string? provider,
+        string? publisherId, Action<ListItem, string> onPick, CancellationToken token)
+    {
+        StatusBarProperties.AppStatus = Lang.Searching;
+        StatusBarProperties.AppStatusAdditional = folder.Name;
+        var connectors = _posterWorkflow.Connectors;
+        var saved = ConnectorFolderMetadata.Read(folder.FullName).Reference;
+        var response = saved != null && saved.Kind == kind && (provider == null || provider == saved.ConnectorId) &&
+            (publisherId != null || connectors.GetFindOption(kind, saved.ConnectorId)?.SeriesKind != null)
+            ? (await connectors.LookupAsync(saved, token)).RestrictToPublisher(publisherId)
+            : ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Empty);
+        if (response.Status == ConnectorSearchStatus.Empty)
+        {
+            var title = new ParsedTitle(folder.Name, IdType.None, "", 0);
+            response = publisherId == null
+                ? await connectors.SearchAsync(kind, title, provider, token)
+                : (await connectors.SearchOperationAsync(kind, title, provider, token)).RestrictToPublisher(publisherId);
+        }
+
+        token.ThrowIfCancellationRequested();
+        MediaReference? selection = null;
+        var (_, skipAll) = await ShowSearchResultDialog(new SearchResultDialogParams
+        {
+            SearchMode = kind,
+            SearchProviderId = provider,
+            PublisherId = publisherId,
+            IsHierarchySearch = true,
+            Query = folder.Name,
+            FolderPath = folder.FullName,
+            SearchResult = response,
+            Connectors = connectors,
+            PickPoster = (item, rating) =>
+            {
+                onPick(item, rating);
+                selection = item.ConnectorMedia.Reference;
+            }
+        });
+        StatusBarProperties.ProcessedFolder++;
+        return (skipAll, selection);
     }
 
     private async Task ProcessPosterFolderAsync(string rootFolderPath)
@@ -829,13 +1212,10 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         BusyIndicatorProperties.Value = StatusBarProperties.ProcessedFolder;
         BusyIndicatorProperties.Max = StatusBarProperties.TotalFolders;
 
-        var (response, parsedTitle, isPickedById, mediaType) = await PerformPreprocessing(itemTitle, fullFolderPath);
-        var resultCount = CalculateResultCount(response, isPickedById);
-        Logger.Info("Search Result Count: {ResultCount}", resultCount);
-
-        var (dialogResult, skipAll) = await ProcessResultsAsync(resultCount, itemTitle, response, fullFolderPath,
-            parsedTitle.Title, isPickedById, mediaType);
-
+        var (response, parsedTitle, savedSelection) = await PerformPreprocessing(itemTitle, fullFolderPath);
+        Logger.Info("Poster search returned {Status} with {Count} results", response.Status, response.TotalCount);
+        var (dialogResult, skipAll) = await ProcessResultsAsync(itemTitle, response, fullFolderPath,
+            parsedTitle.Title, savedSelection);
         if (dialogResult)
         {
             AddToFinalList(itemTitle);
@@ -845,21 +1225,26 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         return skipAll;
     }
 
-    private async Task<(bool dialogResult, bool skipAll)> ProcessResultsAsync(int resultCount, string itemTitle,
-        dynamic response, string fullFolderPath, string parsedTitle, bool isPickedById, string mediaType)
+    private async Task<(bool dialogResult, bool skipAll)> ProcessResultsAsync(string itemTitle,
+        ConnectorSearchResult response, string fullFolderPath, string parsedTitle, bool savedSelection)
     {
-        switch (resultCount)
+        if (response.TotalCount == 1 && response.NextPage == null && !IsPosterWindowShown)
         {
-            case 0 when !IsSkipAmbiguous:
-                return await ProcessNoResultCase(itemTitle, response, fullFolderPath, parsedTitle, isPickedById);
-            case 1 when !IsPosterWindowShown:
-                var picked = ProcessSingleResultCase(itemTitle, response, fullFolderPath, isPickedById, mediaType);
-                return (picked, false);
-            default:
-                return resultCount >= 1
-                    ? await ProcessMultipleResultCase(itemTitle, response, fullFolderPath, parsedTitle, isPickedById)
-                    : (false, false);
+            return (await ProcessSingleResultCaseAsync(itemTitle, response.Items[0], fullFolderPath), false);
         }
+
+        if (!IsPosterWindowShown && IsSkipAmbiguous)
+        {
+            return (false, false);
+        }
+
+        if (response.TotalCount == 0 && response.NextPage == null)
+        {
+            MessageBox.Show(CustomMessageBox.Info(PosterSearchStatusMessage.Get(response, itemTitle, _posterWorkflow.Connectors),
+                Lang.NoResultFound));
+        }
+
+        return await ShowSearchResultDialog(parsedTitle, fullFolderPath, response, !savedSelection);
     }
 
     private void AddToFinalList(string itemTitle)
@@ -881,168 +1266,113 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
     }
 
-    private async Task<(ResultResponse response, ParsedTitle parsedTitle, bool isPickedById, string mediaType)> PerformPreprocessing(string itemTitle, string fullFolderPath)
+    private async Task<(ConnectorSearchResult Response, ParsedTitle Title, bool SavedSelection)> PerformPreprocessing(
+        string itemTitle, string fullFolderPath)
     {
         StatusBarProperties.AppStatus = Lang.Searching;
         StatusBarProperties.AppStatusAdditional = itemTitle;
-        var parsedTitle = TitleCleaner.CleanAndParse(itemTitle, SearchMode);
-        var (id, mediaType) = FileUtils.ReadMediaInfo(fullFolderPath);
-        var isPickedById = false;
-        ResultResponse response;
-        if (id != null && mediaType != null)
+        var workflow = _posterWorkflow;
+        var (connectors, mode, preferred, _) = workflow;
+        var title = connectors.IsCommunity(connectors.GetSearchConnectorId(mode, preferred))
+            ? new ParsedTitle(itemTitle.Trim(), IdType.None, "", 0)
+            : TitleCleaner.CleanAndParse(itemTitle, mode);
+        var token = _connectorSearchCancellation?.Token ?? CancellationToken.None;
+        var saved = ConnectorFolderMetadata.Read(fullFolderPath);
+        if (!saved.Exists || preferred != null && preferred != saved.Reference?.ConnectorId)
         {
-            Logger.Info("MediaInfo found for {ItemTitle}, mediaType: {MediaType}, id: {Id}", itemTitle, mediaType, id);
-            isPickedById = true;
-            response = mediaType == MediaTypes.game ? await _igdbObject.SearchGameByIdAsync(id) : await _tmdbObject.SearchByIdAsync(int.Parse(id), mediaType);
+            return (await connectors.SearchAsync(mode, title, preferred, token), title, false);
         }
-        else
+
+        var result = saved.Reference == null
+            ? ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Unavailable)
+            : await connectors.LookupAsync(saved.Reference, token);
+        return (result, title, true);
+    }
+
+    private async Task<bool> ProcessSingleResultCaseAsync(string itemTitle, ConnectorMedia result, string fullFolderPath)
+    {
+        var preview = result.Poster?.ThumbnailUrl;
+        if (string.IsNullOrEmpty(preview) && result.Poster?.PreviewSourceUrl is { } source)
         {
-            Logger.Info("MediaInfo not found for {ItemTitle}, Searching by Title", itemTitle);
-            if (SearchMode == MediaTypes.game)
+            try
             {
-                response = await _igdbObject.SearchGameAsync(parsedTitle.Title);
+                preview = await _posterWorkflow.Connectors.PreviewPosterAsync(result.Reference.ConnectorId, source,
+                    _connectorSearchCancellation?.Token ?? CancellationToken.None);
             }
-            else
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException
+                                          or UnauthorizedAccessException or FormatException or NotSupportedException)
             {
-                if (DataUtils.ShouldUseParsedTitle(parsedTitle))
-                {
-                    response = await _tmdbObject.SearchAsync(parsedTitle, SearchMode);
-                }
-                else
-                {
-                    response = await _tmdbObject.SearchAsync(parsedTitle.Title, SearchMode);
-                }
+                Logger.Debug(ex, "Could not load the selected poster thumbnail for {Title}", result.Title);
             }
         }
 
-        return (response, parsedTitle, isPickedById, mediaType);
-    }
-
-    private int CalculateResultCount(ResultResponse response, bool isPickedById)
-    {
-        if (response is null)
-        {
-            return 0;
-        }
-
-        if (response.Result is null)
-        {
-            return 0;
-        }
-
-        if (isPickedById)
-        {
-            return 1;
-        }
-
-        var result = response.Result;
-        return SearchMode == MediaTypes.game ? result.Length : (int)result.TotalResults;
-    }
-
-    private async Task<(bool dialogResult, bool skipAll)> ProcessNoResultCase(
-        string itemTitle, ResultResponse response, string fullFolderPath,
-        string parsedTitle, bool isPickedById)
-    {
-        Logger.Debug("No result found for {ItemTitle}, {Mode}", itemTitle, SearchMode);
-        MessageBox.Show(CustomMessageBox.Info(Lang.NothingFoundFor.Format(itemTitle),
-            Lang.NoResultFound));
-
-        return await ShowSearchResultDialog(parsedTitle, fullFolderPath, response, isPickedById);
-    }
-
-    private bool ProcessSingleResultCase(string itemTitle, ResultResponse response, string fullFolderPath,
-        bool isPickedById, string mediaType)
-    {
-        Logger.Debug("One result found for {ItemTitle}, {Mode}, as always show poster window is not enabled, directly selecting",
-            itemTitle, SearchMode);
         try
         {
-            if (isPickedById ? mediaType == MediaTypes.game : SearchMode == MediaTypes.game)
-            {
-                if (response.Result.Length == 0)
-                {
-                    Logger.Warn("Result reported 1 match but results array is empty for {ItemTitle}", itemTitle);
-                    return false;
-                }
-                var result = response.Result[0];
-                _igdbObject.ResultPicked(result, fullFolderPath);
-            }
-            else
-            {
-                if (!isPickedById && response.Result.Results.Count == 0)
-                {
-                    Logger.Warn("Result reported 1 match but Results list is empty for {ItemTitle}", itemTitle);
-                    return false;
-                }
-                var result = isPickedById
-                    ? response.Result
-                    : response.Result.Results[0];
-                _tmdbObject.ResultPicked(result, response.MediaType,
-                    fullFolderPath, "", isPickedById);
-            }
+            QueuePoster(result, null, preview, fullFolderPath, "");
+            return true;
         }
-        catch (Exception ex)
+        catch (InvalidDataException ex)
         {
-            Logger.ForErrorEvent().Message("ProcessPosterModeAsync: Exception Occurred. message: {Message}", ex.Message)
-                .Exception(ex).Log();
-            if (ex.Message == "NoPoster")
-            {
-                MessageBox.Show(CustomMessageBox.Warning(Lang.NoPosterFound, itemTitle));
-            }
-#if DEBUG
-            MessageBox.Show(CustomMessageBox.Warning(ex.Message, Lang.ExceptionOccurred));
-#endif
+            Logger.Warn(ex, "No usable poster for {Title}", itemTitle);
+            MessageBox.Show(CustomMessageBox.Warning(Lang.NoPosterFound, itemTitle));
             return false;
         }
-        return true;
     }
 
-    private async Task<(bool dialogResult, bool skipAll)> ProcessMultipleResultCase(
-        string itemTitle, ResultResponse response, string fullFolderPath,
-        string parsedTitle, bool isPickedById)
+    private void QueuePoster(ConnectorMedia result, string selectedPoster, string selectedPreview, string folder, string rating)
     {
-        if (!IsPosterWindowShown && IsSkipAmbiguous)
+        var poster = selectedPoster ?? result.Poster?.FullUrl;
+        if (!Uri.TryCreate(poster, UriKind.Absolute, out var posterUri))
         {
-            return (false, false);
+            throw new InvalidDataException("NoPoster");
         }
 
-        Logger.Debug("More than one result found for {ItemTitle}, {Mode}," +
-                     "always show poster window: {IsPosterWindowShown}, Skip ambiguous titles: {IsSkipAmbiguous}," +
-                     " showing poster window", itemTitle, SearchMode, IsPosterWindowShown, IsSkipAmbiguous);
+        var year = result.Year?.ToString(CultureInfo.InvariantCulture) ?? "";
+        if (string.IsNullOrWhiteSpace(rating))
+        {
+            rating = result.Rating?.ToString(CultureInfo.CurrentCulture) ?? "";
+        }
 
-        return await ShowSearchResultDialog(parsedTitle, fullFolderPath, response, isPickedById);
+        var isCommunity = _posterWorkflow.Connectors.IsCommunity(result.Reference.ConnectorId);
+        var displayPoster = isCommunity ? selectedPreview ?? result.Poster?.ThumbnailUrl : poster;
+        FileUtils.AddToPickedListDataTable(_pickedListDataTable, displayPoster, result.Title, rating, folder,
+            Path.GetFileName(folder), year);
+        _pickedListDataTable[^1].MediaReference = result.Reference;
+        _imgDownloadList.Add(new ImageToDownload
+        {
+            LocalPath = Path.Combine(folder, $"{IconUtils.GetImageName()}.png"),
+            RemotePath = posterUri,
+            ArtworkConnectorId = isCommunity ? result.Reference.ConnectorId : null
+        });
     }
 
-    private async Task<(bool dialogResult, bool skipAll)> ShowSearchResultDialog(
-        string parsedTitle, string fullFolderPath, ResultResponse response, bool isPickedById)
+    private Task<(bool dialogResult, bool skipAll)> ShowSearchResultDialog(
+        string parsedTitle, string fullFolderPath, ConnectorSearchResult response, bool allowAutomaticRetry)
     {
-        var taskCompletionSource = new TaskCompletionSource<(bool dialogResult, bool skipAll)>();
-
-        var dialogParams = new SearchResultDialogParams
+        return ShowSearchResultDialog(new SearchResultDialogParams
         {
-            SearchMode = SearchMode,
+            SearchMode = _posterWorkflow.Mode,
+            SearchProviderId = _posterWorkflow.Provider,
             Query = parsedTitle,
             FolderPath = fullFolderPath,
-            Result = response,
-            TmdbObject = _tmdbObject,
-            IgdbObject = _igdbObject,
-            IsPickedById = isPickedById,
-            CallBack = dialog =>
-            {
-                var dialogResult = dialog.Result switch
-                {
-                    ButtonResult.None => false,
-                    ButtonResult.OK => true,
-                    ButtonResult.Cancel => false,
-                    _ => false
-                };
-                dialog.Parameters.TryGetValue<bool>("skipAll", out var skipAll);
-                taskCompletionSource.SetResult((dialogResult, skipAll));
-            }
+            SearchResult = response,
+            AllowAutomaticRetry = allowAutomaticRetry,
+            Connectors = _posterWorkflow.Connectors,
+            PickPoster = (item, rating) => QueuePoster(item.ConnectorMedia,
+                item.SelectedArtworkUrl, item.Poster, fullFolderPath, rating)
+        });
+    }
+
+    private Task<(bool dialogResult, bool skipAll)> ShowSearchResultDialog(SearchResultDialogParams dialogParams)
+    {
+        var taskCompletionSource = new TaskCompletionSource<(bool dialogResult, bool skipAll)>();
+        dialogParams.CallBack = dialog =>
+        {
+            dialog.Parameters.TryGetValue<bool>("skipAll", out var skipAll);
+            taskCompletionSource.SetResult((dialog.Result == ButtonResult.OK, skipAll));
         };
         _dialogService.ShowSearchResult(dialogParams);
-
-        return await taskCompletionSource.Task;
+        return taskCompletionSource.Task;
     }
 
     private void ProcessProfessionalMode(string initialFolderPath)
@@ -1125,6 +1455,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     {
         Logger.Debug("Initializing Delegates for MainWindow.");
         SetupWizardCommand = new DelegateCommand(ShowOnboardingWizard);
+        ConnectorCredentialsCommand = new DelegateCommand(() => ShowConnectorCredentials());
         PosterIconConfigCommand = new DelegateCommand(() => _dialogService.ShowPosterIconConfig(_ => { }));
         SubfolderProcessingConfigCommand = new DelegateCommand(() => _dialogService.ShowSubfolderProcessingConfig(_ => { }));
         AboutCommand = new DelegateCommand(AboutMethod);
@@ -1135,9 +1466,12 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         LoadCommand = new DelegateCommand(LoadMethod);
         SearchAndMakeCommand = new DelegateCommand(SearchAndMakeMethod);
         IconModeChangedCommand = new DelegateCommand<object>(parameter => IconMode = (string)parameter);
-        SearchModeChangedCommand = new DelegateCommand<object>(parameter => SearchMode = (string)parameter);
         ListViewDoubleClickCommand = new DelegateCommand(ListViewDoubleClickMethod);
-        DownloadCancelCommand = new DelegateCommand(() => StopIconDownload = true);
+        DownloadCancelCommand = new DelegateCommand(() =>
+        {
+            StopIconDownload = true;
+            _connectorSearchCancellation?.Cancel();
+        });
         SelectedFolderDClickCommand = new DelegateCommand(OpenSelectedFolder);
         RemoveListItemCommand = new DelegateCommand<ListItem>(RemoveListItem);
         CopyFolderCommand = new DelegateCommand<string>(CopyFolderPath);
@@ -1386,46 +1720,31 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
 
     private async Task DownloadAndMakeIconsAsync()
     {
+        var connectors = _posterWorkflow?.Connectors;
         StopIconDownload = false;
         var completedCount = 0;
         var totalCount = _imgDownloadList.Count;
+        var downloadedPosters = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(
+            StringComparer.OrdinalIgnoreCase);
         Logger.Debug("Start Downloading Icons. Total Icons: {ImgDownloadCount}", totalCount);
 
         await Parallel.ForEachAsync(_imgDownloadList,
             new ParallelOptions { MaxDegreeOfParallelism = 4 },
-            async (img, _) =>
+            async (img, cancellationToken) =>
             {
                 if (StopIconDownload)
                 {
                     return;
                 }
 
-                try
+                if (!await DownloadIconArtworkAsync(img, connectors, cancellationToken))
                 {
-                    if (img.RemotePath.IsFile)
-                    {
-                        File.Move(img.RemotePath.LocalPath, img.LocalPath, true);
-                    }
-                    else
-                    {
-                        await NetworkUtils.DownloadImageFromUrlAsync(img.RemotePath, img.LocalPath);
-                    }
-                }
-                catch (UnauthorizedAccessException e)
-                {
-                    Logger.ForExceptionEvent(e)
-                        .Message("UnauthorizedAccessException Occurred while downloading image from url. message: {Message}", e.Message)
-                        .Property("Image", img)
-                        .Log();
-                    MessageBox.Show(CustomMessageBox.Error(
-                        Lang.FailedFileAccessAt.Format(Directory.GetParent(img.LocalPath)),
-                        Lang.UnauthorizedAccess));
                     return;
                 }
-                catch (HttpRequestException e)
+
+                if (IconMode != professionalMode)
                 {
-                    Logger.Warn(e, "Failed to download image from {Url}", img.RemotePath);
-                    return;
+                    downloadedPosters.TryAdd(img.LocalPath, 0);
                 }
 
                 var current = Interlocked.Increment(ref completedCount);
@@ -1454,7 +1773,14 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             }
             Logger.Debug("Making Icons from {Count} downloaded images.", completedCount);
             IsBusy = true;
-            await MakeIcons();
+            var pickedItems = IconMode == professionalMode
+                ? _pickedListDataTable
+                :
+                [
+                    .. _pickedListDataTable.Where(item => downloadedPosters.ContainsKey(
+                        Path.Combine(item.Folder, $"{IconUtils.GetImageName()}.png")))
+                ];
+            await MakeIcons(pickedItems);
         }
         else if (StopIconDownload)
         {
@@ -1480,17 +1806,60 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         IsMakeEnabled = true;
     }
 
-    private async Task MakeIcons()
+    private static async Task<bool> DownloadIconArtworkAsync(ImageToDownload img, ConnectorRegistry? connectors,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (img.ArtworkConnectorId is { } connectorId)
+            {
+                await connectors.DownloadPosterAsync(connectorId, img.RemotePath, img.LocalPath,
+                    cancellationToken);
+            }
+            else if (img.RemotePath.IsFile)
+            {
+                File.Move(img.RemotePath.LocalPath, img.LocalPath, true);
+            }
+            else
+            {
+                await NetworkUtils.DownloadImageFromUrlAsync(img.RemotePath, img.LocalPath);
+            }
+        }
+        catch (UnauthorizedAccessException e)
+        {
+            Logger.ForExceptionEvent(e)
+                .Message("UnauthorizedAccessException Occurred while downloading image from url. message: {Message}", e.Message)
+                .Property("Image", img)
+                .Log();
+            MessageBox.Show(CustomMessageBox.Error(
+                Lang.FailedFileAccessAt.Format(Directory.GetParent(img.LocalPath)),
+                Lang.UnauthorizedAccess));
+            return false;
+        }
+        catch (Exception e) when (e is HttpRequestException ||
+            img.ArtworkConnectorId != null && e is (IOException or InvalidDataException or FormatException or NotSupportedException))
+        {
+            Logger.Warn(e, "Failed to download image from {Url}", img.RemotePath);
+            return false;
+        }
+
+        return true;
+    }
+
+    private async Task MakeIcons(List<PickedListItem> pickedItems)
     {
         IsBusy = true;
         BusyIndicatorProperties.Title = Lang.CreatingIcons;
         StatusBarProperties.AppStatus = Lang.CreatingIcons;
         StatusBarProperties.AppStatusAdditional = "";
+        var metadataWriteFailures = new Progress<string>(folder =>
+        {
+            Growl.WarningGlobal(Lang.FailedToSaveMediaInfoAt.Format(folder));
+        });
         var iconProcessedCount = await Task.Run(()=>IconUtils.MakeIco(IconMode,
             SelectedFolder,
-            _pickedListDataTable,
-            IsRatingVisible,
-            IsPosterMockupUsed,
+            pickedItems,
+            new IconUtils.AppearanceOptions(IsRatingVisible, IsPosterMockupUsed),
             new Progress<ProgressBarData>(value =>
             {
                 value.Title = Lang.CreatingIcons;
@@ -1499,7 +1868,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                 StatusBarProperties.ProgressBarData.Max = value.Max;
                 StatusBarProperties.AppStatusAdditional = $"{value.Value} / {value.Max}";
             }),
-            IncludeAlreadyProcessed));
+            IncludeAlreadyProcessed, metadataWriteFailures), CancellationToken.None);
         StatusBarProperties.ProcessedIcon = iconProcessedCount;
         IsBusy = false;
         StatusBarProperties.AppStatus = Lang.Idle;
@@ -1541,21 +1910,21 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             try
             {
                 _tmdbClient = new TMDbClient(tmdbapiKey);
-                _tmdbObject = new Tmdb(ref _tmdbClient, ref _pickedListDataTable, ref _imgDownloadList);
+                _posterConnectors.Tmdb = new TmdbMediaConnector(_tmdbClient);
                 Logger.Info("TMDB client initialized successfully.");
             }
             catch (Exception ex)
             {
                 Logger.Error(ex, "Failed to initialize TMDB client. Movie/TV search will be unavailable.");
                 _tmdbClient = null;
-                _tmdbObject = null;
+                _posterConnectors.Tmdb = null;
             }
         }
         else
         {
             Logger.Info("TMDB API key not configured. Movie/TV search will be unavailable.");
             _tmdbClient = null;
-            _tmdbObject = null;
+            _posterConnectors.Tmdb = null;
         }
 
         // Initialize IGDB (optional)
@@ -1564,19 +1933,19 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             try
             {
                 var igdbClient = new IGDBClient(igdbClientId, igdbClientSecret, new IgdbJotTrackerStore());
-                _igdbObject = new IgdbClass(ref _pickedListDataTable, ref igdbClient, ref _imgDownloadList);
+                _posterConnectors.Igdb = new IgdbMediaConnector(igdbClient);
                 Logger.Info("IGDB client initialized successfully.");
             }
             catch (Exception ex)
             {
                 Logger.Error(ex, "Failed to initialize IGDB client. Game search will be unavailable.");
-                _igdbObject = null;
+                _posterConnectors.Igdb = null;
             }
         }
         else
         {
             Logger.Info("IGDB credentials not configured. Game search will be unavailable.");
-            _igdbObject = null;
+            _posterConnectors.Igdb = null;
         }
 
         // Initialize DeviantArt (optional — uses stored OAuth tokens)
@@ -1649,20 +2018,20 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             try
             {
                 _tmdbClient = new TMDbClient(tmdbApiKey);
-                _tmdbObject = new Tmdb(ref _tmdbClient, ref _pickedListDataTable, ref _imgDownloadList);
+                _posterConnectors.Tmdb = new TmdbMediaConnector(_tmdbClient);
                 Logger.Info("TMDB client reinitialized successfully after setup wizard.");
             }
             catch (Exception ex)
             {
                 Logger.Error(ex, "Failed to reinitialize TMDB client after setup wizard.");
                 _tmdbClient = null;
-                _tmdbObject = null;
+                _posterConnectors.Tmdb = null;
             }
         }
         else
         {
             _tmdbClient = null;
-            _tmdbObject = null;
+            _posterConnectors.Tmdb = null;
             Logger.Info("TMDB not configured after setup wizard.");
         }
 
@@ -1672,18 +2041,18 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             try
             {
                 var igdbClient = new IGDBClient(igdbClientId, igdbClientSecret, new IgdbJotTrackerStore());
-                _igdbObject = new IgdbClass(ref _pickedListDataTable, ref igdbClient, ref _imgDownloadList);
+                _posterConnectors.Igdb = new IgdbMediaConnector(igdbClient);
                 Logger.Info("IGDB client reinitialized successfully after setup wizard.");
             }
             catch (Exception ex)
             {
                 Logger.Error(ex, "Failed to reinitialize IGDB client after setup wizard.");
-                _igdbObject = null;
+                _posterConnectors.Igdb = null;
             }
         }
         else
         {
-            _igdbObject = null;
+            _posterConnectors.Igdb = null;
             Logger.Info("IGDB not configured after setup wizard.");
         }
     }
@@ -1717,6 +2086,10 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         Thread.CurrentThread.CurrentCulture = cultureInfo;
         Thread.CurrentThread.CurrentUICulture = cultureInfo;
         Kernel32.SetThreadUILanguage((ushort)Thread.CurrentThread.CurrentUICulture.LCID);
+        RefreshSearchModes();
+        RaisePropertyChanged(nameof(SearchMode));
+        RefreshFindLabels();
+        RefreshSearchProviderChoices();
         Logger.Debug("SetCultureInfo: Completed successfully");
     }
 
@@ -1728,20 +2101,32 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             return;
         }
 
-        SelectedFolder = selectedFolder;
-        var mode = cmdArgs["mode"];
-        if (mode != professionalMode &&
-            new List<string> { MediaTypes.mtv, MediaTypes.tv, MediaTypes.movie, MediaTypes.game }.Contains(mode))
-        {
-            IconMode = "Poster";
-            SearchMode = mode;
-        }
-        else
+        var mode = cmdArgs.TryGetValue("mode", out var requestedMode) ? requestedMode : MediaTypes.movie;
+        if (mode.Equals(professionalMode, StringComparison.OrdinalIgnoreCase))
         {
             IconMode = professionalMode;
         }
+        else if (_posterConnectors.KnowsSearchMode(mode))
+        {
+            IconMode = "Poster";
+            if (_posterConnectors.GetFindOption(mode) is { } option)
+            {
+                SearchMode = option.MediaType;
+                SelectedFindKind = option.Kind;
+            }
+            else
+            {
+                SearchMode = mode;
+            }
+        }
+        else
+        {
+            Logger.Warn("Unknown command-line search mode {Mode}", mode);
+            MessageBox.Show(CustomMessageBox.Warning(Lang.ServiceNotConfigured.Format(mode), Lang.Configuration));
+            return;
+        }
 
-        Logger.Info("Command Line argument initialized, selected folder: {SelectedFolder}, mode: {IconMode}",
+        SelectedFolder = selectedFolder;        Logger.Info("Command Line argument initialized, selected folder: {SelectedFolder}, mode: {IconMode}",
             SelectedFolder, IconMode);
         SearchAndMakeMethod();
     }

@@ -6,27 +6,31 @@ public static class Extensions
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     public static string WithoutExt(this string str) => Path.GetFileNameWithoutExtension(str);
 
-    /// <summary>
-    /// https://stackoverflow.com/a/15275682/8076598
-    /// </summary>
-    public static IEnumerable<T> OrderBySequence<T, TId>(
-        this IEnumerable<T> source,
-        IEnumerable<TId> order,
-        Func<T, TId> idSelector)
+    extension<T>(IEnumerable<T> source)
     {
-        var lookup = source.ToLookup(idSelector, t => t);
-        foreach (var id in order)
+        /// <summary>
+        /// https://stackoverflow.com/a/15275682/8076598
+        /// </summary>
+        public IEnumerable<T> OrderBySequence<TId>(IEnumerable<TId> order,
+            Func<T, TId> idSelector)
         {
-            foreach (var t in lookup[id])
+            var lookup = source.ToLookup(idSelector, t => t);
+            foreach (var id in order)
             {
-                yield return t;
+                foreach (var t in lookup[id])
+                {
+                    yield return t;
+                }
             }
         }
+        /// <summary>
+        /// https://stackoverflow.com/a/13257600/8076598
+        /// </summary>
+        public ObservableCollection<T> ToObservableCollection() =>
+        [
+            .. source
+        ];
     }
-    /// <summary>
-    /// https://stackoverflow.com/a/13257600/8076598
-    /// </summary>
-    public static ObservableCollection<T> ToObservableCollection<T>(this IEnumerable<T> col) => new(col);
 
     public static async Task<Bitmap> GetBitmap(this HttpResponseMessage responseMessage)
     {

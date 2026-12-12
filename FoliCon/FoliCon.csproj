@@ -6,7 +6,7 @@
     <AssemblyName>FoliCon</AssemblyName>
     <Version>5.4</Version>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
-	  <!--<PublishTrimmed>true</PublishTrimmed>-->
+    <!--<PublishTrimmed>true</PublishTrimmed>-->
     <ApplicationIcon>Resources\icons\folicon Icon.ico</ApplicationIcon>
     <LangVersion>preview</LangVersion>
     <PackageVersion>5.4</PackageVersion>
@@ -117,8 +117,3 @@ dineshsolanki.github.io/folicon/</Description>
     </None>
   </ItemGroup>
 </Project>
-
-
-
-
-

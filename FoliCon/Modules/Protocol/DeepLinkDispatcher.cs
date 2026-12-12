@@ -1,5 +1,6 @@
 #nullable enable
 using FoliCon.Models.Protocol;
+using FoliCon.Modules.Connectors;
 
 namespace FoliCon.Modules.Protocol;
 
@@ -58,6 +59,14 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
         else if (host == "overlay")
         {
             ParseOverlayRoute(request, path, queryParams);
+        }
+        else if (host == "connector" && path == "install" && uri.UserInfo.Length == 0 && uri.IsDefaultPort &&
+                 uri.Fragment.Length == 0 && !uri.Query.Contains('&') && queryParams.Count == 1 &&
+                 queryParams.TryGetValue("id", out var connectorId) &&
+                 DeclarativeConnectorDefinition.IsConnectorId(connectorId))
+        {
+            request.TargetId = connectorId;
+            request.Action = DeepLinkAction.ConnectorInstall;
         }
         else if (host == "store")
         {
@@ -164,42 +173,9 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
         {
             case DeepLinkAction.ThemeInstall:
             case DeepLinkAction.ThemePreview:
-                if (string.IsNullOrWhiteSpace(request.TargetId))
-                {
-                    Logger.Warn("Theme deeplink missing 'id' parameter.");
-                    return false;
-                }
-
-                var themeParams = new DialogParameters
-                {
-                    { KnownDialogParameters.WindowName, nameof(DeepLinkInstallWindow) },
-                    { "TargetType", "Theme" },
-                    { "TargetId", request.TargetId },
-                    { "Repository", request.Repository ?? "DineshSolanki/FoliCon-Overlays" },
-                    { "IsPreviewOnly", request.Action == DeepLinkAction.ThemePreview }
-                };
-
-                dialogService.ShowDialog("DeepLinkInstallDialog", themeParams, _ => { });
-                return true;
-
             case DeepLinkAction.OverlayInstall:
-                if (string.IsNullOrWhiteSpace(request.TargetId))
-                {
-                    Logger.Warn("Overlay deeplink missing 'id' parameter.");
-                    return false;
-                }
-
-                var overlayParams = new DialogParameters
-                {
-                    { KnownDialogParameters.WindowName, nameof(DeepLinkInstallWindow) },
-                    { "TargetType", "Overlay" },
-                    { "TargetId", request.TargetId },
-                    { "Repository", request.Repository ?? "DineshSolanki/FoliCon-Overlays" },
-                    { "IsPreviewOnly", false }
-                };
-
-                dialogService.ShowDialog("DeepLinkInstallDialog", overlayParams, _ => { });
-                return true;
+            case DeepLinkAction.ConnectorInstall:
+                return ShowPackageDialog(request, dialogService);
 
             case DeepLinkAction.OpenStore:
                 var storeParams = new DialogParameters();
@@ -219,6 +195,42 @@ public partial class DeepLinkDispatcher : IDeepLinkDispatcher
             default:
                 return false;
         }
+    }
+
+    private static bool ShowPackageDialog(DeepLinkRequest request, IDialogService dialogService)
+    {
+        var targetType = request.Action switch
+        {
+            DeepLinkAction.ConnectorInstall => "Connector",
+            DeepLinkAction.OverlayInstall => "Overlay",
+            _ => "Theme"
+        };
+        if (string.IsNullOrWhiteSpace(request.TargetId))
+        {
+            Logger.Warn("{TargetType} deeplink missing 'id' parameter.", targetType);
+            return false;
+        }
+
+        var connector = request.Action == DeepLinkAction.ConnectorInstall;
+        if (connector && (request.Repository != null || !DeclarativeConnectorDefinition.IsConnectorId(request.TargetId)))
+        {
+            return false;
+        }
+
+        var parameters = new DialogParameters
+        {
+            { KnownDialogParameters.WindowName, nameof(DeepLinkInstallWindow) },
+            { "TargetType", targetType },
+            { "TargetId", request.TargetId }
+        };
+        if (!connector)
+        {
+            parameters.Add("Repository", request.Repository ?? "DineshSolanki/FoliCon-Overlays");
+            parameters.Add("IsPreviewOnly", request.Action == DeepLinkAction.ThemePreview);
+        }
+
+        dialogService.ShowDialog("DeepLinkInstallDialog", parameters, _ => { });
+        return true;
     }
 
     private static void BringAppToForeground()

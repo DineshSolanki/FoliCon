@@ -611,7 +611,7 @@
             </Grid>
         </Border>
 
-        <!-- Main Body: Tabs (Themes | Overlays) -->
+        <!-- Main Store tabs -->
         <TabControl Grid.Row="2" SelectedIndex="{Binding SelectedTabIndex}" Margin="16,10,16,0"
                     BorderThickness="0" Background="Transparent">
 
@@ -890,6 +890,74 @@
                     </hc:BusyIndicator>
                 </Grid>
             </TabItem>
+
+            <TabItem Header="Connectors" AutomationProperties.AutomationId="StoreConnectorsTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
+                    <ItemsControl ItemsSource="{Binding ConnectorsViewModel.Entries}"
+                                  AutomationProperties.AutomationId="ConnectorCatalogList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SecondaryRegionBrush}"
+                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                        CornerRadius="8" Padding="14,12" Margin="0,0,8,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Margin="0,0,14,0">
+                                            <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource PrimaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Visibility="{Binding HasMetadata, Converter={StaticResource BoolToVis}}">
+                                                <TextBlock Text="{Binding Author}" AutomationProperties.AutomationId="ConnectorAuthor"
+                                                           FontSize="11.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                                <TextBlock Text="{Binding Description}" AutomationProperties.AutomationId="ConnectorDescription"
+                                                           FontSize="12" Margin="0,5,0,1" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource PrimaryTextBrush}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding MediaKinds}" FontSize="12" Margin="0,3,0,0"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Status}" FontSize="11.5" Margin="0,4,0,0"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                                    IsEnabled="{Binding DataContext.ConnectorsViewModel.CanOperate, RelativeSource={RelativeSource AncestorType=ItemsControl}}">
+                                            <Button Content="Configure" Margin="0,0,6,0" Padding="10,0" Height="30"
+                                                    Style="{DynamicResource ButtonDefault}"
+                                                    Visibility="{Binding CanConfigure, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.ConnectorsViewModel.ConfigureCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="Rollback" Margin="0,0,6,0" Padding="10,0" Height="30"
+                                                    Style="{DynamicResource ButtonDefault}"
+                                                    Visibility="{Binding CanRollback, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.ConnectorsViewModel.RollbackCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="{Binding ToggleLabel}" Margin="0,0,6,0" Padding="10,0" Height="30"
+                                                    Style="{DynamicResource ButtonDefault}"
+                                                    Visibility="{Binding CanToggle, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.ConnectorsViewModel.ToggleCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="Uninstall" Margin="0,0,6,0" Padding="10,0" Height="30"
+                                                    AutomationProperties.AutomationId="ConnectorUninstallButton"
+                                                    Style="{DynamicResource ButtonDefault}"
+                                                    Visibility="{Binding CanUninstall, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.ConnectorsViewModel.UninstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Content="{Binding InstallLabel}" MinWidth="74" Padding="10,0" Height="30"
+                                                    AutomationProperties.AutomationId="ConnectorInstallButton"
+                                                    Style="{DynamicResource ButtonPrimary}"
+                                                    Visibility="{Binding CanInstall, Converter={StaticResource BoolToVis}}"
+                                                    Command="{Binding DataContext.ConnectorsViewModel.InstallCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </TabItem>
         </TabControl>
 
         <!-- Bottom Footer Bar -->
@@ -915,7 +983,7 @@
                 </StackPanel>
 
                 <!-- Center Status Message -->
-                <TextBlock Grid.Column="1" Text="{Binding StatusMessage}"
+                <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" AutomationProperties.LiveSetting="Polite"
                            VerticalAlignment="Center" FontSize="11.5"
                            Margin="16,0"
                            Foreground="{DynamicResource SecondaryTextBrush}"

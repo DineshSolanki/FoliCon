@@ -2105,4 +2105,21 @@ e renovar o cache dos Ícones?</value>
   <data name="ThemeStoreSwatchPrimary" xml:space="preserve"><value>Destaque principal</value></data>
   <data name="ThemeStoreSwatchAccent" xml:space="preserve"><value>Destaque secundário</value></data>
   <data name="ThemeStoreSwatchText" xml:space="preserve"><value>Texto principal</value></data>
+  <data name="ConnectorFind" xml:space="preserve"><value>Pesquisar</value></data>
+  <data name="ConnectorProvider" xml:space="preserve"><value>Fornecedor</value></data>
+  <data name="ConnectorProviderLabel" xml:space="preserve"><value>Fornecedor: {0}</value></data>
+  <data name="ConnectorProviderCount" xml:space="preserve"><value>{0} · {1} fornecedores</value></data>
+  <data name="ConnectorAutomaticSetup" xml:space="preserve"><value>Automático · requer configuração</value></data>
+  <data name="ConnectorAutomaticFirst" xml:space="preserve"><value>Automático · primeiro {0}</value></data>
+  <data name="ConnectorProviderNeedsKey" xml:space="preserve"><value>{0} · requer uma chave de API</value></data>
+  <data name="ConnectorProviderUnavailable" xml:space="preserve"><value>{0} · indisponível</value></data>
+  <data name="PackageInstallConnector" xml:space="preserve"><value>Instalar conector</value></data>
+  <data name="PackageConnectorType" xml:space="preserve"><value>Conector</value></data>
+  <data name="PackageVersionFormat" xml:space="preserve"><value>Versão: {0}</value></data>
+  <data name="PackageConnectorInstalled" xml:space="preserve"><value>Conector instalado. Selecione o tipo de conteúdo no modo Póster.</value></data>
+  <data name="PackageConnectorAlreadyInstalled" xml:space="preserve"><value>Esta versão já está instalada. Faça a gestão na loja.</value></data>
+  <data name="PackageConnectorIncompatible" xml:space="preserve"><value>Esta versão do conector não é compatível com esta versão do FoliCon.</value></data>
+  <data name="ComicIssueSingular" xml:space="preserve"><value>1 edi??o</value></data>
+  <data name="ComicIssuePlural" xml:space="preserve"><value>{0} edi??es</value></data>
+  <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>{0} precisa de uma chave de API. Acesse Configurações → Connector credentials para adicioná-la.</value></data>
 </root>

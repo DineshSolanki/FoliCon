@@ -93,7 +93,7 @@
                                    Foreground="{DynamicResource PrimaryTextBrush}"
                                    TextTrimming="CharacterEllipsis" Margin="0,0,0,4" />
 
-                        <!-- Badges Row: Year, Rating, MediaType -->
+                        <!-- Badges Row: Year, Rating, Media Type, Provider -->
                         <WrapPanel Orientation="Horizontal" Margin="0,0,0,3">
                             <!-- Year Badge -->
                             <Border Background="{DynamicResource RegionBrush}"
@@ -119,26 +119,20 @@
 
                             <!-- Media Type Badge -->
                             <Border Background="{DynamicResource PrimaryBrush}" Opacity="0.85"
-                                    CornerRadius="4" Padding="6,1" Margin="0,0,6,2">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding MediaType}" Value="Movie">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding MediaType}" Value="Tv">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding MediaType}" Value="Game">
-                                                <Setter Property="Visibility" Value="Visible" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Border.Style>
-                                <TextBlock Text="{Binding MediaType}" FontSize="10" FontWeight="Bold"
+                                    CornerRadius="4" Padding="6,1" Margin="0,0,6,2"
+                                Visibility="{Binding MediaKindLabel, Converter={StaticResource TextToVisibilityConverter}}">
+                                <TextBlock Text="{Binding MediaKindLabel}" FontSize="10" FontWeight="Bold"
                                            Foreground="White" />
                             </Border>
+                            <TextBlock Text="{Binding SearchProviderName}" FontSize="11" Margin="0,1,6,2"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Visibility="{Binding SearchProviderName, Converter={StaticResource TextToVisibilityConverter}}" />
+                            <TextBlock Text="{Binding Publisher}" FontSize="11" Margin="0,1,6,2"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Visibility="{Binding Publisher, Converter={StaticResource TextToVisibilityConverter}}" />
+                            <TextBlock Text="{Binding IssueCountText}" FontSize="11" Margin="0,1,6,2"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       Visibility="{Binding IssueCountText, Converter={StaticResource TextToVisibilityConverter}}" />
                         </WrapPanel>
 
                         <!-- Overview Snippet -->
@@ -210,7 +204,7 @@
                                         <TextBlock.Text>
                                             <MultiBinding Converter="{StaticResource LocalizedFormat}">
                                                 <Binding Source="{StaticResource FoliConLangs}" Path="MatchesCountFormat" />
-                                                <Binding Path="ResultListViewData.Data.Count" />
+                                                <Binding Path="AvailableResultCount" />
                                             </MultiBinding>
                                         </TextBlock.Text>
                                     </TextBlock>
@@ -222,7 +216,8 @@
                     </StackPanel>
 
                     <!-- Right: Enable Subfolder Processing Option -->
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                                Visibility="{Binding ShowSubfolderProcessing, Converter={StaticResource BoolToVis}}">
                         <ToggleButton VerticalAlignment="Center"
                                       IsChecked="{Binding SubfolderProcessingEnabled}"
                                       Style="{StaticResource ToggleButtonSwitch}" />
@@ -265,9 +260,15 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
-                            <TextBlock Grid.Column="0" Text="{extension:Lang Key={x:Static langs:LangKeys.SearchResult}}"
-                                       FontWeight="SemiBold" FontSize="11"
-                                       Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="{extension:Lang Key={x:Static langs:LangKeys.SearchResult}}"
+                                           FontWeight="SemiBold" FontSize="11"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Text="{Binding ResultPageCount}" AutomationProperties.AutomationId="ResultPageCount"
+                                           Visibility="{Binding ResultPageCount, Converter={StaticResource TextToVisibilityConverter}}"
+                                           FontSize="11" Margin="8,0,0,0"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                            </StackPanel>
 
                             <!-- Interactive Sort Toolbar -->
                             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -344,6 +345,13 @@
                                   Background="Transparent"
                                   BorderThickness="0"
                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                  ScrollViewer.CanContentScroll="True"
+                                  ScrollViewer.ScrollChanged="Candidates_ScrollChanged"
+                                  PreviewMouseWheel="Candidates_PreviewMouseWheel"
+                                  PreviewKeyDown="Candidates_PreviewKeyDown"
+                                  VirtualizingPanel.IsVirtualizing="True"
+                                  VirtualizingPanel.VirtualizationMode="Recycling"
+                                  VirtualizingPanel.ScrollUnit="Pixel"
                                   IsSynchronizedWithCurrentItem="True"
                                   hc:Empty.ShowEmpty="True">
                             <hc:Interaction.Triggers>
@@ -393,7 +401,12 @@
                         </ListView>
 
                         <!-- Subtle Divider -->
-                        <Border Grid.Row="2" Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10,0,10" />
+                        <StackPanel Grid.Row="2">
+                            <TextBlock Text="{Binding ProviderPageError}"
+                                       Visibility="{Binding ProviderPageError, Converter={StaticResource TextToVisibilityConverter}}"
+                                       Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" />
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10,0,10" />
+                        </StackPanel>
 
                         <!-- Refine Search Section -->
                         <StackPanel Grid.Row="3">
@@ -401,11 +414,11 @@
                                        FontSize="11" FontWeight="SemiBold"
                                        Foreground="{DynamicResource SecondaryTextBrush}" Margin="2,0,0,6" />
                             <hc:SearchBar x:Name="SearchBar"
+                                          PreviewKeyDown="SearchBar_PreviewKeyDown"
                                           extension:FocusExtension.IsFocused="{Binding IsSearchFocused}"
                                           Text="{Binding SearchAgainTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                           Style="{StaticResource SearchBarPlus}"
-                                          hc:InfoElement.Placeholder="{extension:Lang Key={x:Static langs:LangKeys.EnterTitlePlaceholder}}"
-                                          IsRealTime="True">
+                                          hc:InfoElement.Placeholder="{extension:Lang Key={x:Static langs:LangKeys.EnterTitlePlaceholder}}">
                                 <i:Interaction.Triggers>
                                     <i:EventTrigger EventName="SearchStarted">
                                         <i:InvokeCommandAction Command="{Binding SearchAgainCommand}" />
@@ -452,19 +465,30 @@
                                     <Border.Effect>
                                         <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.3" Color="Black" />
                                     </Border.Effect>
-                                    <Grid>
-                                        <Image Source="{StaticResource LoadingPoster}" Stretch="Uniform"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               RenderOptions.BitmapScalingMode="HighQuality" />
-                                        <Image Source="{Binding Path=SelectedItem.(data:ListItem.Poster), ElementName=ListViewResult, TargetNullValue={StaticResource NoPoster}}"
-                                               IsEnabled="{Binding Path=SelectedItem.(data:ListItem.Poster), ElementName=ListViewResult, Converter={StaticResource Object2BooleanConverter}}"
-                                               Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                               RenderOptions.BitmapScalingMode="HighQuality">
-                                            <Image.InputBindings>
-                                                <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding MouseDoubleClickCommand}"/>
-                                            </Image.InputBindings>
-                                        </Image>
-                                    </Grid>
+                                    <Image IsEnabled="{Binding SelectedItem.CanBrowseArtwork, ElementName=ListViewResult, FallbackValue=False}"
+                                           Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           RenderOptions.BitmapScalingMode="HighQuality">
+                                        <Image.Style>
+                                            <Style TargetType="Image">
+                                                <Setter Property="Source" Value="{StaticResource NoPoster}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding SelectedItem.HasPoster, ElementName=ListViewResult}" Value="True">
+                                                        <Setter Property="Source" Value="{Binding SelectedItem.Poster, ElementName=ListViewResult, TargetNullValue={StaticResource NoPoster}}" />
+                                                    </DataTrigger>
+                                                    <MultiDataTrigger>
+                                                        <MultiDataTrigger.Conditions>
+                                                            <Condition Binding="{Binding SelectedItem.IsPosterPreviewLoading, ElementName=ListViewResult}" Value="True" />
+                                                            <Condition Binding="{Binding SelectedItem.Poster, ElementName=ListViewResult}" Value="{x:Null}" />
+                                                        </MultiDataTrigger.Conditions>
+                                                        <Setter Property="Source" Value="{StaticResource LoadingPoster}" />
+                                                    </MultiDataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Image.Style>
+                                        <Image.InputBindings>
+                                            <MouseBinding MouseAction="LeftDoubleClick" Command="{Binding MouseDoubleClickCommand}"/>
+                                        </Image.InputBindings>
+                                    </Image>
                                 </Border>
 
                                 <!-- Change Poster Action Buttons -->
@@ -474,8 +498,9 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Button Grid.Column="0"
+                                            AutomationProperties.AutomationId="ShowMoreArtworkButton"
                                             Command="{Binding MouseDoubleClickCommand}"
-                                            IsEnabled="{Binding Path=SelectedItem.(data:ListItem.Poster), ElementName=ListViewResult, Converter={StaticResource Object2BooleanConverter}}"
+                                            IsEnabled="{Binding Path=SelectedItem.CanBrowseArtwork, ElementName=ListViewResult, FallbackValue=False}"
                                             ToolTip="{extension:Lang Key={x:Static langs:LangKeys.SeeMorePosters}}"
                                             Style="{StaticResource ButtonDefault}"
                                             HorizontalAlignment="Stretch"
@@ -541,24 +566,9 @@
 
                                         <!-- Media Type Badge -->
                                         <Border Background="{DynamicResource PrimaryBrush}" Opacity="0.85"
-                                                CornerRadius="4" Padding="6,2" Margin="0,0,6,2">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Visibility" Value="Collapsed" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding Path=SelectedItem.(data:ListItem.MediaType), ElementName=ListViewResult}" Value="Movie">
-                                                            <Setter Property="Visibility" Value="Visible" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Path=SelectedItem.(data:ListItem.MediaType), ElementName=ListViewResult}" Value="Tv">
-                                                            <Setter Property="Visibility" Value="Visible" />
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Path=SelectedItem.(data:ListItem.MediaType), ElementName=ListViewResult}" Value="Game">
-                                                            <Setter Property="Visibility" Value="Visible" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                            <TextBlock Text="{Binding Path=SelectedItem.(data:ListItem.MediaType), ElementName=ListViewResult}"
+                                                CornerRadius="4" Padding="6,2" Margin="0,0,6,2"
+                                            Visibility="{Binding Path=SelectedItem.(data:ListItem.MediaKindLabel), ElementName=ListViewResult, Converter={StaticResource TextToVisibilityConverter}}">
+                                            <TextBlock Text="{Binding Path=SelectedItem.(data:ListItem.MediaKindLabel), ElementName=ListViewResult}"
                                                        FontSize="10" FontWeight="Bold" Foreground="White" />
                                         </Border>
                                     </WrapPanel>
@@ -610,6 +620,13 @@
                                                    FontSize="11.5" LineHeight="17"
                                                    TextWrapping="Wrap" />
                                     </ScrollViewer>
+                                    <TextBlock Margin="0,6,0,0" FontSize="11"
+                                               Visibility="{Binding ResultListViewData.SelectedItem.SourceUrl, Converter={StaticResource TextToVisibilityConverter}}">
+                                        <Hyperlink Command="hc:ControlCommands.OpenLink"
+                                                   CommandParameter="{Binding ResultListViewData.SelectedItem.SourceUrl}">
+                                            <Run Text="{Binding ResultListViewData.SelectedItem.SourceName, Mode=OneWay}" />
+                                        </Hyperlink>
+                                    </TextBlock>
                                 </StackPanel>
                             </Grid>
                         </Grid>
@@ -716,6 +733,7 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <!-- Pick Selected (Primary Action) -->
                         <Button Command="{Binding PickCommand}"
+                                AutomationProperties.AutomationId="PickSearchResultButton"
                                 IsDefault="True"
                                 Style="{StaticResource ButtonPrimary}"
                                 Margin="0,0,8,0"
@@ -729,6 +747,7 @@
 
                         <!-- Skip Button with Fast-Forward icon -->
                         <Button Command="{Binding SkipCommand}"
+                                AutomationProperties.AutomationId="SkipSearchResultButton"
                                 ToolTip="{extension:Lang Key={x:Static langs:LangKeys.SkipThisTitle}}"
                                 IsCancel="True"
                                 Style="{StaticResource ButtonDanger}"

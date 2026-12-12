@@ -1,0 +1,149 @@
+{
+  "schemaVersion": 1,
+  "id": "anilist",
+  "version": "1.0.0",
+  "displayName": "AniList",
+  "mediaKinds": [
+    {
+      "id": "anime",
+      "displayName": "Anime"
+    },
+    {
+      "id": "manga",
+      "displayName": "Manga"
+    }
+  ],
+  "apiOrigin": "https://graphql.anilist.co",
+  "artworkOrigins": [
+    "https://s4.anilist.co"
+  ],
+  "auth": {
+    "type": "none"
+  },
+  "operations": {
+    "search": {
+      "method": "POST",
+      "path": "/",
+      "graphQl": {
+        "document": "query FoliCon($title: String!, $page: Int!, $perPage: Int!) { Page(page: $page, perPage: $perPage) { pageInfo { hasNextPage } media(search: $title, type: ANIME, isAdult: false) { id title { english romaji native } startDate { year } description(asHtml: true) coverImage { large extraLarge } } } }",
+        "variables": {
+          "title": "title"
+        }
+      },
+      "pagination": {
+        "pageParameter": "page",
+        "pageSizeParameter": "perPage",
+        "pageSize": 12
+      },
+      "itemsPointer": "/data/Page/media",
+      "nextPagePointer": "/data/Page/pageInfo/hasNextPage",
+      "mapping": {
+        "id": "/id",
+        "title": "/title/english",
+        "titleFallbacks": [
+          "/title/romaji",
+          "/title/native"
+        ],
+        "year": "/startDate/year",
+        "overview": "/description",
+        "overviewFormat": "html",
+        "posterUrl": {
+          "thumbnail": "/coverImage/large",
+          "full": "/coverImage/extraLarge"
+        }
+      }
+    },
+    "lookupById": {
+      "method": "POST",
+      "path": "/",
+      "graphQl": {
+        "document": "query FoliCon($id: Int!) { Media(id: $id, type: ANIME) { id title { english romaji native } startDate { year } description(asHtml: true) coverImage { large extraLarge } trailer { id site } } }",
+        "variables": {
+          "id": "integerId"
+        }
+      },
+      "resultPointer": "/data/Media",
+      "mapping": {
+        "id": "/id",
+        "title": "/title/english",
+        "titleFallbacks": [
+          "/title/romaji",
+          "/title/native"
+        ],
+        "year": "/startDate/year",
+        "overview": "/description",
+        "overviewFormat": "html",
+        "posterUrl": {
+          "thumbnail": "/coverImage/large",
+          "full": "/coverImage/extraLarge"
+        },
+        "trailer": {
+          "id": "/trailer/id",
+          "site": "/trailer/site"
+        }
+      }
+    }
+  },
+  "operationsByKind": {
+    "manga": {
+      "search": {
+        "method": "POST",
+        "path": "/",
+        "graphQl": {
+          "document": "query FoliCon($title: String!, $page: Int!, $perPage: Int!) { Page(page: $page, perPage: $perPage) { pageInfo { hasNextPage } media(search: $title, type: MANGA, isAdult: false) { id title { english romaji native } startDate { year } description(asHtml: true) coverImage { large extraLarge } } } }",
+          "variables": {
+            "title": "title"
+          }
+        },
+        "pagination": {
+          "pageParameter": "page",
+          "pageSizeParameter": "perPage",
+          "pageSize": 12
+        },
+        "itemsPointer": "/data/Page/media",
+        "nextPagePointer": "/data/Page/pageInfo/hasNextPage",
+        "mapping": {
+          "id": "/id",
+          "title": "/title/english",
+          "titleFallbacks": [
+            "/title/romaji",
+            "/title/native"
+          ],
+          "year": "/startDate/year",
+          "overview": "/description",
+          "overviewFormat": "html",
+          "posterUrl": {
+            "thumbnail": "/coverImage/large",
+            "full": "/coverImage/extraLarge"
+          }
+        }
+      },
+      "lookupById": {
+        "method": "POST",
+        "path": "/",
+        "graphQl": {
+          "document": "query FoliCon($id: Int!) { Media(id: $id, type: MANGA) { id title { english romaji native } startDate { year } description(asHtml: true) coverImage { large extraLarge } } }",
+          "variables": {
+            "id": "integerId"
+          }
+        },
+        "resultPointer": "/data/Media",
+        "mapping": {
+          "id": "/id",
+          "title": "/title/english",
+          "titleFallbacks": [
+            "/title/romaji",
+            "/title/native"
+          ],
+          "year": "/startDate/year",
+          "overview": "/description",
+          "overviewFormat": "html",
+          "posterUrl": {
+            "thumbnail": "/coverImage/large",
+            "full": "/coverImage/extraLarge"
+          }
+        }
+      }
+    }
+  }
+}

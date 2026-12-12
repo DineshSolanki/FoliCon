@@ -52,6 +52,44 @@ public class DeepLinkAndIpcTests
     }
 
     [Fact]
+    public void Parse_ConnectorInstall_RequiresAnOfficialCatalogId()
+    {
+        var dispatcher = new DeepLinkDispatcher();
+        var request = dispatcher.Parse("folicon://connector/install?id=comic-vine");
+
+        Assert.Equal(DeepLinkAction.ConnectorInstall, request.Action);
+        Assert.Equal("comic-vine", request.TargetId);
+        Assert.Null(request.Repository);
+    }
+
+    [Theory]
+    [InlineData("folicon://connector/install")]
+    [InlineData("folicon://connector/install?id=tmdb")]
+    [InlineData("folicon://connector/install?id=comic-vine&id=open-library")]
+    [InlineData("folicon://connector/install?id=comic-vine&repo=Someone/Else")]
+    [InlineData("folicon://connector/install?id=comic%2Fvine")]
+    [InlineData("folicon://connector/install?id=comic-vine&url=https://example.test/package.json")]
+    [InlineData("folicon://connector/preview?id=comic-vine")]
+    public void Parse_ConnectorInstall_RejectsInvalidOptions(string uri)
+    {
+        Assert.False(new DeepLinkDispatcher().Parse(uri).IsValid);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_ConnectorInstall_OpensTheDeepLinkDialog()
+    {
+        var dispatcher = new DeepLinkDispatcher();
+        var dialog = new DeepLinkRecordingDialogService();
+
+        Assert.True(await dispatcher.DispatchAsync(dispatcher.Parse("folicon://connector/install?id=open-library"), dialog));
+
+        Assert.Equal("DeepLinkInstallDialog", dialog.LastShownDialogName);
+        Assert.NotNull(dialog.LastParameters);
+        Assert.Equal("Connector", dialog.LastParameters.GetValue<string>("TargetType"));
+        Assert.Equal("open-library", dialog.LastParameters.GetValue<string>("TargetId"));
+    }
+
+    [Fact]
     public void Parse_OpenStore_WithTabAndSearch_ReturnsCorrectRoute()
     {
         var dispatcher = new DeepLinkDispatcher();

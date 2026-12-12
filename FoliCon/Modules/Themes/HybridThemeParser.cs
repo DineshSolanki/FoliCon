@@ -600,8 +600,9 @@ public class HybridThemeParser : IThemeParser
         }
     }
 
-    private static readonly HashSet<string> AllowedXamlElements = new(StringComparer.OrdinalIgnoreCase)
-    {
+    private static readonly HashSet<string> AllowedXamlElements =
+    [
+        with(StringComparer.OrdinalIgnoreCase),
         "ResourceDictionary",
         "ResourceDictionary.MergedDictionaries",
         "SolidColorBrush",
@@ -610,7 +611,7 @@ public class HybridThemeParser : IThemeParser
         "GradientStop",
         "GradientStopCollection",
         "Color"
-    };
+    ];
 
     private static readonly HashSet<string> AllowedNamespaces =
     [

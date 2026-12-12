@@ -76,7 +76,8 @@
                                     Padding="10,2"
                                     Margin="0,0,10,0"
                                     VerticalAlignment="Center">
-                                <TextBlock Text="{Binding ImageUrl.Count, StringFormat='{}{0} Posters'}"
+                                <TextBlock AutomationProperties.AutomationId="PosterPickerArtworkCount"
+                                           Text="{Binding ArtworkCountText}"
                                            FontSize="11"
                                            FontWeight="Bold"
                                            Foreground="White"/>
@@ -92,6 +93,7 @@
 
                 <!-- Right: Cancel / Close -->
                 <Button Grid.Column="1"
+                        AutomationProperties.AutomationId="PosterPickerCancelButton"
                         Content="{extension:Lang Key={x:Static langs:LangKeys.Cancel}}"
                         Style="{StaticResource ButtonDefault}"
                         Command="{Binding CancelCommand}"
@@ -105,6 +107,9 @@
         <views:ImageGalleryControl Grid.Row="1"
                                    ItemsSource="{Binding ImageUrl}" 
                                    SelectedItem="{Binding SelectedPoster, Mode=TwoWay}"
+                                   BindingPath="{Binding GalleryImagePath}"
+                                   DecodePixelWidth="{Binding GalleryDecodePixelWidth}"
+                                   LoadMoreCommand="{Binding LoadMoreArtworkCommand}"
                                    ItemWidth="160"
                                    ItemHeight="240"
                                    ImageStretch="UniformToFill"
@@ -207,6 +212,7 @@
                     <!-- Pick Poster Primary Button -->
                     <Button Style="{StaticResource ButtonPrimary}"
                             Command="{Binding PickSelectedCommand}"
+                            AutomationProperties.AutomationId="PickArtworkButton"
                             Margin="0,0,10,0"
                             Padding="16,7"
                             VerticalAlignment="Center"

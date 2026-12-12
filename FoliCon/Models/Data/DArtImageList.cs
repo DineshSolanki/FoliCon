@@ -33,6 +33,8 @@ public class DArtImageList : BindableBase
         set => SetProperty(ref field, value);
     }
 
+    public string OriginalUrl { get; init; }
+
     public string DeviationId
     {
         get;

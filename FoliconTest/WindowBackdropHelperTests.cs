@@ -1,5 +1,4 @@
 using System.Windows.Interop;
-using FoliCon.Models.Enums;
 using FoliCon.Modules.Themes;
 using FoliCon.Modules.UI;
 using FoliCon.ViewModels;
