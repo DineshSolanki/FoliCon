@@ -71,10 +71,10 @@ public partial class CustomIconControlViewModel : BindableBase, IDialogAware, IF
                 IconPackAssignments.Clear();
             }
             SetProperty(ref _selectedDirectory, value);
-            Directories.Clear();
             KeepExactOnly = false;
             if (string.IsNullOrEmpty(value) || !Directory.Exists(value))
             {
+                Directories.Clear();
                 return;
             }
 

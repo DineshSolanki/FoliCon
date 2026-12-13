@@ -24,9 +24,14 @@ public class CustomIconControlViewModelTests
             var assignment = Assert.Single(vm.IconPackAssignments);
             assignment.SetSelection(new CustomIconControlViewModel.AssignedIcon(artwork, new ConnectorRegistry()));
 
+            Directory.CreateDirectory(Path.Combine(first, "Music"));
+            vm.SelectedDirectory = first;
+            Assert.Same(assignment, Assert.Single(vm.IconPackAssignments, row => row.FolderName == "Books"));
+            Assert.Contains(vm.IconPackAssignments, row => row.FolderName == "Music" && !row.HasIcon);
+
             vm.UseIconPacks = false;
             vm.UseIconPacks = true;
-            Assert.Same(assignment, Assert.Single(vm.IconPackAssignments));
+            Assert.Same(assignment, Assert.Single(vm.IconPackAssignments, row => row.FolderName == "Books"));
             Assert.True(assignment.HasIcon);
 
             vm.UseIconPacks = false;
@@ -36,6 +41,10 @@ public class CustomIconControlViewModelTests
             var secondAssignment = Assert.Single(vm.IconPackAssignments);
             Assert.NotSame(assignment, secondAssignment);
             Assert.False(secondAssignment.HasIcon);
+
+            vm.SelectedDirectory = Path.Combine(root, "missing");
+            Assert.Empty(vm.IconPackAssignments);
+            Assert.Empty(vm.Directories);
         }
         finally
         {
