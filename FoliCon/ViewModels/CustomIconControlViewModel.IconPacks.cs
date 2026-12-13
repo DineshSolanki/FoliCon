@@ -13,17 +13,23 @@ public partial class CustomIconControlViewModel
 
     public sealed record IconPackChoice(string Id, string Name);
 
+    internal sealed record AssignedIcon(ConnectorMedia Artwork, ConnectorRegistry Source)
+    {
+        internal Task<string> ResolveAsync(CancellationToken token) =>
+            Source.PreviewPosterAsync(Artwork.Reference.ConnectorId, Artwork.Poster.FullUrl, token);
+    }
+
     public sealed class IconPackAssignment(string folderName) : BindableBase
     {
         public string FolderName { get; } = folderName;
-        internal ConnectorMedia? Artwork { get; private set; }
-        public string IconName => Artwork?.Title ?? LangProvider.GetLang("CustomIconPackUnassigned");
-        public bool HasIcon => Artwork != null;
+        internal AssignedIcon? Selection { get; private set; }
+        public string IconName => Selection?.Artwork.Title ?? LangProvider.GetLang("CustomIconPackUnassigned");
+        public bool HasIcon => Selection != null;
         public string? PreviewPath { get; private set => SetProperty(ref field, value); }
 
-        internal void SetArtwork(ConnectorMedia? artwork, string? preview = null)
+        internal void SetSelection(AssignedIcon? selection, string? preview = null)
         {
-            Artwork = artwork;
+            Selection = selection;
             PreviewPath = preview;
             RaisePropertyChanged(nameof(IconName));
             RaisePropertyChanged(nameof(HasIcon));
@@ -88,7 +94,7 @@ public partial class CustomIconControlViewModel
             .ObservesProperty(() => SelectedIconPack);
         ChoosePackIcon = new DelegateCommand<IconPackAssignment>(async assignment => await ChoosePackIconAsync(assignment),
             assignment => assignment != null && SelectedIconPack != null).ObservesProperty(() => SelectedIconPack);
-        ClearPackIcon = new DelegateCommand<IconPackAssignment>(assignment => assignment?.SetArtwork(null));
+        ClearPackIcon = new DelegateCommand<IconPackAssignment>(assignment => assignment?.SetSelection(null));
     }
 
     private void FoldersChanged(object? sender, NotifyCollectionChangedEventArgs args) => SyncIconPackAssignments();
@@ -154,6 +160,7 @@ public partial class CustomIconControlViewModel
         }
 
         var unmatched = IconPackAssignments.Where(item => !item.HasIcon).ToArray();
+        var workflow = _iconPackConnectors.CaptureWorkflow();
         await RunPackOperationAsync(LangProvider.GetLang("CustomIconPackMatching"),
             LangProvider.GetLang("CustomIconPackMatchFailed"), async token =>
         {
@@ -161,13 +168,14 @@ public partial class CustomIconControlViewModel
             foreach (var row in unmatched)
             {
                 token.ThrowIfCancellationRequested();
-                var found = await SearchPackAsync(row.FolderName, pack.Id, token);
+                var found = await workflow.SearchAsync(IconPackConnector.Kind,
+                    new ParsedTitle(row.FolderName, IdType.None, "", 0), pack.Id, token);
                 if (found.Status is not (ConnectorSearchStatus.Found or ConnectorSearchStatus.Empty))
                 {
                     IconPackStatus = PosterSearchStatusMessage.Get(found, row.FolderName, _iconPackConnectors);
                     return;
                 }
-                added += await AssignExactMatchAsync(row, found, token);
+                added += await AssignExactMatchAsync(row, found, workflow, token);
                 Index++;
                 if (Index % 32 == 0)
                 {
@@ -182,7 +190,8 @@ public partial class CustomIconControlViewModel
         }, unmatched.Length);
     }
 
-    private async Task<int> AssignExactMatchAsync(IconPackAssignment row, ConnectorSearchResult results, CancellationToken token)
+    private static async Task<int> AssignExactMatchAsync(IconPackAssignment row, ConnectorSearchResult results,
+        ConnectorRegistry workflow, CancellationToken token)
     {
         if (results.NextPage != null)
         {
@@ -197,7 +206,7 @@ public partial class CustomIconControlViewModel
             return 0;
         }
 
-        await AssignAsync(row, exact[0], _iconPackConnectors, token);
+        await AssignAsync(row, exact[0], workflow, token);
         return 1;
     }
 
@@ -213,7 +222,7 @@ public partial class CustomIconControlViewModel
         _isChoosingPackIcon = true;
         try
         {
-            var initialSearch = workflow.IsIconPack(pack.Id) ? row.Artwork?.Title ?? row.FolderName : "";
+            var initialSearch = workflow.IsIconPack(pack.Id) ? row.Selection?.Artwork.Title ?? row.FolderName : "";
             Task<ConnectorSearchResult> SearchAsync(string query) =>
                 workflow.SearchAsync(IconPackConnector.Kind, new ParsedTitle(query, IdType.None, "", 0), pack.Id,
                     CancellationToken.None);
@@ -253,7 +262,7 @@ public partial class CustomIconControlViewModel
             var status = LangProvider.GetLang("CustomIconPackAssigned").Format(artwork.Title, row.FolderName);
             if (File.Exists(selection.Poster))
             {
-                row.SetArtwork(artwork, selection.Poster);
+                row.SetSelection(new AssignedIcon(artwork, workflow), selection.Poster);
                 IconPackStatus = status;
             }
             else
@@ -281,9 +290,6 @@ public partial class CustomIconControlViewModel
         _isChoosingPackIcon && UseIconPacks && string.Equals(SelectedDirectory, parent, StringComparison.OrdinalIgnoreCase) &&
         IconPackAssignments.Contains(row);
 
-    private Task<ConnectorSearchResult> SearchPackAsync(string query, string packId, CancellationToken token) =>
-        _iconPackConnectors.SearchAsync(IconPackConnector.Kind, new ParsedTitle(query, IdType.None, "", 0), packId, token);
-
     private static async Task AssignAsync(IconPackAssignment row, ConnectorMedia artwork,
         ConnectorRegistry connectors, CancellationToken token)
     {
@@ -298,13 +304,13 @@ public partial class CustomIconControlViewModel
             Logger.Debug(ex, "Could not load the preview for {Icon}", artwork.Title);
         }
         token.ThrowIfCancellationRequested();
-        row.SetArtwork(artwork, preview);
+        row.SetSelection(new AssignedIcon(artwork, connectors), preview);
     }
 
     private async Task ApplyIconPacksAsync()
     {
         var assignments = IconPackAssignments.Where(row => row.HasIcon)
-            .Select(row => (Folder: Path.Combine(SelectedDirectory!, row.FolderName), Artwork: row.Artwork!)).ToArray();
+            .Select(row => (Folder: Path.Combine(SelectedDirectory!, row.FolderName), Icon: row.Selection!)).ToArray();
         if (assignments.Length == 0)
         {
             IconPackStatus = LangProvider.GetLang("CustomIconPackAssignBeforeApply");
@@ -312,19 +318,18 @@ public partial class CustomIconControlViewModel
         }
 
         var applied = new List<FolderIconAssignment>();
-        var workflow = _iconPackConnectors.CaptureWorkflow();
         try
         {
             await RunPackOperationAsync(LangProvider.GetLang("CustomIconPackApplying"),
                 LangProvider.GetLang("CustomIconPackApplyFailed"), async token =>
             {
                 var failures = 0;
-                foreach (var (folder, artwork) in assignments)
+                foreach (var (folder, icon) in assignments)
                 {
                     token.ThrowIfCancellationRequested();
                     try
                     {
-                        var png = await workflow.PreviewPosterAsync(artwork.Reference.ConnectorId, artwork.Poster.FullUrl, token);
+                        var png = await icon.ResolveAsync(token);
                         var change = await Task.Run(() => FolderIconAssignment.Apply(folder, png), token);
                         applied.Add(change);
                     }

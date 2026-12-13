@@ -289,6 +289,9 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
 
     internal bool IsIconPack(string id) => id != null && _iconPacks.ContainsKey(id);
 
+    internal bool IsSelectedIconPackUnavailable(string mode, string preferred) =>
+        mode == IconPackConnector.Kind && preferred != null && !SupportsSearch(mode, preferred);
+
     internal bool MatchesExcludedTitle(string connectorId, ConnectorFindOption option, string title) =>
         _community.TryGetValue(connectorId, out var connector) &&
         connector.MatchesExcludedTitle(option, title);

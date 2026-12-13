@@ -66,6 +66,10 @@ public partial class CustomIconControlViewModel : BindableBase, IDialogAware, IF
         get => _selectedDirectory;
         set
         {
+            if (!string.Equals(_selectedDirectory, value, StringComparison.Ordinal))
+            {
+                IconPackAssignments.Clear();
+            }
             SetProperty(ref _selectedDirectory, value);
             Directories.Clear();
             KeepExactOnly = false;
@@ -191,6 +195,7 @@ public partial class CustomIconControlViewModel : BindableBase, IDialogAware, IF
         KeepExactOnly = false;
         _backupDirectories.Clear();
         Directories.Clear();
+        IconPackAssignments.Clear();
         _selectedDirectory = null;
         RaisePropertyChanged(nameof(SelectedDirectory));
         RaisePropertyChanged(nameof(SelectedDirectoryName));

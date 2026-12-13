@@ -1,10 +1,48 @@
 #nullable enable
+using System.IO;
+using FoliCon.Modules.Connectors;
 using FoliCon.ViewModels;
 
 namespace FoliconTest;
 
 public class CustomIconControlViewModelTests
 {
+    [Fact]
+    public void SwitchingSourcesKeepsAssignmentsOnlyUnderTheSameParent()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"folicon-assignment-{Guid.NewGuid():N}");
+        try
+        {
+            var first = Path.Combine(root, "first");
+            var second = Path.Combine(root, "second");
+            Directory.CreateDirectory(Path.Combine(first, "Books"));
+            Directory.CreateDirectory(Path.Combine(second, "Books"));
+            // Hold the catalog load while exercising the source and folder controls.
+            var vm = new CustomIconControlViewModel { IsBusy = true, SelectedDirectory = first, UseIconPacks = true };
+            var artwork = new ConnectorMedia(new MediaReference("icon-pack:fixture", "folder-icon", "books"),
+                "Books", null, null, null, null);
+            var assignment = Assert.Single(vm.IconPackAssignments);
+            assignment.SetSelection(new CustomIconControlViewModel.AssignedIcon(artwork, new ConnectorRegistry()));
+
+            vm.UseIconPacks = false;
+            vm.UseIconPacks = true;
+            Assert.Same(assignment, Assert.Single(vm.IconPackAssignments));
+            Assert.True(assignment.HasIcon);
+
+            vm.UseIconPacks = false;
+            vm.SelectedDirectory = second;
+            vm.UseIconPacks = true;
+
+            var secondAssignment = Assert.Single(vm.IconPackAssignments);
+            Assert.NotSame(assignment, secondAssignment);
+            Assert.False(secondAssignment.HasIcon);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
     [Fact]
     public void InitialState_IsCorrect()
     {

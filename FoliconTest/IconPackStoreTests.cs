@@ -10,6 +10,7 @@ using FoliCon.Models.Data;
 using FoliCon.Models.Enums;
 using FoliCon.Modules.Connectors;
 using FoliCon.Modules.Overlays;
+using FoliCon.ViewModels;
 
 namespace FoliconTest;
 
@@ -27,6 +28,72 @@ public sealed class IconPackStoreTests : IDisposable
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly string[] ExpectedSearchTitles = ["Books", "Audiobooks"];
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"folicon-icon-pack-test-{Guid.NewGuid():N}");
+
+    [Fact]
+    public async Task ExplicitUnavailablePackBlocksBatchEvenWhenAutomaticHasAnExactMatch()
+    {
+        using var handler = new TestHandler(uri => uri.Host == "store.example" ? Catalog(Index) : null);
+        using var client = new HttpClient(handler);
+        var store = new IconPackStore(client, new Uri("https://store.example/catalog.json"), _root);
+        var registry = new ConnectorRegistry();
+        await registry.LoadIconPacksAsync(store, CancellationToken.None);
+
+        const string mode = IconPackConnector.Kind;
+        var books = new ParsedTitle("Books", IdType.None, "", 0);
+        var automatic = await registry.SearchAsync(mode, books);
+        Assert.Single(automatic.Items, item => IconPackConnector.IsExact(item, "BOOKS"));
+        Assert.False(registry.IsSelectedIconPackUnavailable(mode, null));
+        Assert.False(registry.IsSelectedIconPackUnavailable(mode, automatic.Items[0].Reference.ConnectorId));
+        Assert.True(registry.IsSelectedIconPackUnavailable(mode, "icon-pack:unavailable"));
+    }
+
+    [Fact]
+    public async Task PendingAssignmentUsesOriginalArtworkAfterCatalogRetryChangesRevision()
+    {
+        const string updated = "abcdef0123456789abcdef0123456789abcdef01";
+        var revision = Latest;
+        var blockRefresh = true;
+        var pending = Pack with
+        {
+            Id = "pending",
+            Source = Pack.Source with { Repository = "owner/pending" }
+        };
+        using var handler = new TestHandler(uri => uri.Host switch
+        {
+            "store.example" when blockRefresh => Json(new IconPackCatalog(1, [Pack, pending], [Index])),
+            "store.example" => Catalog(Index),
+            "api.github.com" when blockRefresh => null,
+            "api.github.com" when uri.AbsolutePath.EndsWith("/git/ref/heads/main") =>
+                Json(new { @object = new { sha = revision } }),
+            "api.github.com" => Json(new
+            {
+                truncated = false,
+                tree = Index.Icons.Select(icon => new { path = icon.Path, type = "blob", mode = "100644", size = Svg.Length })
+            }),
+            "raw.githubusercontent.com" => new StringContent(Svg),
+            _ => null
+        });
+        using var client = new HttpClient(handler);
+        var store = new IconPackStore(client, new Uri("https://store.example/catalog.json"), _root);
+        var registry = new ConnectorRegistry();
+        await registry.LoadIconPacksAsync(store, CancellationToken.None);
+        Assert.True(registry.IconPacksPartiallyLoaded);
+        var originalSource = registry.CaptureWorkflow();
+        var result = await originalSource.SearchAsync(IconPackConnector.Kind, new ParsedTitle("Books", IdType.None, "", 0));
+        var chosen = result.Items[0];
+        var row = new CustomIconControlViewModel.IconPackAssignment("Books");
+        row.SetSelection(new CustomIconControlViewModel.AssignedIcon(chosen, originalSource));
+
+        revision = updated;
+        blockRefresh = false;
+        await registry.LoadIconPacksAsync(store, CancellationToken.None);
+
+        Assert.False(registry.IconPacksPartiallyLoaded);
+        await Assert.ThrowsAsync<InvalidDataException>(() => registry.PreviewPosterAsync(chosen.Reference.ConnectorId,
+            chosen.Poster.FullUrl, CancellationToken.None));
+        var path = await row.Selection!.ResolveAsync(CancellationToken.None);
+        Assert.True(File.Exists(path));
+    }
 
     [Fact]
     public async Task OnlineSearchUsesBranchRevisionAndRanksExactMatchesFirst()

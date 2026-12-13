@@ -268,7 +268,8 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     } = CollectionViewSource.GetDefaultView(Array.Empty<SearchProviderChoice>());
 
     public bool ShowSearchProviderPicker => SearchProviderChoices.Cast<SearchProviderChoice>().Skip(2).Any() ||
-        EffectiveSearchMode == IconPackConnector.Kind && _posterConnectors.HasFolderIconConnectors;
+        EffectiveSearchMode == IconPackConnector.Kind &&
+        (_posterConnectors.HasFolderIconConnectors || PreferredSearchProviderId != null);
 
     public SearchProviderChoice? SelectedSearchProvider => SearchProviderChoices.CurrentItem as SearchProviderChoice;
 
@@ -813,7 +814,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             if (IconMode == PosterMode)
             {
                 _posterWorkflow = new PosterWorkflow(_posterConnectors.CaptureWorkflow(), EffectiveSearchMode,
-                    GetEligibleSearchProvider(), IsComicHierarchy);
+                    PreferredSearchProviderId, IsComicHierarchy);
                 await ProcessPosterModeAsync();
             }
             else
@@ -878,13 +879,6 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         return IsServiceAvailableForCurrentMode();
     }
 
-    private string? GetEligibleSearchProvider()
-    {
-        var preferred = PreferredSearchProviderId;
-        return EffectiveSearchMode == IconPackConnector.Kind &&
-               _posterConnectors.GetSearchConnectorId(EffectiveSearchMode, preferred) == null ? null : preferred;
-    }
-
     /// <summary>
     /// Checks whether the required API service is configured for the current search mode.
     /// Shows a warning if the service is not available and returns false.
@@ -904,7 +898,14 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             return false;
         }
 
-        var preferred = GetEligibleSearchProvider();
+        var preferred = PreferredSearchProviderId;
+        if (_posterConnectors.IsSelectedIconPackUnavailable(EffectiveSearchMode, preferred))
+        {
+            MessageBox.Show(CustomMessageBox.Warning(
+                LangProvider.GetLang(LangKeys.ConnectorProviderUnavailable).Format(_posterConnectors.ProviderName(preferred)),
+                Lang.Configuration));
+            return false;
+        }
         if (_posterConnectors.IsConfigured(EffectiveSearchMode, preferred))
         {
             return true;
