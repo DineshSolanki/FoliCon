@@ -9,9 +9,10 @@ namespace FoliCon.ViewModels;
     Justification = "XAML data binding requires instance properties.")]
 [SuppressMessage("Sonar", "S2325:Methods and properties that don't access instance data should be static",
     Justification = "XAML data binding requires instance properties.")]
-public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragDropTarget
+public partial class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragDropTarget
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+    private readonly IDialogService _dialogService;
 
     public IDropTarget ReOrderDropHandler { get; } = new ReOrderDropHandler();
     private string _selectedDirectory;
@@ -43,8 +44,16 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
     public bool IsBusy
     {
         get;
-        set => SetProperty(ref field, value);
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(CanEdit));
+            }
+        }
     }
+
+    public bool CanEdit => !IsBusy;
 
     public bool IsUndoEnable
     {
@@ -57,18 +66,19 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
         get => _selectedDirectory;
         set
         {
+            if (!string.Equals(_selectedDirectory, value, StringComparison.Ordinal))
+            {
+                IconPackAssignments.Clear();
+            }
             SetProperty(ref _selectedDirectory, value);
-            Directories.Clear();
             KeepExactOnly = false;
             if (string.IsNullOrEmpty(value) || !Directory.Exists(value))
             {
+                Directories.Clear();
                 return;
             }
 
-            foreach (var folder in FileUtils.GetFolderNames(value))
-            {
-                Directories.Add(folder);
-            }
+            Directories = new ObservableCollection<string>(FileUtils.GetFolderNames(value, UseIconPacks));
         }
     }
 
@@ -97,7 +107,16 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
     public ObservableCollection<string> Directories
     {
         get;
-        private set => SetProperty(ref field, value);
+        private set
+        {
+            if (field != null)
+            {
+                field.CollectionChanged -= FoldersChanged;
+            }
+            SetProperty(ref field, value);
+            value.CollectionChanged += FoldersChanged;
+            SyncIconPackAssignments();
+        }
     }
 
     public ObservableCollection<string> Icons
@@ -115,8 +134,18 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
     public int TotalIcons
     {
         get;
-        set => SetProperty(ref field, value);
+        set
+        {
+            if (SetProperty(ref field, value))
+            {
+                RaisePropertyChanged(nameof(HasProgressTotal));
+                RaisePropertyChanged(nameof(IsProgressIndeterminate));
+            }
+        }
     }
+
+    public bool HasProgressTotal => TotalIcons > 0;
+    public bool IsProgressIndeterminate => !HasProgressTotal;
 
     public bool StopSearch
     {
@@ -135,13 +164,14 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
     public DelegateCommand<dynamic> KeyPressFolderList { get; set; }
     public DelegateCommand<dynamic> KeyPressIconsList { get; set; }
     public DelegateCommand StopSearchCommand { get; set; }
-    public string BusyContent { get; } = Lang.CreatingIcons;
+    public string BusyContent => UseIconPacks ? IconPackStatus : Lang.CreatingIcons;
 
     #endregion
 
 
-    public CustomIconControlViewModel()
+    public CustomIconControlViewModel(IDialogService dialogService = null)
     {
+        _dialogService = dialogService;
         Directories = [];
         Icons = [];
         LoadDirectory = new DelegateCommand(LoadDirectoryMethod);
@@ -157,6 +187,7 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
         UndoIcons = new DelegateCommand(UndoCreatedIcons);
         KeyPressFolderList = new DelegateCommand<dynamic>(FolderListKeyPress);
         KeyPressIconsList = new DelegateCommand<dynamic>(IconsListKeyPress);
+        InitializeIconPackCommands();
     }
 
     private void ClearFoldersMethod()
@@ -164,6 +195,7 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
         KeepExactOnly = false;
         _backupDirectories.Clear();
         Directories.Clear();
+        IconPackAssignments.Clear();
         _selectedDirectory = null;
         RaisePropertyChanged(nameof(SelectedDirectory));
         RaisePropertyChanged(nameof(SelectedDirectoryName));
@@ -181,6 +213,16 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
 
     private async void UndoCreatedIcons()
     {
+        if (IsBusy)
+        {
+            return;
+        }
+        if (_iconPackUndo.Count > 0)
+        {
+            await UndoIconPacksAsync();
+            return;
+        }
+
         Logger.Debug("Deleting created icons from {Count} folders", _undoDirectories.Count);
         if (_undoDirectories.Count == 0)
         {
@@ -254,6 +296,7 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
 
     public virtual void OnDialogClosed()
     {
+        _isChoosingPackIcon = false;
         _cancellationTokenSource?.Cancel();
         _cancellationTokenSource?.Dispose();
         _cancellationTokenSource = null;
@@ -276,22 +319,29 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
         if (Directories.Count <= 0 || SelectedDirectory is null)
         {
             Logger.Warn("No folders to process");
-            MessageBox.Show(CustomMessageBox.Error(Lang.NoFolderOrIconAlready, Lang.NoFoldersToProcess));
+            ThemedMessageWindow.Present(Lang.NoFoldersToProcess, Lang.NoFolderOrIconAlready);
+            return;
+        }
+
+        if (UseIconPacks)
+        {
+            await ApplyIconPacksAsync();
             return;
         }
 
         if (Icons.Count <= 0 || SelectedIconsDirectory is null)
         {
-            MessageBox.Show(CustomMessageBox.Error(Lang.NoIconsSelected, Lang.NoIconsToApply));
+            ThemedMessageWindow.Present(Lang.NoIconsToApply, Lang.NoIconsSelected);
             return;
         }
 
         ResetState();
+        _iconPackUndo.Clear();
         IsUndoEnable = false;
         _undoDirectories.Clear();
-        IsBusy = true;
         Index = 0;
         TotalIcons = Icons.Count;
+        IsBusy = true;
 
         var directories = Directories.ToList();
         var icons = Icons.ToList();
@@ -318,7 +368,7 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
         {
             Logger.Error(ex, "Failed to generate custom icons");
             RecordUndoDirectories(changedFolders);
-            MessageBox.Show(CustomMessageBox.Error(ex.Message, Lang.CreatingIcons));
+            ThemedMessageWindow.Present(Lang.CreatingIcons, ex.Message);
             return;
         }
         finally
@@ -341,10 +391,9 @@ public class CustomIconControlViewModel : BindableBase, IDialogAware, IFileDragD
         };
         RecordUndoDirectories(changedFolders);
         Growl.SuccessGlobal(info);
-        if (MessageBox.Show(
-                CustomMessageBox.Ask(
-                    $"{Lang.IconReloadMayTakeTime} {Environment.NewLine}{Lang.ToForceReload} {Environment.NewLine}{Lang.ConfirmToOpenFolder}",
-                    Lang.IconCreated)) == MessageBoxResult.Yes)
+        if (ThemedMessageWindow.Present(Lang.IconCreated,
+                $"{Lang.IconReloadMayTakeTime}{Environment.NewLine}{Lang.ToForceReload}{Environment.NewLine}{Lang.ConfirmToOpenFolder}",
+                confirm: true))
         {
             ProcessUtils.StartProcess(selectedDirectory + Path.DirectorySeparatorChar);
         }

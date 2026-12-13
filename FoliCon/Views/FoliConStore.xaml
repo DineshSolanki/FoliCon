@@ -531,6 +531,130 @@
         <Style x:Key="RowContainerStyle" TargetType="ContentPresenter">
             <Setter Property="Margin" Value="0,0,0,6" />
         </Style>
+        <DataTemplate x:Key="ExternalStoreCatalogTemplate">
+            <DockPanel Margin="0,8,0,0">
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,0,0,8"
+                           Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.LiveSetting="Polite">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value="">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <ListBox ItemsSource="{Binding VisiblePackages}" HorizontalContentAlignment="Stretch"
+                         Background="Transparent" BorderThickness="0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                         AutomationProperties.AutomationId="StoreRepositoryPackages">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="14,12" Margin="0,0,0,6" CornerRadius="8"
+                                    Background="{DynamicResource SecondaryRegionBrush}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Margin="0,0,16,0">
+                                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Repository}" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        <TextBlock Text="{Binding Author}" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                        <TextBlock Text="{Binding Description}" Margin="0,5,0,0" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Version}" Margin="0,3,0,0"
+                                                   Foreground="{DynamicResource SecondaryTextBrush}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Height="32" Padding="12,0" VerticalAlignment="Center"
+                                            Content="{Binding DataContext.PackageActionLabel, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            Command="{Binding DataContext.OpenPackageCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}" Style="{DynamicResource ButtonPrimary}"
+                                            AutomationProperties.AutomationId="StoreRepositoryOpenPackage" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </DataTemplate>
+        <Style x:Key="StoreCatalogLayout" TargetType="ContentControl">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition>
+                                    <RowDefinition.Style>
+                                        <Style TargetType="RowDefinition">
+                                            <Setter Property="Height" Value="3*" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding RepositoryBrowser.ShowOfficial}" Value="False">
+                                                    <Setter Property="Height" Value="0" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </RowDefinition.Style>
+                                </RowDefinition>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition>
+                                    <RowDefinition.Style>
+                                        <Style TargetType="RowDefinition">
+                                            <Setter Property="Height" Value="2*" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding RepositoryBrowser.ShowExternalPane}" Value="False">
+                                                    <Setter Property="Height" Value="0" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </RowDefinition.Style>
+                                </RowDefinition>
+                            </Grid.RowDefinitions>
+                            <ContentPresenter Visibility="{Binding RepositoryBrowser.ShowOfficial, Converter={StaticResource BoolToVis}}" />
+                            <Border Grid.Row="1" Height="1" Margin="0,5,0,0"
+                                          Background="{DynamicResource BorderBrush}">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding RepositoryBrowser.ShowOfficial}" Value="True" />
+                                                    <Condition Binding="{Binding RepositoryBrowser.ShowExternalPane}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                            </Border>
+                            <ContentControl Grid.Row="2" Content="{Binding RepositoryBrowser}"
+                                            ContentTemplate="{StaticResource ExternalStoreCatalogTemplate}"
+                                            Visibility="{Binding RepositoryBrowser.ShowExternalPane, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Text="{Binding Source={StaticResource FoliConLangs}, Path=[StoreRepositoriesChooseSource]}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding RepositoryBrowser.ShowOfficial}" Value="False" />
+                                                    <Condition Binding="{Binding RepositoryBrowser.ShowExternal}" Value="False" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <!-- Root Grid: Stretch to 100% of dialog window (no hardcoded fixed width/height) -->
@@ -577,6 +701,42 @@
                               Visibility="{Binding IsThemesTabSelected, Converter={StaticResource BoolToVis}}" />
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Grid Margin="0,0,10,0"
+                          Visibility="{Binding IsRepositoryFilterVisible, Converter={StaticResource BoolToVis}}">
+                        <ToggleButton x:Name="StoreRepositoryFilterButton" Height="30" Padding="10,0"
+                                      AutomationProperties.AutomationId="StoreRepositoryFilter"
+                                      AutomationProperties.Name="{Binding Source={StaticResource FoliConLangs}, Path=[StoreRepositoriesSource]}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding RepositoryBrowser.SourceSummary}" MaxWidth="200" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="▾" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <Popup PlacementTarget="{Binding ElementName=StoreRepositoryFilterButton}" Placement="Bottom"
+                               IsOpen="{Binding IsChecked, ElementName=StoreRepositoryFilterButton, Mode=TwoWay}"
+                               DataContext="{Binding PlacementTarget.DataContext.RepositoryBrowser, RelativeSource={RelativeSource Self}}"
+                               StaysOpen="False" AllowsTransparency="True">
+                            <Border Background="{DynamicResource SecondaryRegionBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="6" Padding="12" MinWidth="240"
+                                    IsEnabled="{Binding CanChangeSource}">
+                                <StackPanel>
+                                    <CheckBox Content="{Binding Source={StaticResource FoliConLangs}, Path=[StoreRepositoriesAll]}"
+                                              IsChecked="{Binding AllSources}" Margin="0,0,0,8"
+                                              AutomationProperties.AutomationId="StoreRepositoryFilterAll" />
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="330">
+                                        <ItemsControl ItemsSource="{Binding Sources}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}"
+                                                              Margin="0,4"
+                                                              AutomationProperties.AutomationId="StoreRepositoryFilterSource" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </StackPanel>
+                            </Border>
+                        </Popup>
+                    </Grid>
                     <Button AutomationProperties.AutomationId="StoreRefreshBtn" Style="{DynamicResource ButtonDefault}" Height="30" Padding="12,0"
                             Command="{Binding RefreshCommand}" ToolTip="{extension:Lang Key={x:Static langs:LangKeys.ThemeStoreRefreshTooltip}}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -617,6 +777,7 @@
 
             <!-- Tab 1: Themes -->
             <TabItem Header="✦ Themes">
+                <ContentControl Style="{StaticResource StoreCatalogLayout}">
                 <ListBox x:Name="ThemesListBox"
                          ItemsSource="{Binding VisibleThemes}"
                          SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
@@ -649,10 +810,12 @@
                         </Style>
                     </ListBox.ItemContainerStyle>
                 </ListBox>
+                </ContentControl>
             </TabItem>
 
             <!-- Tab 2: Overlays (Full feature parity with existing OverlayStore) -->
             <TabItem Header="❖ Icon Overlays">
+                <ContentControl Style="{StaticResource StoreCatalogLayout}">
                 <Grid DataContext="{Binding OverlaysViewModel}" Margin="0,8,0,0">
                     <Grid.RowDefinitions>
                         <!-- Row 0: Search & Filter Toolbar -->
@@ -889,9 +1052,12 @@
                         </TabControl>
                     </hc:BusyIndicator>
                 </Grid>
+                </ContentControl>
             </TabItem>
 
-            <TabItem Header="Connectors" AutomationProperties.AutomationId="StoreConnectorsTab">
+            <TabItem Header="{Binding Source={StaticResource FoliConLangs}, Path=[StoreConnectorsTab]}"
+                     AutomationProperties.AutomationId="StoreConnectorsTab">
+                <ContentControl Style="{StaticResource StoreCatalogLayout}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
                     <ItemsControl ItemsSource="{Binding ConnectorsViewModel.Entries}"
                                   AutomationProperties.AutomationId="ConnectorCatalogList">
@@ -957,6 +1123,91 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+                </ContentControl>
+            </TabItem>
+            <TabItem Header="{Binding Source={StaticResource FoliConLangs}, Path=[StoreIconPacksTab]}"
+                     AutomationProperties.AutomationId="StoreIconPacksTab">
+                <ContentControl Style="{StaticResource StoreCatalogLayout}">
+                <Grid DataContext="{Binding IconPacks}" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ListBox ItemsSource="{Binding Packs}" SelectedItem="{Binding SelectedPack}"
+                             AutomationProperties.AutomationId="IconPackList" AutomationProperties.Name="Icon packs"
+                             HorizontalContentAlignment="Stretch" Margin="0,0,16,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="8,6">
+                                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Author}" Margin="0,3" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Availability}" Foreground="{DynamicResource SecondaryTextBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Column="1" Margin="8">
+                        <TextBlock Text="{Binding SelectedPack.Name}" FontSize="19" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding SelectedPack.Description}" TextWrapping="Wrap" Margin="0,6,0,3" />
+                        <TextBlock Text="{Binding SelectedPack.License}" Foreground="{DynamicResource SecondaryTextBrush}" />
+                        <TextBlock Text="{Binding Source={StaticResource FoliConLangs}, Path=[StoreIconPackSearchHint]}"
+                                   TextWrapping="Wrap" Margin="0,16,0,12" />
+                        <Button Content="{Binding SelectedPack.DownloadLabel}" HorizontalAlignment="Left"
+                                AutomationProperties.AutomationId="IconPackDownloadOffline"
+                                Command="{Binding DownloadCommand}" Style="{DynamicResource ButtonPrimary}"
+                                Padding="16,6" />
+                    </StackPanel>
+                </Grid>
+                </ContentControl>
+            </TabItem>
+            <TabItem Header="{Binding Source={StaticResource FoliConLangs}, Path=[StoreRepositoriesTab]}"
+                     AutomationProperties.AutomationId="StoreRepositoriesTab">
+                <Grid DataContext="{Binding RepositoryBrowser}" Margin="8,16,8,4">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Text="{Binding RepositoryInput, UpdateSourceTrigger=PropertyChanged}" Height="34"
+                                 hc:InfoElement.Placeholder="{Binding Source={StaticResource FoliConLangs}, Path=[StoreRepositoriesPlaceholder]}"
+                                 AutomationProperties.AutomationId="StoreRepositoryAddress"
+                                 AutomationProperties.Name="{Binding Source={StaticResource FoliConLangs}, Path=[StoreRepositoriesAddress]}">
+                            <TextBox.InputBindings>
+                                <KeyBinding Key="Enter" Command="{Binding SaveCommand}" />
+                            </TextBox.InputBindings>
+                        </TextBox>
+                        <Button Grid.Column="1" Margin="8,0,0,0" Padding="16,0" Height="34"
+                                Content="{Binding SaveLabel}" Command="{Binding SaveCommand}" Style="{DynamicResource ButtonPrimary}"
+                                AutomationProperties.AutomationId="StoreRepositorySave" />
+                        <Button Grid.Column="2" Margin="8,0,0,0" Padding="12,0" Height="34"
+                                Content="{Binding Source={StaticResource FoliConLangs}, Path=[Cancel]}"
+                                Command="{Binding CancelEditCommand}" Style="{DynamicResource ButtonDefault}"
+                                Visibility="{Binding IsEditing, Converter={StaticResource BoolToVis}}" />
+                    </Grid>
+                    <TextBlock Grid.Row="1" Margin="0,10,0,8" Text="{Binding SettingsStatus}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.LiveSetting="Polite"
+                               AutomationProperties.AutomationId="StoreRepositorySettingsStatus" />
+                    <DockPanel Grid.Row="2">
+                        <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0">
+                            <Button Height="34" Padding="16,0" Content="{Binding Source={StaticResource FoliConLangs}, Path=[StoreRepositoriesEdit]}"
+                                    Command="{Binding EditCommand}" Style="{DynamicResource ButtonDefault}"
+                                    AutomationProperties.AutomationId="StoreRepositoryEdit" />
+                            <Button Height="34" Margin="0,8,0,0" Padding="16,0"
+                                    Content="{Binding Source={StaticResource FoliConLangs}, Path=[StoreRepositoriesRemove]}"
+                                    Command="{Binding RemoveCommand}" Style="{DynamicResource ButtonDefault}"
+                                    AutomationProperties.AutomationId="StoreRepositoryRemove" />
+                        </StackPanel>
+                        <ListBox ItemsSource="{Binding Repositories}" SelectedItem="{Binding SelectedRepository}"
+                                 AutomationProperties.AutomationId="StoreRepositorySource"
+                                 AutomationProperties.Name="{Binding Source={StaticResource FoliConLangs}, Path=[StoreRepositoriesSource]}" />
+                    </DockPanel>
+                </Grid>
             </TabItem>
         </TabControl>
 

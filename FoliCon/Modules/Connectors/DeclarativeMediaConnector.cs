@@ -107,15 +107,17 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             var totalCount = total.ValueKind == JsonValueKind.Number && total.TryGetInt32(out var count) && count >= 0
                 ? count : (int?)null;
             var result = ConnectorSearchResult.FromItems(results, requestedYear == null ? totalCount : null);
-            if (operation.Pagination is { } paging && page < int.MaxValue &&
-                (operation.NextPagePointer is { } pointer
-                    ? Select(root, pointer).ValueKind == JsonValueKind.True
-                    : items.GetArrayLength() >= paging.PageSize && (totalCount == null || (long)page * paging.PageSize < totalCount)))
+            if (HasNextSearchPage(operation, root, items.GetArrayLength(), page, totalCount))
             {
                 return result with { NextPage = nextToken => SearchPageAsync(search, page + 1, nextToken) };
             }
 
             return result;
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest)
+        {
+            Logger.Debug(ex, "Search request rejected by connector {ConnectorId}", Id);
+            return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.InvalidQuery);
         }
         catch (Exception ex) when (ex is JsonException or InvalidDataException)
         {
@@ -123,6 +125,13 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
             return ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Failed);
         }
     }
+
+    private static bool HasNextSearchPage(ConnectorOperation operation, JsonElement root, int itemCount, int page,
+        int? totalCount) =>
+        operation.Pagination is { } paging && page < int.MaxValue &&
+        (operation.NextPagePointer is { } pointer
+            ? Select(root, pointer).ValueKind == JsonValueKind.True
+            : itemCount >= paging.PageSize && (totalCount == null || (long)page * paging.PageSize < totalCount));
 
     public Task<ConnectorSearchResult> LookupAsync(MediaReference reference) =>
         LookupAsync(reference, CancellationToken.None);
@@ -206,9 +215,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         values.ValueKind != JsonValueKind.Array ? [] :
         [
             .. values.EnumerateArray()
-                .Select(value => CreateArtworkReference(GetPublicUri(Select(value, urls.Thumbnail)),
-                    GetPublicUri(Select(value, urls.Full)), requireFull: true,
-                    originalUri: GetPublicUri(Select(value, urls.Original))))
+                .Select(value => MapArtworkUrl(value, urls, requireFull: true))
                 .OfType<ConnectorArtwork>()
                 .DistinctBy(artwork => artwork.FullUrl, StringComparer.Ordinal)
         ];
@@ -551,8 +558,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         var poster = mapping switch
         {
             { Poster: { } cover } => MapCover(item, cover),
-            { PosterUrl: { } urls } => CreateArtworkReference(GetPublicUri(Select(item, urls.Thumbnail)),
-                GetPublicUri(Select(item, urls.Full)), originalUri: GetPublicUri(Select(item, urls.Original))),
+            { PosterUrl: { } urls } => MapArtworkUrl(item, urls),
             _ => null
         };
         var count = int.TryParse(GetText(Select(item, mapping.IssueCount)), NumberStyles.None,
@@ -621,6 +627,28 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
 
         return DeclarativeConnectorTransport.IsPublicHttpsUri(uri) ? uri : null;
     }
+
+    private ConnectorArtwork? MapArtworkUrl(JsonElement item, ConnectorArtworkUrlMapping urls, bool requireFull = false) =>
+        CreateArtworkReference(
+            GetPublicUri(SelectArtworkValue(item, urls.Thumbnail, urls.ThumbnailMatch)),
+            GetPublicUri(SelectArtworkValue(item, urls.Full, urls.FullMatch)),
+            requireFull: requireFull,
+            originalUri: GetPublicUri(SelectArtworkValue(item, urls.Original, urls.OriginalMatch)));
+
+    private static JsonElement SelectArtworkValue(JsonElement item, string? pointer, ConnectorArrayMatch? match)
+    {
+        var value = Select(item, pointer);
+        if (match == null)
+        {
+            return value;
+        }
+
+        return value.ValueKind == JsonValueKind.Array
+            ? Select(value.EnumerateArray().FirstOrDefault(entry =>
+                GetText(Select(entry, match.Pointer)) == match.EqualsValue), match.ValuePointer)
+            : default;
+    }
+
     private ConnectorArtwork? MapCover(JsonElement item, ConnectorCoverMapping cover)
     {
         if (cover.Values == null)
@@ -633,19 +661,7 @@ internal sealed class DeclarativeMediaConnector(DeclarativeConnectorDefinition d
         var original = cover.Original;
         foreach (var (name, selector) in cover.Values)
         {
-            var value = Select(item, selector.Pointer);
-            if (selector.FirstMatch is { } match)
-            {
-                if (value.ValueKind != JsonValueKind.Array)
-                {
-                    return null;
-                }
-
-                value = value.EnumerateArray().FirstOrDefault(entry =>
-                    GetText(Select(entry, match.Pointer)) == match.EqualsValue);
-                value = Select(value, match.ValuePointer);
-            }
-
+            var value = SelectArtworkValue(item, selector.Pointer, selector.FirstMatch);
             var key = GetArtworkKey(value);
             if (key == null)
             {

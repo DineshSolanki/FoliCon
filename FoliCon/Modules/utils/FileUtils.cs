@@ -478,14 +478,7 @@ public static class FileUtils
         Logger.Debug("Setting Folder Icon, ICO File: {IcoFile}, Folder Path: {FolderPath}", icoFile, folderPath);
         try
         {
-            var folderSettings = new SHFOLDERCUSTOMSETTINGS
-            {
-                dwMask = FOLDERCUSTOMSETTINGSMASK.FCSM_ICONFILE,
-                pszIconFile = new StrPtrAuto(icoFile),
-                dwSize = (uint)Marshal.SizeOf<SHFOLDERCUSTOMSETTINGS>(),
-                cchIconFile = 0
-            };
-            _ = SHGetSetFolderCustomSettings(ref folderSettings, folderPath, FCS.FCS_FORCEWRITE);
+            SetFolderIconChecked(icoFile, folderPath);
             Logger.Info("Folder Icon Set, ICO File: {IcoFile}, Folder Path: {FolderPath}", icoFile, folderPath);
         }
         catch (Exception e)
@@ -496,6 +489,18 @@ public static class FileUtils
         }
 
         ApplyChanges(folderPath);
+    }
+
+    internal static void SetFolderIconChecked(string icoFile, string folderPath)
+    {
+        var folderSettings = new SHFOLDERCUSTOMSETTINGS
+        {
+            dwMask = FOLDERCUSTOMSETTINGSMASK.FCSM_ICONFILE,
+            pszIconFile = new StrPtrAuto(icoFile),
+            dwSize = (uint)Marshal.SizeOf<SHFOLDERCUSTOMSETTINGS>(),
+            cchIconFile = 0
+        };
+        SHGetSetFolderCustomSettings(ref folderSettings, folderPath, FCS.FCS_FORCEWRITE).ThrowIfFailed();
     }
 
     public static void ApplyChanges(string folderPath)

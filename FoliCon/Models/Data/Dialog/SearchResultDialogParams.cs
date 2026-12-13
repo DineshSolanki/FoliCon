@@ -10,6 +10,8 @@ public class SearchResultDialogParams : DialogParamContainer
     internal string? SearchProviderId { get; init; }
     internal string? PublisherId { get; init; }
     internal bool IsHierarchySearch { get; init; }
+    internal bool IsAssignmentPicker { get; init; }
+    internal string? InitialSearchText { get; init; }
     public string Query { get; set; }
     public string FolderPath { get; set; }
     internal ConnectorRegistry Connectors { get; init; }

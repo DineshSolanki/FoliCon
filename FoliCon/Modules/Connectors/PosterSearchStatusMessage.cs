@@ -14,6 +14,7 @@ internal static class PosterSearchStatusMessage
                 ? Lang.InvalidClientIdOrSecret
                 : Lang.InvalidApiKey,
             ConnectorSearchStatus.RateLimited => Lang.CouldNotReachService.Format(provider, "HTTP 429"),
+            ConnectorSearchStatus.InvalidQuery => LangProvider.GetLang("ConnectorInvalidQuery").Format(provider),
             ConnectorSearchStatus.Failed => Lang.CouldNotReachService.Format(provider, Lang.NetworkError),
             _ => Lang.NothingFoundFor.Format(title)
         };

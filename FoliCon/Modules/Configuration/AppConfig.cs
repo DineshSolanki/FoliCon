@@ -36,8 +36,35 @@ public class AppConfig : GlobalDataHelper, STJ.IJsonOnDeserialized
 
     public Dictionary<string, StoredConnectorCredential> ConnectorCredentials { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> PreferredSearchProviders { get; set; } = new(StringComparer.Ordinal);
+    public string[] AdditionalStoreRepositories { get; set; } = [];
 
     private readonly Lock _settingsWriteLock = new();
+
+    internal string[] ReadStoreRepositories()
+    {
+        lock (_settingsWriteLock)
+        {
+            return StoreRepositories.Normalize(AdditionalStoreRepositories);
+        }
+    }
+
+    internal void SaveStoreRepositories(IEnumerable<string> repositories)
+    {
+        lock (_settingsWriteLock)
+        {
+            var previous = AdditionalStoreRepositories;
+            AdditionalStoreRepositories = StoreRepositories.Normalize(repositories);
+            try
+            {
+                SaveToDisk();
+            }
+            catch
+            {
+                AdditionalStoreRepositories = previous;
+                throw;
+            }
+        }
+    }
 
     internal string? ReadPreferredSearchProvider(string mediaKind)
     {

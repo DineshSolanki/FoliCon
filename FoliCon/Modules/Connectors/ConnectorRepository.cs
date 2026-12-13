@@ -42,12 +42,33 @@ internal sealed class ConnectorRepository
     private readonly Uri _catalogUri;
     private readonly DeclarativeConnectorTransport _transport;
     private readonly Version _appVersion;
+    private string? ExternalPackagePath { get; init; }
+    internal string? SourceRepository { get; private init; }
 
     internal static ConnectorRepository ForCurrentApp() => new(
         new Uri($"{OverlayConstants.defaultBaseUrl}/connectors/catalog.json"),
         typeof(ConnectorRepository).Assembly.GetName().Version!);
 
     internal bool IsCompatible(ConnectorCatalogEntry entry) => entry.IsCompatible(_appVersion);
+
+    internal ConnectorRepository ForGitHubRepository(string repository) =>
+        ForGitHubRepository(repository, _appVersion, _transport);
+
+    internal static ConnectorRepository ForGitHubRepository(string repository, Version appVersion,
+        DeclarativeConnectorTransport transport)
+    {
+        if (!Protocol.DeepLinkDispatcher.IsConnectorRepository(repository))
+        {
+            throw new ArgumentException("Expected a GitHub repository in owner/repo format.", nameof(repository));
+        }
+
+        var root = StoreRepositories.Root(repository);
+        return new ConnectorRepository(new Uri(root, "connectors/catalog.json"), appVersion, transport)
+        {
+            SourceRepository = repository,
+            ExternalPackagePath = root.AbsolutePath
+        };
+    }
 
     public ConnectorRepository(Uri catalogUri, Version appVersion, DeclarativeConnectorTransport? transport = null)
     {
@@ -130,13 +151,20 @@ internal sealed class ConnectorRepository
                 Version.Parse(entry.MaximumAppVersion) < Version.Parse(entry.MinimumAppVersion))) ||
             entry.Sha256 is not { Length: 64 } || !entry.Sha256.All(char.IsAsciiHexDigit) ||
             string.IsNullOrWhiteSpace(entry.PackageUrl) || !Uri.TryCreate(_catalogUri, entry.PackageUrl, out var uri) ||
-            !DeclarativeConnectorTransport.IsOnOrigin(uri, _catalogUri) || uri.Query.Length != 0)
+            !DeclarativeConnectorTransport.IsOnOrigin(uri, _catalogUri) || uri.Query.Length != 0 ||
+            (ExternalPackagePath != null && !IsExternalPackagePath(uri.AbsolutePath, ExternalPackagePath)))
         {
             throw new InvalidDataException("The connector catalog entry contains invalid metadata or a package URL outside the catalog origin.");
         }
 
         return uri;
     }
+
+    private static bool IsExternalPackagePath(string path, string root) =>
+        path.StartsWith(root, StringComparison.OrdinalIgnoreCase) &&
+        !path.Contains("%2f", StringComparison.OrdinalIgnoreCase) &&
+        !path.Contains("%5c", StringComparison.OrdinalIgnoreCase) &&
+        !path.Contains("%25", StringComparison.OrdinalIgnoreCase);
 
     private sealed record Catalog(int SchemaVersion, ConnectorCatalogEntry[] Connectors);
 }

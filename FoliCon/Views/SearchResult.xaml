@@ -763,6 +763,7 @@
                         <!-- Skip All Button -->
                         <Button Content="{extension:Lang Key={x:Static langs:LangKeys.All}}"
                                 Command="{Binding SkipAllCommand}"
+                                Visibility="{Binding ShowSkipAll, Converter={StaticResource BoolToVis}}"
                                 ToolTip="{Binding SkipAllText}"
                                 Style="{StaticResource ButtonDefault}"
                                 Padding="16,6" FontSize="12" />

@@ -192,10 +192,12 @@ public sealed class ConnectorStoreViewModel : BindableBase
         }
     }
 
-    private void RefreshEntries()
+    internal void RefreshEntries()
     {
         var installed = _store.ReadInstallations().ToDictionary(item => item.Id, StringComparer.Ordinal);
-        var catalog = _catalog.ToDictionary(item => item.Id, StringComparer.Ordinal);
+        var catalog = _catalog
+            .Where(item => installed.GetValueOrDefault(item.Id)?.IsFromRepository(_repository.SourceRepository) != false)
+            .ToDictionary(item => item.Id, StringComparer.Ordinal);
         Entries =
         [
             .. catalog.Keys.Union(installed.Keys, StringComparer.Ordinal)

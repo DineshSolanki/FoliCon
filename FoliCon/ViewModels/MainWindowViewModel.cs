@@ -17,6 +17,7 @@ namespace FoliCon.ViewModels;
 public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDisposable
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
+    private const string PosterMode = "Poster";
 
     static MainWindowViewModel()
     {
@@ -155,7 +156,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             SetProperty(ref field, value);
             IsSearchModeVisible = value != professionalMode;
         }
-    } = "Poster";
+    } = PosterMode;
 
     public string SearchMode
     {
@@ -266,7 +267,9 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         private set => SetProperty(ref field, value);
     } = CollectionViewSource.GetDefaultView(Array.Empty<SearchProviderChoice>());
 
-    public bool ShowSearchProviderPicker => SearchProviderChoices.Cast<SearchProviderChoice>().Skip(2).Any();
+    public bool ShowSearchProviderPicker => SearchProviderChoices.Cast<SearchProviderChoice>().Skip(2).Any() ||
+        EffectiveSearchMode == IconPackConnector.Kind &&
+        (_posterConnectors.HasFolderIconConnectors || PreferredSearchProviderId != null);
 
     public SearchProviderChoice? SelectedSearchProvider => SearchProviderChoices.CurrentItem as SearchProviderChoice;
 
@@ -787,17 +790,16 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
                 return;
             }
 
-            if (!ValidateNetwork())
+            var useIconPacks = IconMode == PosterMode && EffectiveSearchMode == IconPackConnector.Kind;
+            if (!await PrepareSearchModeAsync(useIconPacks))
             {
                 return;
             }
 
-            if (!IsServiceAvailableForCurrentMode())
+            if (!useIconPacks)
             {
-                return;
+                await InitializeClientIfRequired();
             }
-
-            await InitializeClientIfRequired();
 
             PrepareForSearchOperations();
 
@@ -809,7 +811,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             StatusBarProperties.AppStatus = Lang.Searching;
             StatusBarProperties.AppStatusAdditional = "";
 
-            if (IconMode == "Poster")
+            if (IconMode == PosterMode)
             {
                 _posterWorkflow = new PosterWorkflow(_posterConnectors.CaptureWorkflow(), EffectiveSearchMode,
                     PreferredSearchProviderId, IsComicHierarchy);
@@ -843,6 +845,40 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
     }
 
+    private async Task<bool> PrepareSearchModeAsync(bool useIconPacks)
+    {
+        if (!useIconPacks)
+        {
+            return ValidateNetwork() && IsServiceAvailableForCurrentMode();
+        }
+
+        if (!_posterConnectors.IsCommunity(PreferredSearchProviderId))
+        {
+            using var refresh = new CancellationTokenSource();
+            _connectorSearchCancellation = refresh;
+            IsBusy = true;
+            try
+            {
+                await _posterConnectors.LoadIconPacksAsync(IconPackStore.ForCurrentUser(), refresh.Token,
+                    Services.Settings.ReadStoreRepositories());
+                refresh.Token.ThrowIfCancellationRequested();
+                RefreshSearchModes();
+                RefreshSearchProviderChoices();
+            }
+            catch (OperationCanceledException) when (refresh.IsCancellationRequested)
+            {
+                return false;
+            }
+            finally
+            {
+                _connectorSearchCancellation = null;
+                IsBusy = false;
+            }
+        }
+
+        return IsServiceAvailableForCurrentMode();
+    }
+
     /// <summary>
     /// Checks whether the required API service is configured for the current search mode.
     /// Shows a warning if the service is not available and returns false.
@@ -863,6 +899,13 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
 
         var preferred = PreferredSearchProviderId;
+        if (_posterConnectors.IsSelectedIconPackUnavailable(EffectiveSearchMode, preferred))
+        {
+            MessageBox.Show(CustomMessageBox.Warning(
+                LangProvider.GetLang(LangKeys.ConnectorProviderUnavailable).Format(_posterConnectors.ProviderName(preferred)),
+                Lang.Configuration));
+            return false;
+        }
         if (_posterConnectors.IsConfigured(EffectiveSearchMode, preferred))
         {
             return true;
@@ -1228,7 +1271,17 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
     private async Task<(bool dialogResult, bool skipAll)> ProcessResultsAsync(string itemTitle,
         ConnectorSearchResult response, string fullFolderPath, string parsedTitle, bool savedSelection)
     {
-        if (response.TotalCount == 1 && response.NextPage == null && !IsPosterWindowShown)
+        var iconPackMode = _posterWorkflow.Mode == IconPackConnector.Kind;
+        if (!IsPosterWindowShown && iconPackMode && !savedSelection)
+        {
+            var key = IconPackConnector.Normalize(itemTitle);
+            var exact = response.Items.Where(item => IconPackConnector.IsExact(item, key)).Take(2).ToArray();
+            if (exact.Length == 1 && response.NextPage == null)
+            {
+                return (await ProcessSingleResultCaseAsync(itemTitle, exact[0], fullFolderPath), false);
+            }
+        }
+        else if (response.TotalCount == 1 && response.NextPage == null && !IsPosterWindowShown)
         {
             return (await ProcessSingleResultCaseAsync(itemTitle, response.Items[0], fullFolderPath), false);
         }
@@ -1238,7 +1291,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             return (false, false);
         }
 
-        if (response.TotalCount == 0 && response.NextPage == null)
+        if (!iconPackMode && response.TotalCount == 0 && response.NextPage == null)
         {
             MessageBox.Show(CustomMessageBox.Info(PosterSearchStatusMessage.Get(response, itemTitle, _posterWorkflow.Connectors),
                 Lang.NoResultFound));
@@ -1273,12 +1326,14 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         StatusBarProperties.AppStatusAdditional = itemTitle;
         var workflow = _posterWorkflow;
         var (connectors, mode, preferred, _) = workflow;
-        var title = connectors.IsCommunity(connectors.GetSearchConnectorId(mode, preferred))
+        var title = mode == IconPackConnector.Kind || connectors.IsCommunity(connectors.GetSearchConnectorId(mode, preferred))
             ? new ParsedTitle(itemTitle.Trim(), IdType.None, "", 0)
             : TitleCleaner.CleanAndParse(itemTitle, mode);
         var token = _connectorSearchCancellation?.Token ?? CancellationToken.None;
         var saved = ConnectorFolderMetadata.Read(fullFolderPath);
-        if (!saved.Exists || preferred != null && preferred != saved.Reference?.ConnectorId)
+        var savedPack = saved.Reference?.Kind == IconPackConnector.Kind;
+        if (!saved.Exists || (mode == IconPackConnector.Kind) != savedPack ||
+            preferred != null && preferred != saved.Reference?.ConnectorId)
         {
             return (await connectors.SearchAsync(mode, title, preferred, token), title, false);
         }
@@ -1286,6 +1341,10 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         var result = saved.Reference == null
             ? ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Unavailable)
             : await connectors.LookupAsync(saved.Reference, token);
+        if (mode == IconPackConnector.Kind && result.Status != ConnectorSearchStatus.Found)
+        {
+            return (await connectors.SearchAsync(mode, title, preferred, token), title, false);
+        }
         return (result, title, true);
     }
 
@@ -1333,8 +1392,10 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             rating = result.Rating?.ToString(CultureInfo.CurrentCulture) ?? "";
         }
 
-        var isCommunity = _posterWorkflow.Connectors.IsCommunity(result.Reference.ConnectorId);
-        var displayPoster = isCommunity ? selectedPreview ?? result.Poster?.ThumbnailUrl : poster;
+        var connectorId = result.Reference.ConnectorId;
+        var managedArtwork = _posterWorkflow.Connectors.IsCommunity(connectorId) ||
+            _posterWorkflow.Connectors.IsIconPack(connectorId);
+        var displayPoster = managedArtwork ? selectedPreview ?? result.Poster?.ThumbnailUrl : poster;
         FileUtils.AddToPickedListDataTable(_pickedListDataTable, displayPoster, result.Title, rating, folder,
             Path.GetFileName(folder), year);
         _pickedListDataTable[^1].MediaReference = result.Reference;
@@ -1342,7 +1403,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         {
             LocalPath = Path.Combine(folder, $"{IconUtils.GetImageName()}.png"),
             RemotePath = posterUri,
-            ArtworkConnectorId = isCommunity ? result.Reference.ConnectorId : null
+            ArtworkConnectorId = managedArtwork ? connectorId : null
         });
     }
 
@@ -2108,7 +2169,7 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
         }
         else if (_posterConnectors.KnowsSearchMode(mode))
         {
-            IconMode = "Poster";
+            IconMode = PosterMode;
             if (_posterConnectors.GetFindOption(mode) is { } option)
             {
                 SearchMode = option.MediaType;

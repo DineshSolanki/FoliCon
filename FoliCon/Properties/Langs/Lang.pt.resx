@@ -2122,4 +2122,70 @@ e renovar o cache dos Ícones?</value>
   <data name="ComicIssueSingular" xml:space="preserve"><value>1 edi??o</value></data>
   <data name="ComicIssuePlural" xml:space="preserve"><value>{0} edi??es</value></data>
   <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>{0} precisa de uma chave de API. Acesse Configurações → Connector credentials para adicioná-la.</value></data>
+  <data name="StoreRepositoriesTab" xml:space="preserve"><value>Definições dos repositórios</value></data>
+  <data name="StoreRepositoriesAddress" xml:space="preserve"><value>Endereço do repositório do GitHub</value></data>
+  <data name="StoreRepositoriesPlaceholder" xml:space="preserve"><value>URL do GitHub ou proprietário/repositório</value></data>
+  <data name="StoreRepositoriesAdd" xml:space="preserve"><value>Adicionar repositório</value></data>
+  <data name="StoreRepositoriesRemove" xml:space="preserve"><value>Eliminar</value></data>
+  <data name="StoreRepositoriesEdit" xml:space="preserve"><value>Editar</value></data>
+  <data name="StoreRepositoriesSaveEdit" xml:space="preserve"><value>Guardar repositório</value></data>
+  <data name="StoreRepositoriesSource" xml:space="preserve"><value>Repositório</value></data>
+  <data name="StoreRepositoriesAll" xml:space="preserve"><value>Todos os repositórios</value></data>
+  <data name="StoreRepositoriesNone" xml:space="preserve"><value>Nenhum repositório selecionado</value></data>
+  <data name="StoreRepositoriesSelected" xml:space="preserve"><value>Repositórios selecionados: {0}</value></data>
+  <data name="StoreRepositoriesOfficialName" xml:space="preserve"><value>Loja oficial</value></data>
+  <data name="StoreRepositoriesChooseSource" xml:space="preserve"><value>Selecione um repositório acima para ver os respetivos pacotes.</value></data>
+  <data name="StoreRepositoriesDownload" xml:space="preserve"><value>Transferir para utilização offline</value></data>
+  <data name="StoreRepositoriesReviewInstall" xml:space="preserve"><value>Rever e instalar</value></data>
+  <data name="StoreRepositoriesInvalid" xml:space="preserve"><value>Introduza um endereço de repositório do GitHub ou proprietário/repositório.</value></data>
+  <data name="StoreRepositoriesOfficial" xml:space="preserve"><value>A loja oficial do FoliCon já está disponível.</value></data>
+  <data name="StoreRepositoriesDuplicate" xml:space="preserve"><value>Este repositório já foi adicionado.</value></data>
+  <data name="StoreRepositoriesLimit" xml:space="preserve"><value>Pode adicionar até {0} repositórios à loja.</value></data>
+  <data name="StoreRepositoriesSaveFailed" xml:space="preserve"><value>Não foi possível guardar os repositórios da loja.</value></data>
+  <data name="StoreRepositoriesNoPackages" xml:space="preserve"><value>Não foram encontrados pacotes nesta categoria. Verifique o repositório e o ramo main.</value></data>
+  <data name="StoreRepositoriesPartialFailure" xml:space="preserve"><value>Não foi possível carregar {0}. Selecione Atualizar para tentar novamente.</value></data>
+  <data name="StoreRepositoriesDownloading" xml:space="preserve"><value>A transferir o pacote de ícones…</value></data>
+  <data name="StoreRepositoriesDownloaded" xml:space="preserve"><value>O pacote de ícones está pronto a utilizar offline.</value></data>
+  <data name="StoreRepositoriesDownloadFailed" xml:space="preserve"><value>Não foi possível transferir este pacote de ícones.</value></data>
+  <data name="ConnectorInvalidQuery" xml:space="preserve"><value>{0} rejeitou esta pesquisa. Tente uma pesquisa mais curta ou simples.</value></data>
+  <data name="StoreConnectorsTab" xml:space="preserve"><value>Conectores</value></data>
+  <data name="StoreIconPacksTab" xml:space="preserve"><value>Pacotes de ícones</value></data>
+  <data name="StoreIconPacksLoading" xml:space="preserve"><value>A carregar pacotes de ícones…</value></data>
+  <data name="StoreIconPacksLoadFailed" xml:space="preserve"><value>Não foi possível atualizar o catálogo. Os pacotes transferidos continuam disponíveis.</value></data>
+  <data name="StoreIconPacksEmpty" xml:space="preserve"><value>Não há pacotes de ícones disponíveis.</value></data>
+  <data name="StoreIconPackAvailableOnline" xml:space="preserve"><value>Disponível online</value></data>
+  <data name="StoreIconPackAvailableOffline" xml:space="preserve"><value>Transferido para utilização offline</value></data>
+  <data name="StoreIconPackUpdateOffline" xml:space="preserve"><value>Atualizar cópia offline</value></data>
+  <data name="StoreIconPackSearchHint" xml:space="preserve"><value>Selecione Pacotes de ícones no modo de pesquisa para encontrar ícones para as pastas e rever os resultados.</value></data>
+  <data name="PackageConnectorRepositoryConflict" xml:space="preserve"><value>Já existe um conector com este ID instalado a partir de outro repositório.</value></data>
+  <data name="CustomIconPackChoose" xml:space="preserve"><value>Escolher ícone</value></data>
+  <data name="CustomIconPackChooseFor" xml:space="preserve"><value>Escolher ícone para {0}</value></data>
+  <data name="CustomIconPackPreviewLoading" xml:space="preserve"><value>A carregar a pré-visualização do ícone…</value></data>
+  <data name="CustomIconPackChooseFailed" xml:space="preserve"><value>Não foi possível selecionar o ícone da pasta.</value></data>
+  <data name="CustomIconPackAssigned" xml:space="preserve"><value>Foi atribuído {0} a {1}.</value></data>
+  <data name="CustomIconPackLoadFailed" xml:space="preserve"><value>Não foi possível carregar os pacotes de ícones.</value></data>
+  <data name="CustomIconPackUnassigned" xml:space="preserve"><value>Nenhum ícone atribuído</value></data>
+  <data name="CustomIconPackChooseParent" xml:space="preserve"><value>Selecione primeiro uma pasta principal.</value></data>
+  <data name="CustomIconPackMatching" xml:space="preserve"><value>A procurar correspondências por nome…</value></data>
+  <data name="CustomIconPackMatchFailed" xml:space="preserve"><value>Não foi possível concluir a pesquisa por nome.</value></data>
+  <data name="CustomIconPackMatchNone" xml:space="preserve"><value>{0} de {1} pastas têm ícone atribuído. Escolha um ícone para as restantes.</value></data>
+  <data name="CustomIconPackMatchCount" xml:space="preserve"><value>Foram encontradas {0} correspondências. Ícones atribuídos a {1} de {2} pastas.</value></data>
+  <data name="CustomIconPackAssignBeforeApply" xml:space="preserve"><value>Atribua pelo menos um ícone antes de aplicar.</value></data>
+  <data name="CustomIconPackApplying" xml:space="preserve"><value>A aplicar os ícones atribuídos…</value></data>
+  <data name="CustomIconPackApplyFailed" xml:space="preserve"><value>Não foi possível concluir a aplicação dos ícones atribuídos.</value></data>
+  <data name="CustomIconPackApplied" xml:space="preserve"><value>Foram aplicados {0} ícones de pasta.</value></data>
+  <data name="CustomIconPackAppliedPartial" xml:space="preserve"><value>Foram aplicados {0} ícones de pasta. Não foi possível aplicar {1}.</value></data>
+  <data name="CustomIconPackUndoing" xml:space="preserve"><value>A anular as atribuições de ícones…</value></data>
+  <data name="CustomIconPackUndoFailed" xml:space="preserve"><value>Não foi possível concluir a anulação das atribuições.</value></data>
+  <data name="CustomIconPackRestored" xml:space="preserve"><value>Foram restauradas {0} pastas.</value></data>
+  <data name="CustomIconPackRestoredPartial" xml:space="preserve"><value>Foram restauradas {0} pastas. Não foi possível restaurar {1}.</value></data>
+  <data name="CustomIconPackCanceled" xml:space="preserve"><value>Cancelado.</value></data>
+  <data name="CustomIconPackInstructions" xml:space="preserve"><value>Encontre correspondências pelo nome da pasta e reveja os ícones atribuídos.</value></data>
+  <data name="CustomIconLocalFiles" xml:space="preserve"><value>Ficheiros locais</value></data>
+  <data name="CustomIconPackAssignments" xml:space="preserve"><value>Ícones atribuídos às pastas</value></data>
+  <data name="CustomIconPackMatch" xml:space="preserve"><value>Procurar pelo nome da pasta</value></data>
+  <data name="CustomIconPackName" xml:space="preserve"><value>Pacote de ícones</value></data>
+  <data name="CustomIconPackClear" xml:space="preserve"><value>Limpar</value></data>
+  <data name="CustomIconPackLoad" xml:space="preserve"><value>Carregar pacotes</value></data>
+  <data name="CustomIconPackPartialLoad" xml:space="preserve"><value>Não foi possível carregar alguns pacotes de ícones. Selecione Carregar pacotes para tentar novamente.</value></data>
 </root>

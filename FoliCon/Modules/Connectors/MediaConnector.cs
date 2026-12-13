@@ -20,7 +20,8 @@ internal enum ConnectorSearchStatus
     CredentialsMissing,
     AuthenticationRequired,
     RateLimited,
-    Failed
+    Failed,
+    InvalidQuery
 }
 
 internal sealed record ConnectorSearchResult(IReadOnlyList<ConnectorMedia> Items, int TotalCount,
@@ -68,6 +69,8 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
 {
     private static readonly Logger Logger = LogManager.GetCurrentClassLogger();
     private volatile Dictionary<string, DeclarativeMediaConnector> _community = new(StringComparer.Ordinal);
+    private volatile Dictionary<string, IconPackConnector> _iconPacks = new(StringComparer.Ordinal);
+    internal bool IconPacksPartiallyLoaded { get; private set; }
 
     public const string TmdbId = "tmdb";
     public const string IgdbId = "igdb";
@@ -78,6 +81,8 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     internal ConnectorRegistry CaptureWorkflow() => new(communityTransport)
     {
         _community = _community,
+        _iconPacks = _iconPacks,
+        IconPacksPartiallyLoaded = IconPacksPartiallyLoaded,
         Tmdb = Tmdb,
         Igdb = Igdb
     };
@@ -98,6 +103,67 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         store.RecoverStaging();
         LoadInstalledDefinitions(store);
     }
+
+    internal async Task LoadIconPacksAsync(IconPackStore store, CancellationToken token,
+        IReadOnlyList<string> additionalRepositories = null)
+    {
+        var sources = additionalRepositories ?? [];
+        var external = Task.WhenAll(sources.Select(LoadExternalIconPacksAsync));
+        (IconPackConnector[] Entries, bool IsPartial) official = ([], false);
+        Exception officialFailure = null;
+        try
+        {
+            official = await LoadIconPackSourceAsync(store, token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (IconPackStore.Recoverable(ex, token))
+        {
+            officialFailure = ex;
+            Logger.Debug(ex, "The Icon Packs catalog is unavailable");
+        }
+
+        var catalogs = (await external.ConfigureAwait(false)).Prepend(official).ToArray();
+        var packs = catalogs.SelectMany(catalog => catalog.Entries)
+            .OrderBy(pack => pack.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .ToDictionary(pack => pack.Id, StringComparer.Ordinal);
+        token.ThrowIfCancellationRequested();
+        if (packs.Count == 0 && officialFailure != null && !HasFolderIconConnectors)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(officialFailure);
+        }
+        _iconPacks = packs;
+        IconPacksPartiallyLoaded = officialFailure != null || catalogs.Any(catalog => catalog.IsPartial);
+
+        async Task<(IconPackConnector[] Entries, bool IsPartial)> LoadExternalIconPacksAsync(string repository)
+        {
+            try
+            {
+                return await LoadIconPackSourceAsync(IconPackStore.ForGitHubRepository(repository), token)
+                    .ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                return ([], false);
+            }
+            catch (Exception ex) when (IconPackStore.Recoverable(ex, token))
+            {
+                Logger.Debug(ex, "Icon packs unavailable in {StoreRepository}", repository);
+                return ([], true);
+            }
+        }
+    }
+
+    private async Task<(IconPackConnector[] Entries, bool IsPartial)> LoadIconPackSourceAsync(
+        IconPackStore store, CancellationToken token)
+    {
+        var previous = IconPacksPartiallyLoaded
+            ? _iconPacks.Values.Where(pack => pack.Repository == store.Repository)
+                .ToDictionary(pack => pack.Snapshot.Pack.Id, pack => pack.Snapshot, StringComparer.Ordinal)
+            : null;
+        var catalog = await store.GetSearchPacksAsync(token, previous).ConfigureAwait(false);
+        return (catalog.Packs.Select(pack => new IconPackConnector(store, pack)).ToArray(), catalog.IsPartial);
+    }
+
+    internal bool HasFolderIconConnectors => FindCommunitySearchConnectors(IconPackConnector.Kind).Any();
 
     internal void LoadInstalledDefinitions(ConnectorStore store, string changedId = null)
     {
@@ -174,10 +240,11 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         {
             var options = FindOptions.ToArray();
             return GetCommunityModes()
-                .Where(mode => KnowsSearchMode(mode.Id) && !options.Any(option =>
+                .Where(mode => mode.Id != IconPackConnector.Kind && KnowsSearchMode(mode.Id) && !options.Any(option =>
                     option.Kind == mode.Id || option.SeriesKind == mode.Id))
                 .Concat(options.Select(option => new ConnectorMode(option.MediaType,
                     MediaKindName(option.MediaType) ?? (option.MediaType == MediaTypes.comic ? "Comics" : option.MediaType))))
+                .Append(new ConnectorMode(IconPackConnector.Kind, IconPackConnector.Name))
                 .DistinctBy(mode => mode.Id);
         }
     }
@@ -200,7 +267,9 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             .ThenByDescending(option => mediaType == MediaTypes.comic && option.Kind == MediaTypes.comicVolume)
     ];
 
-    public string MediaKindName(string id) => GetCommunityModes().FirstOrDefault(mode => mode.Id == id)?.DisplayName;
+    public string MediaKindName(string id) => id == IconPackConnector.Kind
+        ? IconPackConnector.Name
+        : GetCommunityModes().FirstOrDefault(mode => mode.Id == id)?.DisplayName;
 
     public IReadOnlyList<ConnectorCredentialOption> GetCredentialOptions() =>
     [
@@ -212,10 +281,16 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
     {
         TmdbId => "TMDB",
         IgdbId => "IGDB/Twitch",
+        not null when _iconPacks.TryGetValue(id, out var pack) => pack.DisplayName,
         _ => id != null && _community.TryGetValue(id, out var connector) ? connector.Name : id
     };
 
     public bool IsCommunity(string id) => id != null && _community.ContainsKey(id);
+
+    internal bool IsIconPack(string id) => id != null && _iconPacks.ContainsKey(id);
+
+    internal bool IsSelectedIconPackUnavailable(string mode, string preferred) =>
+        mode == IconPackConnector.Kind && preferred != null && !SupportsSearch(mode, preferred);
 
     internal bool MatchesExcludedTitle(string connectorId, ConnectorFindOption option, string title) =>
         _community.TryGetValue(connectorId, out var connector) &&
@@ -223,6 +298,11 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
 
     public Task DownloadPosterAsync(string id, Uri uri, string destination, CancellationToken token)
     {
+        if (_iconPacks.TryGetValue(id, out var pack))
+        {
+            return pack.CopyArtworkAsync(uri, destination, token);
+        }
+
         if (!_community.TryGetValue(id, out var connector))
         {
             throw new InvalidDataException("The artwork connector is unavailable.");
@@ -231,24 +311,41 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
         return connector.DownloadPosterAsync(uri, destination, token);
     }
 
-    public Task<string> PreviewPosterAsync(string id, string url, CancellationToken token, bool original = false) =>
-        _community.TryGetValue(id, out var connector)
+    public Task<string> PreviewPosterAsync(string id, string url, CancellationToken token, bool original = false)
+    {
+        if (_iconPacks.TryGetValue(id, out var pack))
+        {
+            return pack.PreviewAsync(new Uri(url), token);
+        }
+
+        return _community.TryGetValue(id, out var connector)
             ? connector.PreviewPosterAsync(new Uri(url), token, original)
             : Task.FromResult(url);
+    }
 
     private IMediaConnector GetConnector(string id) => id switch
     {
         TmdbId => Tmdb,
         IgdbId => Igdb,
         null => null,
+        _ when _iconPacks.TryGetValue(id, out var pack) => pack,
         _ => _community.GetValueOrDefault(id)
     };
 
     public bool KnowsSearchMode(string mode) =>
+        mode == IconPackConnector.Kind ||
         (mode != MediaTypes.collection && GetBuiltInSearchId(mode) != null) || FindCommunitySearchConnectors(mode).Any();
 
     public IReadOnlyList<SearchProvider> GetSearchProviders(string mode)
     {
+        if (mode == IconPackConnector.Kind)
+        {
+            return
+            [
+                .. _iconPacks.Values.Select(pack => new SearchProvider(pack.Id, pack.DisplayName, true)),
+                .. FindCommunitySearchConnectors(mode).Select(connector => new SearchProvider(connector.Id, connector.Name, connector.HasCredentials))
+            ];
+        }
         var builtIn = GetBuiltInSearchId(mode);
         return builtIn == null
             ? FindCommunitySearchConnectors(mode)
@@ -263,12 +360,20 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             return SupportsSearch(mode, preferredConnectorId) ? preferredConnectorId : null;
         }
 
+        if (mode == IconPackConnector.Kind && _iconPacks.Count > 0)
+        {
+            return _iconPacks.Keys.FirstOrDefault();
+        }
         return GetBuiltInSearchId(mode) ??
             FindCommunitySearchConnectors(mode).OrderByDescending(connector => connector.HasCredentials).FirstOrDefault()?.Id;
     }
 
     private bool SupportsSearch(string mode, string id)
     {
+        if (mode == IconPackConnector.Kind && _iconPacks.ContainsKey(id))
+        {
+            return true;
+        }
         var builtIn = GetBuiltInSearchId(mode);
         return builtIn != null
             ? builtIn == id
@@ -336,6 +441,12 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             return await SearchWithAsync(builtIn, connector => connector.SearchAsync(mode, title));
         }
 
+        if (mode == IconPackConnector.Kind && _iconPacks.Count > 0)
+        {
+            token.ThrowIfCancellationRequested();
+            return IconPackConnector.Search(_iconPacks.Values.SelectMany(pack => pack.Items), title.Title);
+        }
+
         var candidates = FindCommunitySearchConnectors(mode).ToArray();
         var outcome = candidates.Length == 0
             ? ConnectorSearchResult.WithoutItems(ConnectorSearchStatus.Unavailable)
@@ -357,8 +468,9 @@ internal sealed class ConnectorRegistry(DeclarativeConnectorTransport communityT
             ? declarative.LookupAsync(reference, token)
             : connector.LookupAsync(reference));
 
-    internal bool CanBrowseArtwork(ConnectorMedia item) => item.Poster != null || item.EmbeddedArtwork?.Count > 0 ||
-        GetConnector(item.Reference.ConnectorId) is DeclarativeMediaConnector connector && connector.HasArtworkGallery(item.Reference.Kind);
+    internal bool CanBrowseArtwork(ConnectorMedia item) => item.Reference.Kind != IconPackConnector.Kind &&
+        (item.Poster != null || item.EmbeddedArtwork?.Count > 0 ||
+        GetConnector(item.Reference.ConnectorId) is DeclarativeMediaConnector connector && connector.HasArtworkGallery(item.Reference.Kind));
 
     public Task<IReadOnlyList<ConnectorArtwork>> GetArtworkAsync(ConnectorMedia item, CancellationToken token = default) =>
         GetConnector(item.Reference.ConnectorId) switch

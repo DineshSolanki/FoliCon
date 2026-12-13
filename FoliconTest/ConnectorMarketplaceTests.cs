@@ -18,17 +18,20 @@ public sealed class ConnectorMarketplaceTests : IDisposable
     private static readonly Uri CatalogUrl = new("https://store.example.test/connectors/catalog.json");
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("folicon-connector-store-");
 
-    [Fact]
-    public async Task ConnectorDeepLinkUsesTheOfficialCatalogAndRequiresExplicitApproval()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("someone/else")]
+    public async Task ConnectorDeepLinkUsesTheSelectedCatalogAndRequiresExplicitApproval(string? source)
     {
         var (entry, package) = Package("1.0.0");
         entry = entry with { Author = "Fixture authors", Description = "Book search" };
+        var catalogUrl = source == null ? CatalogUrl : new Uri($"https://raw.githubusercontent.com/{source}/main/connectors/catalog.json");
         var requests = new List<Uri?>();
         using var client = new HttpClient(new TestHandler(request =>
         {
             requests.Add(request.RequestUri);
-            Assert.Contains(request.RequestUri, new[] { CatalogUrl, new Uri(CatalogUrl, entry.PackageUrl) });
-            return request.RequestUri == CatalogUrl ? CatalogBytes(entry) : package;
+            Assert.Contains(request.RequestUri, new[] { catalogUrl, new Uri(catalogUrl, entry.PackageUrl) });
+            return request.RequestUri == catalogUrl ? CatalogBytes(entry) : package;
         }));
 
         var repository = new ConnectorRepository(CatalogUrl, AppVersion, new DeclarativeConnectorTransport(client));
@@ -46,19 +49,25 @@ public sealed class ConnectorMarketplaceTests : IDisposable
         });
         var vm = new DeepLinkInstallDialogViewModel(null!, null!, null!, null!, null!, services, events);
 
-        vm.OnDialogOpened(new DialogParameters
+        var parameters = new DialogParameters
         {
-            { "TargetType", "Connector" }, { "TargetId", entry.Id }, { "Repository", "someone/else" }
-        });
+            { "TargetType", "Connector" }, { "TargetId", entry.Id }
+        };
+        if (source != null)
+        {
+            parameters.Add("Repository", source);
+        }
+        vm.OnDialogOpened(parameters);
         await vm.ResolutionTask!;
 
-        Assert.Equal("DineshSolanki/FoliCon-Overlays", vm.Repository);
+        Assert.Equal(source ?? "DineshSolanki/FoliCon-Overlays", vm.Repository);
+        Assert.Equal(source != null, vm.IsThirdParty);
         Assert.Equal(entry.DisplayName, vm.TargetName);
         Assert.Equal(entry.Version, vm.TargetVersion);
         Assert.Equal(entry.Author, vm.TargetAuthor);
         Assert.Equal(entry.Description, vm.TargetDescription);
         Assert.True(vm.InstallCommand.CanExecute());
-        Assert.Equal(CatalogUrl, Assert.Single(requests));
+        Assert.Equal(catalogUrl, Assert.Single(requests));
         Assert.Empty(store.ReadInstallations());
 
         await vm.ExecuteInstallAsync();
@@ -68,10 +77,39 @@ public sealed class ConnectorMarketplaceTests : IDisposable
         approval = true;
         await vm.ExecuteInstallAsync();
         Assert.Equal(2, approvals);
-        Assert.Equal(entry.Id, Assert.Single(store.ReadInstallations()).Id);
+        var installed = Assert.Single(store.ReadInstallations());
+        Assert.Equal(entry.Id, installed.Id);
+        Assert.Equal(source, installed.SourceRepository);
         Assert.Equal(entry.Id, changed);
         Assert.True(vm.Installed);
         vm.OnDialogClosed();
+    }
+
+    [Fact]
+    public async Task ConnectorInstallCannotReplaceAnInstallationFromAnotherRepository()
+    {
+        var (entry, package) = Package("1.0.0");
+        using var client = new HttpClient(new TestHandler(_ => package));
+        var official = new ConnectorRepository(CatalogUrl, AppVersion, new DeclarativeConnectorTransport(client));
+        var external = official.ForGitHubRepository("someone/else");
+        var store = new ConnectorStore(_root.FullName, AppVersion);
+
+        Assert.True(await store.InstallAsync(external, entry, Approve));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.InstallAsync(official, entry, Approve));
+        Assert.Equal("someone/else", Assert.Single(store.ReadInstallations()).SourceRepository);
+    }
+
+    [Theory]
+    [InlineData("https://raw.githubusercontent.com/another/repo/main/connector.json")]
+    [InlineData("../%2F..%2Fanother%2Frepo/connector.json")]
+    public async Task ExternalCatalogCannotReferenceAPackageOutsideItsRepository(string packageUrl)
+    {
+        var (entry, _) = Package("1.0.0");
+        using var client = new HttpClient(new TestHandler(_ => CatalogBytes(entry with { PackageUrl = packageUrl })));
+        var official = new ConnectorRepository(CatalogUrl, AppVersion, new DeclarativeConnectorTransport(client));
+        var external = official.ForGitHubRepository("someone/else");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => external.FetchCatalogAsync());
     }
 
     [Fact]

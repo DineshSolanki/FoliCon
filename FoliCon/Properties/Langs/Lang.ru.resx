@@ -2123,4 +2123,70 @@
   <data name="ComicIssueSingular" xml:space="preserve"><value>1 ??????</value></data>
   <data name="ComicIssuePlural" xml:space="preserve"><value>????????: {0}</value></data>
   <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>Для {0} нужен ключ API. Чтобы добавить его, откройте «Настройки» → Connector credentials.</value></data>
+  <data name="StoreRepositoriesTab" xml:space="preserve"><value>Настройки репозиториев</value></data>
+  <data name="StoreRepositoriesAddress" xml:space="preserve"><value>Адрес репозитория GitHub</value></data>
+  <data name="StoreRepositoriesPlaceholder" xml:space="preserve"><value>URL GitHub или владелец/репозиторий</value></data>
+  <data name="StoreRepositoriesAdd" xml:space="preserve"><value>Добавить репозиторий</value></data>
+  <data name="StoreRepositoriesRemove" xml:space="preserve"><value>Удалить</value></data>
+  <data name="StoreRepositoriesEdit" xml:space="preserve"><value>Изменить</value></data>
+  <data name="StoreRepositoriesSaveEdit" xml:space="preserve"><value>Сохранить репозиторий</value></data>
+  <data name="StoreRepositoriesSource" xml:space="preserve"><value>Репозиторий</value></data>
+  <data name="StoreRepositoriesAll" xml:space="preserve"><value>Все репозитории</value></data>
+  <data name="StoreRepositoriesNone" xml:space="preserve"><value>Репозитории не выбраны</value></data>
+  <data name="StoreRepositoriesSelected" xml:space="preserve"><value>Выбрано репозиториев: {0}</value></data>
+  <data name="StoreRepositoriesOfficialName" xml:space="preserve"><value>Официальный магазин</value></data>
+  <data name="StoreRepositoriesChooseSource" xml:space="preserve"><value>Выберите репозиторий выше, чтобы просмотреть его пакеты.</value></data>
+  <data name="StoreRepositoriesDownload" xml:space="preserve"><value>Скачать для работы без интернета</value></data>
+  <data name="StoreRepositoriesReviewInstall" xml:space="preserve"><value>Просмотреть и установить</value></data>
+  <data name="StoreRepositoriesInvalid" xml:space="preserve"><value>Введите адрес репозитория GitHub или владелец/репозиторий.</value></data>
+  <data name="StoreRepositoriesOfficial" xml:space="preserve"><value>Официальный магазин FoliCon уже доступен.</value></data>
+  <data name="StoreRepositoriesDuplicate" xml:space="preserve"><value>Этот репозиторий уже добавлен.</value></data>
+  <data name="StoreRepositoriesLimit" xml:space="preserve"><value>В магазин можно добавить не более {0} репозиториев.</value></data>
+  <data name="StoreRepositoriesSaveFailed" xml:space="preserve"><value>Не удалось сохранить репозитории магазина.</value></data>
+  <data name="StoreRepositoriesNoPackages" xml:space="preserve"><value>В этой категории нет пакетов. Проверьте репозиторий и его ветку main.</value></data>
+  <data name="StoreRepositoriesPartialFailure" xml:space="preserve"><value>Не удалось загрузить {0}. Нажмите «Обновить», чтобы повторить попытку.</value></data>
+  <data name="StoreRepositoriesDownloading" xml:space="preserve"><value>Скачивание пакета значков…</value></data>
+  <data name="StoreRepositoriesDownloaded" xml:space="preserve"><value>Пакет значков готов к работе без интернета.</value></data>
+  <data name="StoreRepositoriesDownloadFailed" xml:space="preserve"><value>Не удалось скачать этот пакет значков.</value></data>
+  <data name="ConnectorInvalidQuery" xml:space="preserve"><value>{0} отклонил поисковый запрос. Попробуйте более короткий или простой запрос.</value></data>
+  <data name="StoreConnectorsTab" xml:space="preserve"><value>Коннекторы</value></data>
+  <data name="StoreIconPacksTab" xml:space="preserve"><value>Пакеты значков</value></data>
+  <data name="StoreIconPacksLoading" xml:space="preserve"><value>Загрузка пакетов значков…</value></data>
+  <data name="StoreIconPacksLoadFailed" xml:space="preserve"><value>Не удалось обновить каталог. Скачанные пакеты по-прежнему доступны.</value></data>
+  <data name="StoreIconPacksEmpty" xml:space="preserve"><value>Нет доступных пакетов значков.</value></data>
+  <data name="StoreIconPackAvailableOnline" xml:space="preserve"><value>Доступно в интернете</value></data>
+  <data name="StoreIconPackAvailableOffline" xml:space="preserve"><value>Скачано для работы без интернета</value></data>
+  <data name="StoreIconPackUpdateOffline" xml:space="preserve"><value>Обновить локальную копию</value></data>
+  <data name="StoreIconPackSearchHint" xml:space="preserve"><value>Выберите «Пакеты значков» в режиме поиска, чтобы подобрать значки для папок и просмотреть результаты.</value></data>
+  <data name="PackageConnectorRepositoryConflict" xml:space="preserve"><value>Коннектор с этим идентификатором уже установлен из другого репозитория.</value></data>
+  <data name="CustomIconPackChoose" xml:space="preserve"><value>Выбрать значок</value></data>
+  <data name="CustomIconPackChooseFor" xml:space="preserve"><value>Выбрать значок для {0}</value></data>
+  <data name="CustomIconPackPreviewLoading" xml:space="preserve"><value>Загрузка предварительного просмотра значка…</value></data>
+  <data name="CustomIconPackChooseFailed" xml:space="preserve"><value>Не удалось выбрать значок для папки.</value></data>
+  <data name="CustomIconPackAssigned" xml:space="preserve"><value>Значок «{0}» назначен папке «{1}».</value></data>
+  <data name="CustomIconPackLoadFailed" xml:space="preserve"><value>Не удалось загрузить пакеты значков.</value></data>
+  <data name="CustomIconPackUnassigned" xml:space="preserve"><value>Значок не назначен</value></data>
+  <data name="CustomIconPackChooseParent" xml:space="preserve"><value>Сначала выберите родительскую папку.</value></data>
+  <data name="CustomIconPackMatching" xml:space="preserve"><value>Поиск совпадений по именам папок…</value></data>
+  <data name="CustomIconPackMatchFailed" xml:space="preserve"><value>Не удалось завершить поиск по именам папок.</value></data>
+  <data name="CustomIconPackMatchNone" xml:space="preserve"><value>Значки назначены для {0} из {1} папок. Выберите значки для оставшихся папок.</value></data>
+  <data name="CustomIconPackMatchCount" xml:space="preserve"><value>Найдено совпадений: {0}. Значки назначены для {1} из {2} папок.</value></data>
+  <data name="CustomIconPackAssignBeforeApply" xml:space="preserve"><value>Назначьте хотя бы один значок перед применением.</value></data>
+  <data name="CustomIconPackApplying" xml:space="preserve"><value>Применение назначенных значков…</value></data>
+  <data name="CustomIconPackApplyFailed" xml:space="preserve"><value>Не удалось завершить применение значков.</value></data>
+  <data name="CustomIconPackApplied" xml:space="preserve"><value>Применено значков папок: {0}.</value></data>
+  <data name="CustomIconPackAppliedPartial" xml:space="preserve"><value>Применено значков папок: {0}. Не удалось применить: {1}.</value></data>
+  <data name="CustomIconPackUndoing" xml:space="preserve"><value>Отмена назначения значков…</value></data>
+  <data name="CustomIconPackUndoFailed" xml:space="preserve"><value>Не удалось завершить отмену назначения значков.</value></data>
+  <data name="CustomIconPackRestored" xml:space="preserve"><value>Восстановлено папок: {0}.</value></data>
+  <data name="CustomIconPackRestoredPartial" xml:space="preserve"><value>Восстановлено папок: {0}. Не удалось восстановить: {1}.</value></data>
+  <data name="CustomIconPackCanceled" xml:space="preserve"><value>Отменено.</value></data>
+  <data name="CustomIconPackInstructions" xml:space="preserve"><value>Подберите значки по именам папок и проверьте назначения.</value></data>
+  <data name="CustomIconLocalFiles" xml:space="preserve"><value>Локальные файлы</value></data>
+  <data name="CustomIconPackAssignments" xml:space="preserve"><value>Назначение значков папкам</value></data>
+  <data name="CustomIconPackMatch" xml:space="preserve"><value>Подобрать по имени папки</value></data>
+  <data name="CustomIconPackName" xml:space="preserve"><value>Пакет значков</value></data>
+  <data name="CustomIconPackClear" xml:space="preserve"><value>Очистить</value></data>
+  <data name="CustomIconPackLoad" xml:space="preserve"><value>Загрузить пакеты</value></data>
+  <data name="CustomIconPackPartialLoad" xml:space="preserve"><value>Некоторые пакеты значков не загрузились. Нажмите «Загрузить пакеты», чтобы повторить попытку.</value></data>
 </root>

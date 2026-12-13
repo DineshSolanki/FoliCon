@@ -52,7 +52,7 @@ public class DeepLinkAndIpcTests
     }
 
     [Fact]
-    public void Parse_ConnectorInstall_RequiresAnOfficialCatalogId()
+    public void Parse_ConnectorInstall_WithoutRepositoryUsesTheStore()
     {
         var dispatcher = new DeepLinkDispatcher();
         var request = dispatcher.Parse("folicon://connector/install?id=comic-vine");
@@ -66,7 +66,10 @@ public class DeepLinkAndIpcTests
     [InlineData("folicon://connector/install")]
     [InlineData("folicon://connector/install?id=tmdb")]
     [InlineData("folicon://connector/install?id=comic-vine&id=open-library")]
-    [InlineData("folicon://connector/install?id=comic-vine&repo=Someone/Else")]
+    [InlineData("folicon://connector/install?id=comic-vine&repo=Someone/Else&repo=Someone/Another")]
+    [InlineData("folicon://connector/install?id=comic-vine&repo=https://github.com/Someone/Else")]
+    [InlineData("folicon://connector/install?id=comic-vine&repo=Someone/.")]
+    [InlineData("folicon://connector/install?id=comic-vine&repo=Someone/Else&extra=1")]
     [InlineData("folicon://connector/install?id=comic%2Fvine")]
     [InlineData("folicon://connector/install?id=comic-vine&url=https://example.test/package.json")]
     [InlineData("folicon://connector/preview?id=comic-vine")]
@@ -75,18 +78,23 @@ public class DeepLinkAndIpcTests
         Assert.False(new DeepLinkDispatcher().Parse(uri).IsValid);
     }
 
-    [Fact]
-    public async Task DispatchAsync_ConnectorInstall_OpensTheDeepLinkDialog()
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("&repo=Someone%2FElse", "Someone/Else")]
+    public async Task DispatchAsync_ConnectorInstall_OpensTheDeepLinkDialog(string querySuffix, string? repository)
     {
         var dispatcher = new DeepLinkDispatcher();
         var dialog = new DeepLinkRecordingDialogService();
 
-        Assert.True(await dispatcher.DispatchAsync(dispatcher.Parse("folicon://connector/install?id=open-library"), dialog));
+        var request = dispatcher.Parse("folicon://connector/install?id=open-library" + querySuffix);
+        Assert.Equal(repository, request.Repository);
+        Assert.True(await dispatcher.DispatchAsync(request, dialog));
 
         Assert.Equal("DeepLinkInstallDialog", dialog.LastShownDialogName);
         Assert.NotNull(dialog.LastParameters);
         Assert.Equal("Connector", dialog.LastParameters.GetValue<string>("TargetType"));
         Assert.Equal("open-library", dialog.LastParameters.GetValue<string>("TargetId"));
+        Assert.Equal(repository, dialog.LastParameters.GetValue<string>("Repository"));
     }
 
     [Fact]

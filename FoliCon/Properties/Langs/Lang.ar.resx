@@ -2122,4 +2122,70 @@
   <data name="ComicIssueSingular" xml:space="preserve"><value>??? ????</value></data>
   <data name="ComicIssuePlural" xml:space="preserve"><value>??? ?????????: {0}</value></data>
   <data name="ConnectorCredentialsMissing" xml:space="preserve"><value>يتطلب {0} مفتاح API. لإضافته، انتقل إلى الإعدادات ← Connector credentials.</value></data>
+  <data name="StoreRepositoriesTab" xml:space="preserve"><value>إعدادات المستودعات</value></data>
+  <data name="StoreRepositoriesAddress" xml:space="preserve"><value>عنوان مستودع GitHub</value></data>
+  <data name="StoreRepositoriesPlaceholder" xml:space="preserve"><value>رابط GitHub أو owner/repo</value></data>
+  <data name="StoreRepositoriesAdd" xml:space="preserve"><value>إضافة مستودع</value></data>
+  <data name="StoreRepositoriesRemove" xml:space="preserve"><value>حذف</value></data>
+  <data name="StoreRepositoriesEdit" xml:space="preserve"><value>تعديل</value></data>
+  <data name="StoreRepositoriesSaveEdit" xml:space="preserve"><value>حفظ المستودع</value></data>
+  <data name="StoreRepositoriesSource" xml:space="preserve"><value>المستودع</value></data>
+  <data name="StoreRepositoriesAll" xml:space="preserve"><value>كل المستودعات</value></data>
+  <data name="StoreRepositoriesNone" xml:space="preserve"><value>لم يُحدَّد أي مستودع</value></data>
+  <data name="StoreRepositoriesSelected" xml:space="preserve"><value>عدد المستودعات المحددة: {0}</value></data>
+  <data name="StoreRepositoriesOfficialName" xml:space="preserve"><value>المتجر الرسمي</value></data>
+  <data name="StoreRepositoriesChooseSource" xml:space="preserve"><value>اختر مستودعًا من القائمة أعلاه لعرض حزمه.</value></data>
+  <data name="StoreRepositoriesDownload" xml:space="preserve"><value>تنزيل للاستخدام دون اتصال</value></data>
+  <data name="StoreRepositoriesReviewInstall" xml:space="preserve"><value>مراجعة وتثبيت</value></data>
+  <data name="StoreRepositoriesInvalid" xml:space="preserve"><value>أدخل عنوان مستودع GitHub أو owner/repo.</value></data>
+  <data name="StoreRepositoriesOfficial" xml:space="preserve"><value>متجر FoliCon الرسمي متاح بالفعل.</value></data>
+  <data name="StoreRepositoriesDuplicate" xml:space="preserve"><value>أُضيف هذا المستودع من قبل.</value></data>
+  <data name="StoreRepositoriesLimit" xml:space="preserve"><value>يمكنك إضافة ما يصل إلى {0} مستودعًا للمتجر.</value></data>
+  <data name="StoreRepositoriesSaveFailed" xml:space="preserve"><value>تعذّر حفظ مستودعات المتجر.</value></data>
+  <data name="StoreRepositoriesNoPackages" xml:space="preserve"><value>لم يُعثر على حزم في هذه الفئة. تحقّق من المستودع وفرع main.</value></data>
+  <data name="StoreRepositoriesPartialFailure" xml:space="preserve"><value>تعذّر تحميل {0}. اضغط على «تحديث» للمحاولة مرة أخرى.</value></data>
+  <data name="StoreRepositoriesDownloading" xml:space="preserve"><value>جارٍ تنزيل حزمة الأيقونات…</value></data>
+  <data name="StoreRepositoriesDownloaded" xml:space="preserve"><value>حزمة الأيقونات جاهزة للاستخدام دون اتصال.</value></data>
+  <data name="StoreRepositoriesDownloadFailed" xml:space="preserve"><value>تعذّر تنزيل حزمة الأيقونات هذه.</value></data>
+  <data name="ConnectorInvalidQuery" xml:space="preserve"><value>رفض {0} طلب البحث. جرّب عبارة بحث أقصر أو أبسط.</value></data>
+  <data name="StoreConnectorsTab" xml:space="preserve"><value>الموصلات</value></data>
+  <data name="StoreIconPacksTab" xml:space="preserve"><value>حزم الأيقونات</value></data>
+  <data name="StoreIconPacksLoading" xml:space="preserve"><value>جارٍ تحميل حزم الأيقونات…</value></data>
+  <data name="StoreIconPacksLoadFailed" xml:space="preserve"><value>تعذّر تحديث الكتالوج. لا تزال الحزم المنزّلة متاحة.</value></data>
+  <data name="StoreIconPacksEmpty" xml:space="preserve"><value>لا توجد حزم أيقونات متاحة.</value></data>
+  <data name="StoreIconPackAvailableOnline" xml:space="preserve"><value>متاح عبر الإنترنت</value></data>
+  <data name="StoreIconPackAvailableOffline" xml:space="preserve"><value>تم التنزيل للاستخدام دون اتصال</value></data>
+  <data name="StoreIconPackUpdateOffline" xml:space="preserve"><value>تحديث النسخة المتاحة دون اتصال</value></data>
+  <data name="StoreIconPackSearchHint" xml:space="preserve"><value>اختر «حزم الأيقونات» في وضع البحث لمطابقة المجلدات مع الأيقونات ومراجعة النتائج.</value></data>
+  <data name="PackageConnectorRepositoryConflict" xml:space="preserve"><value>يوجد موصل بهذا المعرّف مثبت بالفعل من مستودع آخر.</value></data>
+  <data name="CustomIconPackChoose" xml:space="preserve"><value>اختيار أيقونة</value></data>
+  <data name="CustomIconPackChooseFor" xml:space="preserve"><value>اختيار أيقونة لـ {0}</value></data>
+  <data name="CustomIconPackPreviewLoading" xml:space="preserve"><value>جارٍ تحميل معاينة الأيقونة…</value></data>
+  <data name="CustomIconPackChooseFailed" xml:space="preserve"><value>تعذّر اختيار أيقونة المجلد.</value></data>
+  <data name="CustomIconPackAssigned" xml:space="preserve"><value>تم تعيين {0} لـ {1}.</value></data>
+  <data name="CustomIconPackLoadFailed" xml:space="preserve"><value>تعذّر تحميل حزم الأيقونات.</value></data>
+  <data name="CustomIconPackUnassigned" xml:space="preserve"><value>لم تُعيَّن أيقونة</value></data>
+  <data name="CustomIconPackChooseParent" xml:space="preserve"><value>اختر مجلدًا رئيسيًا أولًا.</value></data>
+  <data name="CustomIconPackMatching" xml:space="preserve"><value>جارٍ مطابقة أسماء المجلدات…</value></data>
+  <data name="CustomIconPackMatchFailed" xml:space="preserve"><value>تعذّر إكمال مطابقة أسماء المجلدات.</value></data>
+  <data name="CustomIconPackMatchNone" xml:space="preserve"><value>تم تعيين أيقونات لـ {0} من {1} من المجلدات. اختر أيقونة للمجلدات المتبقية.</value></data>
+  <data name="CustomIconPackMatchCount" xml:space="preserve"><value>تمت مطابقة {0} من المجلدات. عُيّنت أيقونات لـ {1} من {2}.</value></data>
+  <data name="CustomIconPackAssignBeforeApply" xml:space="preserve"><value>عيّن أيقونة واحدة على الأقل قبل التطبيق.</value></data>
+  <data name="CustomIconPackApplying" xml:space="preserve"><value>جارٍ تطبيق الأيقونات المعيّنة…</value></data>
+  <data name="CustomIconPackApplyFailed" xml:space="preserve"><value>تعذّر إكمال تطبيق الأيقونات المعيّنة.</value></data>
+  <data name="CustomIconPackApplied" xml:space="preserve"><value>تم تطبيق {0} من أيقونات المجلدات.</value></data>
+  <data name="CustomIconPackAppliedPartial" xml:space="preserve"><value>تم تطبيق {0} من أيقونات المجلدات. تعذّر تطبيق {1}.</value></data>
+  <data name="CustomIconPackUndoing" xml:space="preserve"><value>جارٍ التراجع عن تعيين الأيقونات…</value></data>
+  <data name="CustomIconPackUndoFailed" xml:space="preserve"><value>تعذّر إكمال التراجع عن تعيين الأيقونات.</value></data>
+  <data name="CustomIconPackRestored" xml:space="preserve"><value>تمت استعادة {0} من المجلدات.</value></data>
+  <data name="CustomIconPackRestoredPartial" xml:space="preserve"><value>تمت استعادة {0} من المجلدات. تعذّرت استعادة {1}.</value></data>
+  <data name="CustomIconPackCanceled" xml:space="preserve"><value>أُلغيَت العملية.</value></data>
+  <data name="CustomIconPackInstructions" xml:space="preserve"><value>طابق المجلدات حسب الاسم ثم راجع الأيقونات المعيّنة لها.</value></data>
+  <data name="CustomIconLocalFiles" xml:space="preserve"><value>ملفات محلية</value></data>
+  <data name="CustomIconPackAssignments" xml:space="preserve"><value>الأيقونات المعيّنة للمجلدات</value></data>
+  <data name="CustomIconPackMatch" xml:space="preserve"><value>مطابقة حسب اسم المجلد</value></data>
+  <data name="CustomIconPackName" xml:space="preserve"><value>حزمة أيقونات</value></data>
+  <data name="CustomIconPackClear" xml:space="preserve"><value>مسح</value></data>
+  <data name="CustomIconPackLoad" xml:space="preserve"><value>تحميل الحزم</value></data>
+  <data name="CustomIconPackPartialLoad" xml:space="preserve"><value>تعذّر تحميل بعض حزم الأيقونات. استخدم «تحميل الحزم» للمحاولة مرة أخرى.</value></data>
 </root>

@@ -88,7 +88,9 @@ public sealed class ConnectorProviderRoutingTests : IDisposable
 
         var registry = new ConnectorRegistry(new DeclarativeConnectorTransport(http));
         registry.LoadDefinitions(_fixture.FullName);
-        Assert.Equal("fixture-comic", Assert.Single(registry.CommunitySearchModes).Id);
+        Assert.Collection(registry.CommunitySearchModes,
+            mode => Assert.Equal("fixture-comic", mode.Id),
+            mode => Assert.Equal(IconPackConnector.Kind, mode.Id));
         var option = Assert.Single(registry.GetFindOptions("fixture-comic"));
         Assert.Equal("Archive editions", option.DisplayName);
         Assert.Equal("Search archived comic editions.", registry.GetFindOption(option.Kind, "a-first").Description);
@@ -121,6 +123,50 @@ public sealed class ConnectorProviderRoutingTests : IDisposable
         Assert.Collection(registry.GetFindOptions("comic"),
             option => Assert.Equal("comic", option.Kind),
             option => Assert.Equal("comic-volume", option.Kind));
+    }
+
+    [Fact]
+    public async Task FolderIconConnectorSelectsArtworkBySizeAndLooksUpSelectionsById()
+    {
+        const string source = "https://icons.example.test";
+        const string record = """
+            {"id":"books-1","title":"Books","assets":[
+              {"size":256,"url":"https://icons.example.test/books/256.png"},
+              {"size":32,"url":"https://icons.example.test/books/32.png"},
+              {"size":128,"url":"https://icons.example.test/books/128.png"}]}
+            """;
+        WriteManifest("remote-icons", "first.example.test");
+        var path = Path.Combine(_fixture.FullName, "remote-icons", "connector.json");
+        var manifest = JsonNode.Parse(File.ReadAllText(path))!;
+        manifest["mediaKinds"]![0]!["id"] = IconPackConnector.Kind;
+        manifest["artworkOrigins"] = new JsonArray(JsonValue.Create(source));
+        var poster = JsonNode.Parse("""
+            {"thumbnail":"/assets","thumbnailMatch":{"pointer":"/size","equalsValue":"128","valuePointer":"/url"},
+             "full":"/assets","fullMatch":{"pointer":"/size","equalsValue":"256","valuePointer":"/url"}}
+            """);
+        manifest["operations"]!["search"]!["mapping"]!["posterUrl"] = poster!.DeepClone();
+        manifest["operations"]!["lookupById"]!["mapping"]!["posterUrl"] = poster;
+        File.WriteAllText(path, manifest.ToJsonString());
+
+        using var http = new HttpClient(new FixtureHandler(uri => uri.AbsolutePath switch
+        {
+            "/search" when uri.Query == "?q=Books" =>
+                new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent($"{{\"items\":[{record}]}}") },
+            "/issue/books-1" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(record) },
+            "/books/128.png" => new HttpResponseMessage(HttpStatusCode.NotFound),
+            _ => throw new InvalidOperationException($"Unexpected request {uri}")
+        }));
+        var registry = new ConnectorRegistry(new DeclarativeConnectorTransport(http));
+        registry.LoadDefinitions(_fixture.FullName);
+        Assert.Equal("remote-icons", Assert.Single(registry.GetSearchProviders(IconPackConnector.Kind)).Id);
+
+        var search = await registry.SearchAsync(IconPackConnector.Kind, new("Books", IdType.None, "", 0), "remote-icons");
+        var match = Assert.Single(search.Items);
+        Assert.Equal(source + "/books/128.png", match.Poster.PreviewSourceUrl);
+        Assert.Equal(source + "/books/256.png", match.Poster.FullUrl);
+        Assert.False(registry.CanBrowseArtwork(match));
+        var reopened = await registry.LookupAsync(match.Reference);
+        Assert.Equal(match.Poster.FullUrl, Assert.Single(reopened.Items).Poster.FullUrl);
     }
 
     [Fact]
