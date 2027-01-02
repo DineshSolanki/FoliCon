@@ -210,12 +210,16 @@ public static class ProcessUtils
         Logger.Info("Context Menu Modified");
     }
 
+    internal static string BuildContextMenuCommand(string? executablePath, string modeName)
+        => $"\"{executablePath}\" --path \"%1\" --mode \"{modeName}\"";
+
     private static void RegisterContextMenuOptions(List<string> modes)
     {
+        var executablePath = Process.GetCurrentProcess().MainModule?.FileName;
         foreach (var mode in modes)
         {
             var modeName = mode == "Auto" ? MediaTypes.mtv : mode;
-            var command = $"""{Process.GetCurrentProcess().MainModule?.FileName}" --path "%1" --mode {modeName}""";
+            var command = BuildContextMenuCommand(executablePath, modeName);
             RegisterContextMenuOption(mode, command);
         }
     }
