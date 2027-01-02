@@ -22,6 +22,22 @@ public class ProcessUtilsTests
     }
 
     [Fact]
+    public void BuildContextMenuCommand_BackgroundTokenUsesDotGuard()
+    {
+        var command = ProcessUtils.BuildContextMenuCommand(@"C:\Program Files\FoliCon\FoliCon.exe", MediaTypes.mtv, @"%V\.");
+
+        Assert.Equal("\"C:\\Program Files\\FoliCon\\FoliCon.exe\" --path \"%V\\.\" --mode \"Auto (Movies & TV Shows)\"", command);
+    }
+
+    [Theory]
+    [InlineData(@"C:\\.", @"C:\")]
+    [InlineData(@"C:\Movies\.", @"C:\Movies")]
+    public void PathGetFullPath_NormalizesBackgroundDotGuard(string rawPath, string expected)
+    {
+        Assert.Equal(expected, Path.GetFullPath(rawPath));
+    }
+
+    [Fact]
     public void NLogConfig_DisablesInternalLogFile()
     {
         var configPath = Path.Combine(AppContext.BaseDirectory, "NLog.config");

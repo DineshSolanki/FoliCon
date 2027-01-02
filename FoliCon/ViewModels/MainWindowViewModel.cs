@@ -2162,6 +2162,18 @@ public sealed class MainWindowViewModel : BindableBase, IFileDragDropTarget, IDi
             return;
         }
 
+        if (!string.IsNullOrWhiteSpace(selectedFolder))
+        {
+            try
+            {
+                selectedFolder = Path.GetFullPath(selectedFolder);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                Logger.Warn(ex, "Could not normalize command-line path {Path}", selectedFolder);
+            }
+        }
+
         var mode = cmdArgs.TryGetValue("mode", out var requestedMode) ? requestedMode : MediaTypes.movie;
         if (mode.Equals(professionalMode, StringComparison.OrdinalIgnoreCase))
         {

@@ -210,8 +210,8 @@ public static class ProcessUtils
         Logger.Info("Context Menu Modified");
     }
 
-    internal static string BuildContextMenuCommand(string? executablePath, string modeName)
-        => $"\"{executablePath}\" --path \"%1\" --mode \"{modeName}\"";
+    internal static string BuildContextMenuCommand(string? executablePath, string modeName, string pathToken = "%1")
+        => $"\"{executablePath}\" --path \"{pathToken}\" --mode \"{modeName}\"";
 
     private static void RegisterContextMenuOptions(List<string> modes)
     {
@@ -227,7 +227,7 @@ public static class ProcessUtils
     private static void RegisterContextMenuOption(string modeName, string command)
     {
         ApplicationHelper.RegisterCascadeContextMenuToDirectory(Lang.CreateIconsWithFoliCon, LangProvider.GetLang(modeName), command);
-        ApplicationHelper.RegisterCascadeContextMenuToBackground(Lang.CreateIconsWithFoliCon, LangProvider.GetLang(modeName), command.Replace("%1", "%V"));
+        ApplicationHelper.RegisterCascadeContextMenuToBackground(Lang.CreateIconsWithFoliCon, LangProvider.GetLang(modeName), command.Replace("\"%1\"", "\"%V\\.\""));
     }
 
     public static void RemoveFromContextMenu()
