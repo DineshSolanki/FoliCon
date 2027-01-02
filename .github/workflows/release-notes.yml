@@ -41,7 +41,7 @@ jobs:
             repo: ${{ github.repository }}
           file_input: |
             body: /tmp/release-body.txt
-          model: "gpt-4.1"
+          model: ""
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
 
