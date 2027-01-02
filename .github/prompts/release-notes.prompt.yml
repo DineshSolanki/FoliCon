@@ -55,4 +55,9 @@ messages:
       ---
       Below is the version and raw release body to transform. Use them to fill in the template above.
 
-      VERSION_AND_BODY:
+      Version: {{version}}
+      Repository: {{repo}}
+
+      ```
+      {{body}}
+      ```

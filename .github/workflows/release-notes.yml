@@ -28,24 +28,20 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           TAG="$INPUT_TAG"
-          BODY=$(gh api "repos/${REPO}/releases/tags/${TAG}" --jq '.body')
+          gh api "repos/${REPO}/releases/tags/${TAG}" --jq '.body' > /tmp/release-body.txt
           echo "version=${TAG}" >> "$GITHUB_OUTPUT"
-          # Build the prompt file dynamically to avoid YAML parsing issues
-          # Copy the template, then append version and body as plain text
-          cp ./.github/prompts/release-notes.prompt.yml /tmp/prompt.yml
-          echo "Version: ${TAG}" >> /tmp/prompt.yml
-          echo "Repository: ${REPO}" >> /tmp/prompt.yml
-          echo "" >> /tmp/prompt.yml
-          echo '```' >> /tmp/prompt.yml
-          echo "$BODY" >> /tmp/prompt.yml
-          echo '```' >> /tmp/prompt.yml
 
       - name: Generate formatted release notes
         id: ai
         uses: actions/ai-inference@v3
         with:
-          prompt-file: '/tmp/prompt.yml'
-          model: "gemini-3.7-flash"
+          prompt-file: ./.github/prompts/release-notes.prompt.yml
+          input: |
+            version: ${{ steps.release.outputs.version }}
+            repo: ${{ github.repository }}
+          file_input: |
+            body: /tmp/release-body.txt
+          model: ""
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
 
